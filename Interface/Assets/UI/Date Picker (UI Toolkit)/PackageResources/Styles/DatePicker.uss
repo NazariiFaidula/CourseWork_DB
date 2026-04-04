@@ -1,0 +1,211 @@
+:root {
+    flex-shrink: 1;
+    flex-grow: 0;
+    --date-picker-background-color: rgb(48, 48, 48);
+    --dropdown-item-hover-highlight-color: rgb(145, 152, 67);
+    --day-hover-highlight-color: rgb(145, 152, 67);
+    --day-selected-background-color: black;
+    --other-month-day-text-color: rgb(162, 162, 162);
+    --current-month-day-text-color: rgb(255, 255, 255);
+    --navigation-button-size: 26px;
+    --month-dropdown-width: 130px;
+    --year-dropdown-width: 80px;
+    --grid-item-size: 36px;
+}
+
+.omg__date-picker__header-container__navigation-button {
+    position: absolute;
+    width: var(--navigation-button-size);
+    height: var(--navigation-button-size);
+    align-self: center;
+    background-color: transparent;
+    border-radius: 4px;
+    padding: 0;
+    justify-content: center;
+}
+
+.omg__date-picker__header-container__navigation-button:hover {
+    border-width: 2px;
+}
+
+.omg__date-picker__header-container__navigation-button .icon {
+    width: 50%;
+    height: 50%;
+    -unity-background-image-tint-color: gray;
+    align-self: center;
+}
+
+.omg__date-picker__header-container__navigation-button.left .icon {
+    background-image: url("project://database/Assets/UI/Date%20Picker%20(UI%20Toolkit)/PackageResources/Sprites/chevron-left.png?fileID=21300000&guid=4438def1814c34f8a99d5322cbdfd950&type=3#chevron-left");
+}
+
+.omg__date-picker__header-container__navigation-button.right .icon {
+    background-image: url("project://database/Assets/UI/Date%20Picker%20(UI%20Toolkit)/PackageResources/Sprites/chevron-right.png?fileID=21300000&guid=244b2ac3b1889429586b9cf811c81301&type=3#chevron-right");
+}
+
+.omg__date-picker__header-container__navigation-button.left {
+    left: 0;
+}
+
+.omg__date-picker__header-container__navigation-button.right {
+    right: 0;
+}
+
+.omg__date-picker__header-container__dropdown {
+    height: 34px;
+    background-color: transparent;
+    border-radius: 4px;
+    padding: 4px;
+    justify-content: center;
+    padding-left: 0;
+    padding-right: 10;
+}
+
+.omg__date-picker__header-container__dropdown.month {
+    width: var(--month-dropdown-width);
+}
+
+.omg__date-picker__header-container__dropdown.year {
+    width: var(--year-dropdown-width);
+}
+
+.unity-button.omg__date-picker__header-container__dropdown:hover {
+    border-width: 2px;
+    background-color: rgb(34, 34, 34);
+}
+
+.omg__date-picker__header-container__dropdown__chevron {
+    width: 12px;
+    height: 12px;
+    translate: 4px 0;
+    align-self: flex-end;
+    -unity-background-image-tint-color: rgb(255, 255, 255);
+    background-image: url("project://database/Assets/UI/Date%20Picker%20(UI%20Toolkit)/PackageResources/Sprites/chevron-down.png?fileID=21300000&guid=1843e4cff11014fea88d358bfae185a3&type=3#chevron-down");
+}
+
+.open .omg__date-picker__header-container__dropdown__chevron {
+    background-image: url("project://database/Assets/UI/Date%20Picker%20(UI%20Toolkit)/PackageResources/Sprites/chevron-up.png?fileID=21300000&guid=4263623aab03041ad924050b400e94d7&type=3#chevron-up");
+}
+
+.omg__date-picker__week-labels-container {
+    flex-direction: row;
+    align-self: flex-start;
+    margin-bottom: 6px;
+}
+
+.omg__date-picker__week-labels-container__week-label {
+    width: var(--grid-item-size);
+    -unity-text-align: middle-center;
+}
+
+.omg__date-picker__grid-container {
+    align-self: flex-start;
+    flex-shrink: 1;
+}
+
+.omg__date-picker__grid-container__row-container {
+    flex-direction: row;
+    align-self: flex-start;
+}
+
+.omg__date-picker__grid-container__row-container__grid-day {
+    width: var(--grid-item-size);
+    height: var(--grid-item-size);
+    flex-shrink: 0;
+    flex-grow: 0;
+    color: var(--other-month-day-text-color);
+    -unity-text-align: middle-center;
+}
+
+.omg__date-picker__grid-container__row-container__grid-day.this-month {
+    color: var(--current-month-day-text-color);
+}
+
+.omg__date-picker__grid-container__row-container__grid-day:hover {
+    color: white;
+    background-color: var(--day-hover-highlight-color);
+    border-radius: 4px;
+}
+
+.omg__date-picker__grid-container__row-container__grid-day.selected {
+    color: white;
+    background-color: var(--day-selected-background-color);
+    border-radius: 4px;
+}
+
+.omg__date-picker__dropdown-list .unity-scroll-view {
+    padding: 4px;
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: gray;
+    background-color: rgb(34, 34, 34);
+    max-height: 180px;
+}
+
+.omg__date-picker__dropdown-list .unity-scroll-view RepeatButton {
+    background-color: white;
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: gray;
+    width: 18px;
+    height: 18px;
+    align-self: center;
+}
+
+.omg__date-picker__dropdown-list .unity-scroll-view RepeatButton:hover {
+    border-width: 2px;
+}
+
+.omg__date-picker__dropdown-list .unity-scroll-view #unity-low-button {
+    background-image: url("project://database/Assets/UI/Date%20Picker%20(UI%20Toolkit)/PackageResources/Sprites/chevron-up.png?fileID=21300000&guid=4263623aab03041ad924050b400e94d7&type=3#chevron-up");
+}
+
+.omg__date-picker__dropdown-list .unity-scroll-view #unity-high-button {
+    background-image: url("project://database/Assets/UI/Date%20Picker%20(UI%20Toolkit)/PackageResources/Sprites/chevron-down.png?fileID=21300000&guid=1843e4cff11014fea88d358bfae185a3&type=3#chevron-down");
+}
+
+.omg__date-picker__dropdown-list .unity-scroll-view #unity-tracker {
+    background-color: transparent;
+    border-width: 0;
+}
+
+.omg__date-picker__dropdown-list .unity-scroll-view #unity-dragger {
+    background-color: gray;
+}
+
+.omg__date-picker__dropdown-list .unity-scroll-view .unity-list-view__item {
+    -unity-text-align: middle-center;
+}
+
+.omg__date-picker__dropdown-list .unity-scroll-view .unity-list-view__item:hover {
+    background-color: var(--dropdown-item-hover-highlight-color);
+    color: white;
+}
+
+.hidden {
+    display: none;
+}
+
+.invisible {
+    visibility: hidden;
+}
+
+.omg__date-picker__header-container {
+    flex-direction: row;
+    width: 100%;
+    margin-bottom: 6px;
+    align-self: flex-start;
+    justify-content: center;
+}
+
+.omg__date-picker {
+    flex-direction: column;
+    flex-shrink: 1;
+    padding: 10px;
+    padding-top: 14px;
+    background-color: var(--date-picker-background-color);
+    align-self: flex-start;
+    border-radius: 8px;
+    border-width: 2px;
+    border-color: gray;
+}

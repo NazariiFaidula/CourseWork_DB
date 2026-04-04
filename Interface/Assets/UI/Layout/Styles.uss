@@ -1,0 +1,202 @@
+:root {
+    --palette-black: rgb(0, 0, 0);
+    --palette-dark-black: rgb(34, 34, 34);
+    --palette-light-black: rgb(48, 48, 48);
+    --palette-yellow: rgb(195, 204, 90);
+    --palette-orange: rgb(228, 156, 88);
+    --palette-red: rgb(220, 71, 71);
+    --palette-white: rgb(255, 255, 255);
+    --palette-grey: rgb(162, 162, 162);
+}
+
+Image.black {
+    --unity-image-tint-color: var(--palette-black);
+}
+
+Image.dark-black {
+    --unity-image-tint-color: var(--palette-dark-black);
+}
+
+Image.light-black {
+    --unity-image-tint-color: var(--palette-light-black);
+}
+
+Image.yellow {
+    --unity-image-tint-color: var(--palette-yellow);
+}
+
+Image.orange {
+    --unity-image-tint-color: var(--palette-orange);
+}
+
+Image.red {
+    --unity-image-tint-color: var(--palette-red);
+}
+
+Image.white {
+    --unity-image-tint-color: var(--palette-white);
+}
+
+Image.grey {
+    --unity-image-tint-color: var(--palette-grey);
+}
+
+Label.black {
+    color: var(--palette-black);
+}
+
+Label.dark-black {
+    color: var(--palette-dark-black);
+}
+
+Label.light-black {
+    color: var(--palette-light-black);
+}
+
+Label.yellow {
+    color: var(--palette-yellow);
+}
+
+Label.orange {
+    color: var(--palette-orange);
+}
+
+Label.red {
+    color: var(--palette-red);
+}
+
+Label.white {
+    color: var(--palette-white);
+}
+
+Label.grey {
+    color: var(--palette-grey);
+}
+
+VisualElement.black {
+    background-color: var(--palette-black);
+}
+
+TextField.black,
+TextField.black {
+    background-color: var(--palette-black);
+}
+
+VisualElement.dark-black {
+    background-color: var(--palette-dark-black);
+}
+
+TextField.dark-black,
+TextField.dark-black {
+    background-color: var(--palette-dark-black);
+}
+
+VisualElement.light-black {
+    background-color: var(--palette-light-black);
+}
+
+TextField.light-black,
+TextField.light-black {
+    background-color: var(--palette-light-black);
+}
+
+VisualElement.yellow {
+    background-color: var(--palette-yellow);
+}
+
+TextField.yellow,
+TextField.yellow {
+    background-color: var(--palette-yellow);
+}
+
+VisualElement.orange {
+    background-color: var(--palette-orange);
+}
+
+TextField.orange,
+TextField.orange {
+    background-color: var(--palette-orange);
+}
+
+VisualElement.red {
+    background-color: var(--palette-red);
+}
+
+TextField.red,
+TextField.red {
+    background-color: var(--palette-red);
+}
+
+VisualElement.white {
+    background-color: var(--palette-white);
+}
+
+TextField.white,
+TextField.white {
+    background-color: var(--palette-white);
+}
+
+VisualElement.grey {
+    background-color: var(--palette-grey);
+}
+
+TextField.grey,
+TextField.grey {
+    background-color: var(--palette-grey);
+}
+
+.search > #unity-text-input {
+    background-color: rgba(0, 0, 0, 0);
+    border-top-width: 0;
+    border-right-width: 0;
+    border-bottom-width: 0;
+    border-left-width: 0;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+    border-bottom-left-radius: 0;
+    border-left-color: rgba(0, 0, 0, 0);
+    border-right-color: rgba(0, 0, 0, 0);
+    border-top-color: rgba(0, 0, 0, 0);
+    border-bottom-color: rgba(0, 0, 0, 0);
+    font-size: 25px;
+    color: var(--palette-white);
+    padding-top: 0;
+    padding-right: 0;
+    padding-bottom: 0;
+    padding-left: 0;
+}
+
+.tab > Label {
+    --unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&guid=5611ee995e93b3648a168a9ff2ac5efe&type=3#Inter-Medium");
+}
+
+.tab:active > Image {
+    --unity-image-tint-color: var(--palette-yellow);
+}
+
+.tab:active > Label {
+    color: var(--palette-yellow);
+    -unity-font-style: bold;
+    --unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Bold.ttf?fileID=12800000&guid=956e7e60985b8f846ab4254b4ab4ca2a&type=3#Inter-Bold");
+}
+
+.highlighted:active {
+    color: var(--palette-yellow);
+}
+
+
+
+
+
+TextField.dark-black,
+TextField.dark-black {
+}
+
+TextField.dark-black,
+TextField.dark-black {
+}
+
+TextField.dark-black,
+TextField.dark-black {
+}
