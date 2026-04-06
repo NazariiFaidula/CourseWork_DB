@@ -73,75 +73,35 @@ Label.grey {
     color: var(--palette-grey);
 }
 
-VisualElement.black {
+VisualElement.black, TextField.black {
     background-color: var(--palette-black);
 }
 
-TextField.black,
-TextField.black {
-    background-color: var(--palette-black);
-}
-
-VisualElement.dark-black {
+VisualElement.dark-black, TextField.dark-black {
     background-color: var(--palette-dark-black);
 }
 
-TextField.dark-black,
-TextField.dark-black {
-    background-color: var(--palette-dark-black);
-}
-
-VisualElement.light-black {
+VisualElement.light-black, TextField.light-black {
     background-color: var(--palette-light-black);
 }
 
-TextField.light-black,
-TextField.light-black {
-    background-color: var(--palette-light-black);
-}
-
-VisualElement.yellow {
+VisualElement.yellow, TextField.yellow {
     background-color: var(--palette-yellow);
 }
 
-TextField.yellow,
-TextField.yellow {
-    background-color: var(--palette-yellow);
-}
-
-VisualElement.orange {
+VisualElement.orange, TextField.orange {
     background-color: var(--palette-orange);
 }
 
-TextField.orange,
-TextField.orange {
-    background-color: var(--palette-orange);
-}
-
-VisualElement.red {
+VisualElement.red, TextField.red {
     background-color: var(--palette-red);
 }
 
-TextField.red,
-TextField.red {
-    background-color: var(--palette-red);
-}
-
-VisualElement.white {
+VisualElement.white, TextField.white {
     background-color: var(--palette-white);
 }
 
-TextField.white,
-TextField.white {
-    background-color: var(--palette-white);
-}
-
-VisualElement.grey {
-    background-color: var(--palette-grey);
-}
-
-TextField.grey,
-TextField.grey {
+VisualElement.grey, TextField.grey {
     background-color: var(--palette-grey);
 }
 
@@ -167,15 +127,15 @@ TextField.grey {
     padding-left: 0;
 }
 
-.tab > Label {
+.windowTab > Label {
     --unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&guid=5611ee995e93b3648a168a9ff2ac5efe&type=3#Inter-Medium");
 }
 
-.tab:active > Image {
+.windowTab:active > Image {
     --unity-image-tint-color: var(--palette-yellow);
 }
 
-.tab:active > Label {
+.windowTab:active > Label {
     color: var(--palette-yellow);
     -unity-font-style: bold;
     --unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Bold.ttf?fileID=12800000&guid=956e7e60985b8f846ab4254b4ab4ca2a&type=3#Inter-Bold");
@@ -183,20 +143,4 @@ TextField.grey {
 
 .highlighted:active {
     color: var(--palette-yellow);
-}
-
-
-
-
-
-TextField.dark-black,
-TextField.dark-black {
-}
-
-TextField.dark-black,
-TextField.dark-black {
-}
-
-TextField.dark-black,
-TextField.dark-black {
 }
