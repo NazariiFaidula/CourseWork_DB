@@ -73,62 +73,63 @@ Label.grey {
     color: var(--palette-grey);
 }
 
-VisualElement.black, TextField.black {
+VisualElement.black,
+TextField.black, ScrollView.black {
     background-color: var(--palette-black);
 }
 
-VisualElement.dark-black, TextField.dark-black {
+VisualElement.dark-black,
+TextField.dark-black, ScrollView.dark-black {
     background-color: var(--palette-dark-black);
 }
 
-VisualElement.light-black, TextField.light-black {
+VisualElement.light-black,
+TextField.light-black, ScrollView.light-black {
     background-color: var(--palette-light-black);
 }
 
-VisualElement.yellow, TextField.yellow {
+VisualElement.yellow,
+TextField.yellow, ScrollView.yellow {
     background-color: var(--palette-yellow);
 }
 
-VisualElement.orange, TextField.orange {
+VisualElement.orange,
+TextField.orange, ScrollView.orange {
     background-color: var(--palette-orange);
 }
 
-VisualElement.red, TextField.red {
+VisualElement.red,
+TextField.red, ScrollView.red {
     background-color: var(--palette-red);
 }
 
-VisualElement.white, TextField.white {
+VisualElement.white,
+TextField.white, ScrollView.white {
     background-color: var(--palette-white);
 }
 
-VisualElement.grey, TextField.grey {
+VisualElement.grey,
+TextField.grey, ScrollView.grey {
     background-color: var(--palette-grey);
 }
 
 .search > #unity-text-input {
     background-color: rgba(0, 0, 0, 0);
-    border-top-width: 0;
-    border-right-width: 0;
-    border-bottom-width: 0;
-    border-left-width: 0;
-    border-top-left-radius: 0;
-    border-top-right-radius: 0;
-    border-bottom-right-radius: 0;
-    border-bottom-left-radius: 0;
-    border-left-color: rgba(0, 0, 0, 0);
-    border-right-color: rgba(0, 0, 0, 0);
-    border-top-color: rgba(0, 0, 0, 0);
-    border-bottom-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    border-radius: 0;
+    border-color: rgba(0, 0, 0, 0);
     font-size: 25px;
     color: var(--palette-white);
-    padding-top: 0;
-    padding-right: 0;
-    padding-bottom: 0;
-    padding-left: 0;
+    padding: 0;
+}
+
+.windowTab > Image {
+    --unity-image-tint-color: var(--palette-white);
 }
 
 .windowTab > Label {
     --unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&guid=5611ee995e93b3648a168a9ff2ac5efe&type=3#Inter-Medium");
+    color: var(--palette-white);
 }
 
 .windowTab:active > Image {
@@ -141,6 +142,44 @@ VisualElement.grey, TextField.grey {
     --unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Bold.ttf?fileID=12800000&guid=956e7e60985b8f846ab4254b4ab4ca2a&type=3#Inter-Bold");
 }
 
-.highlighted:active {
+VisualElement.tab {
+    margin: 0;
+    padding: 10px 25px 10px 25px;
+    border-radius: 10px;
+    font-size: 30px;
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&guid=5611ee995e93b3648a168a9ff2ac5efe&type=3#Inter-Medium");
+    -unity-text-align: middle-left;
+    background-color: var(--palette-light-black);
+    color: var(--palette-white);
+}
+
+VisualElement.tab:active {
     color: var(--palette-yellow);
+}
+
+Button.tab {
+    margin: 0;
+    padding: 10px 25px 10px 25px;
+    border-radius: 10px;
+    font-size: 30px;
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&guid=5611ee995e93b3648a168a9ff2ac5efe&type=3#Inter-Medium");
+    -unity-text-align: middle-left;
+    background-color: var(--palette-light-black);
+    color: var(--palette-white);
+    border-width: 0;
+}
+
+Scroller > RepeatButton
+{
+    display: none;
+}
+
+Scroller > ScrollerSlider
+{
+    margin: 0;
+}
+
+Scroller
+{
+    margin-left: 20px;
 }

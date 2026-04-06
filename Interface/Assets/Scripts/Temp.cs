@@ -7,30 +7,26 @@ public class Temp : MonoBehaviour
 {
 	[SerializeField] UIDocument uiDocument;
 
-	VisualElement temp;
 	VisualElement calendarButton;
 	DatePicker calendar;
+
+	bool isCalendarOpened = false;
 	void Awake()
 	{
-		temp = uiDocument.rootVisualElement.Q<VisualElement>("HomeTab");
 		calendarButton = uiDocument.rootVisualElement.Q<VisualElement>("CalendarButton");
 		calendar = uiDocument.rootVisualElement.Q<DatePicker>("Calendar");
 
 		calendar.RegisterValueChangedCallback(SelectDate);
 		calendar.value = DateTime.Today;
 		calendar.ClickAgainToDeselect = false;
-		temp.RegisterCallback<ClickEvent>(Click);
 		calendarButton.RegisterCallback<ClickEvent>(Click2);
-	}
-
-	void Click(ClickEvent clickEvent)
-	{
-		temp.SetActivePseudoState(!temp.hasActivePseudoState);
 	}
 
 	void Click2(ClickEvent clickEvent)
 	{
-		calendar.style.display = DisplayStyle.Flex;
+		isCalendarOpened = !isCalendarOpened;
+
+		calendar.style.display = isCalendarOpened ? DisplayStyle.Flex : DisplayStyle.None;
 	}
 
 	void SelectDate(ChangeEvent<DateTime?> selected)
