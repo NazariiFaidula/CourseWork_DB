@@ -188,6 +188,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Temp
   uiDocument: {fileID: 31682407}
+  temp: {fileID: 11400000, guid: 07dbaf9d26fb07f4fae833f0f001d0a0, type: 2}
 --- !u!1 &519420028
 GameObject:
   m_ObjectHideFlags: 0

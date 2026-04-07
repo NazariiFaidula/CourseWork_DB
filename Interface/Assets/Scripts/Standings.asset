@@ -1,0 +1,386 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dd2d655656dd11241b8a664b41f90eb4, type: 3}
+  m_Name: Standings
+  m_EditorClassIdentifier: Assembly-CSharp::StandingsSO
+  Standings:
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4
+  - Number: 1
+    Logo: {fileID: 2800000, guid: e7c5a0d313294a040814c8005011eed8, type: 3}
+    Name: Hello
+    Wins: 1
+    Draws: 2
+    Loses: 3
+    Points: 4

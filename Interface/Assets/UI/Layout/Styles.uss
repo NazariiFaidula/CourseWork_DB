@@ -1,5 +1,5 @@
 :root {
-    --palette-black: rgb(0, 0, 0);
+    --palette-black: rgb(22, 22, 22);
     --palette-dark-black: rgb(34, 34, 34);
     --palette-light-black: rgb(48, 48, 48);
     --palette-yellow: rgb(195, 204, 90);
@@ -74,42 +74,50 @@ Label.grey {
 }
 
 VisualElement.black,
-TextField.black, ScrollView.black {
+TextField.black,
+ScrollView.black {
     background-color: var(--palette-black);
 }
 
 VisualElement.dark-black,
-TextField.dark-black, ScrollView.dark-black {
+TextField.dark-black,
+ScrollView.dark-black {
     background-color: var(--palette-dark-black);
 }
 
 VisualElement.light-black,
-TextField.light-black, ScrollView.light-black {
+TextField.light-black,
+ScrollView.light-black {
     background-color: var(--palette-light-black);
 }
 
 VisualElement.yellow,
-TextField.yellow, ScrollView.yellow {
+TextField.yellow,
+ScrollView.yellow {
     background-color: var(--palette-yellow);
 }
 
 VisualElement.orange,
-TextField.orange, ScrollView.orange {
+TextField.orange,
+ScrollView.orange {
     background-color: var(--palette-orange);
 }
 
 VisualElement.red,
-TextField.red, ScrollView.red {
+TextField.red,
+ScrollView.red {
     background-color: var(--palette-red);
 }
 
 VisualElement.white,
-TextField.white, ScrollView.white {
+TextField.white,
+ScrollView.white {
     background-color: var(--palette-white);
 }
 
 VisualElement.grey,
-TextField.grey, ScrollView.grey {
+TextField.grey,
+ScrollView.grey {
     background-color: var(--palette-grey);
 }
 
@@ -169,17 +177,79 @@ Button.tab {
     border-width: 0;
 }
 
-Scroller > RepeatButton
-{
+Scroller > RepeatButton {
     display: none;
 }
 
-Scroller > ScrollerSlider
-{
+Scroller > ScrollerSlider {
     margin: 0;
 }
 
-Scroller
-{
+Scroller {
     margin-left: 20px;
+}
+
+MultiColumnListView
+{
+    background-color: var(--palette-light-black);
+    border-radius: 20px;
+    color: var(--palette-white);
+}
+
+MultiColumnListView Label
+{
+    flex-grow: 1;
+    margin: 0;
+    padding: 0;
+    -unity-text-align: middle-center;
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&guid=5611ee995e93b3648a168a9ff2ac5efe&type=3#Inter-Medium");
+    font-size: 20px;
+}
+
+MultiColumnListView Label.left
+{
+    -unity-text-align: middle-left;
+}
+
+.unity-multi-column-header__column__default-content
+{
+    padding: 0;
+}
+
+.unity-multi-column-header__column, .unity-multi-column-view__header-container
+{
+    background-color: transparent;
+    border-width: 0;
+}
+
+.unity-multi-column-view__row-container:hover
+{
+    background-color: transparent;
+}
+
+.nameContainer
+{
+    flex-direction: row;
+    flex-shrink: 1;
+    flex-grow: 1;
+}
+
+.unity-multi-column-header__column__content-container, .unity-multi-column-view__cell
+{
+    margin: 0;
+    padding: 5px;
+}
+
+.nameContainer > Image
+{
+    flex-shrink: 0;
+    flex-grow: 0;
+}
+
+.nameContainer > VisualElement
+{
+    flex-grow: 0;
+    flex-shrink: 0;
+    height: 100%;
+    width: 5px;
 }
