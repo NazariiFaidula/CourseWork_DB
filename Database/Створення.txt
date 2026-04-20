@@ -1,0 +1,252 @@
+CREATE DOMAIN NOT_EMPTY_TEXT AS TEXT
+CHECK (VALUE != '');
+
+CREATE DOMAIN POSITIVE_INT AS INT
+CHECK (VALUE > 0);
+
+CREATE DOMAIN POSITIVE_SMALLINT AS SMALLINT
+CHECK (VALUE > 0);
+
+CREATE DOMAIN UNSIGNED_INT AS INT
+CHECK (VALUE >= 0);
+
+CREATE DOMAIN UNSIGNED_SMALLINT AS SMALLINT
+CHECK (VALUE >= 0);
+
+CREATE TYPE LEAGUE_TYPE_ENUM AS ENUM
+(
+	'Таблиця', 'Сітка', 'Змішаний', 'Звичайний'
+);
+
+CREATE TYPE POSITION_ENUM AS ENUM
+(
+	'Воротар', 'Захисник', 'Півзахисник', 'Нападник'
+);
+
+CREATE TYPE MATCH_POSITION_ENUM AS ENUM
+(
+	'ВРТ', 'ЛЗ', 'ЦЗ', 'ПЗ', 'ЛФЗ', 'ПФЗ', 'ЦОП', 'ЦП', 'ЛП', 'ПП', 'ЦАП', 'ЛФА', 'ПФА', 'НАП'
+);
+
+CREATE TYPE MATCH_PLAYER_TYPE_ENUM AS ENUM
+(
+	'Стартовий', 'На заміні'
+);
+
+CREATE TYPE GOAL_TYPE_ENUM AS ENUM
+(
+	'Гол', 'Пенальті', 'Автогол'
+);
+
+CREATE TYPE CARD_TYPE_ENUM AS ENUM
+(
+	'Червона', 'Жовта', 'Друга жовта'
+);
+
+CREATE TYPE MATCH_STATUS_ENUM AS ENUM
+(
+	'Запланований', 'Триває', 'Перерва', 'Завершений'
+);
+
+CREATE TYPE MATCH_TYPE_ENUM AS ENUM
+(
+	'Табличний', 'Сітковий', 'Звичайний'
+);
+
+CREATE TYPE ACCOUNT_TYPE_ENUM AS ENUM
+(
+	'Адміністратор', 'Тренер', 'Користувач'
+);
+
+--CREATE UNIQUE INDEX idx_accounts_email_lower ON Accounts(LOWER(email));
+CREATE TABLE Accounts
+(
+	account_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+	email NOT_EMPTY_TEXT UNIQUE NOT NULL,
+	password NOT_EMPTY_TEXT NOT NULL, --хеш
+	account_type ACCOUNT_TYPE_ENUM NOT NULL,
+	CHECK (email ~* '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$')
+);
+
+CREATE TABLE Coaches
+(
+	coach_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+	name NOT_EMPTY_TEXT NOT NULL,
+	account_id INT UNIQUE REFERENCES Accounts(account_id) ON DELETE SET NULL, --перевірити чи тренер
+	deleted_at TIMESTAMPTZ
+);
+
+CREATE TABLE Stadiums
+(
+	stadium_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+	name NOT_EMPTY_TEXT NOT NULL,
+	country NOT_EMPTY_TEXT NOT NULL,
+	city NOT_EMPTY_TEXT NOT NULL,
+	capacity POSITIVE_INT NOT NULL,
+	UNIQUE(name, country, city),
+	deleted_at TIMESTAMPTZ
+);
+
+CREATE TABLE Clubs
+(
+	club_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+	name NOT_EMPTY_TEXT UNIQUE NOT NULL,
+	coach_id INT UNIQUE NOT NULL REFERENCES Coaches(coach_id) ON DELETE RESTRICT,
+	logo_photo NOT_EMPTY_TEXT,
+	stadium_id INT NOT NULL REFERENCES Stadiums(stadium_id) ON DELETE RESTRICT,
+	deleted_at TIMESTAMPTZ
+);
+
+CREATE TABLE Leagues --заборонити видалення
+(
+	league_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+	name NOT_EMPTY_TEXT NOT NULL,
+	logo_photo NOT_EMPTY_TEXT,
+	date_start DATE NOT NULL,
+	date_end DATE NOT NULL,
+	winner_club_id INT REFERENCES Clubs(club_id) ON DELETE RESTRICT, --по стендінгу перевірити чи клуб належить лізі
+	league_type LEAGUE_TYPE_ENUM NOT NULL,
+	CHECK (date_end > date_start),
+	UNIQUE(name, date_start, date_end)
+);
+
+CREATE TABLE Standings --автогенерована таблиця
+(
+	league_id INT REFERENCES Leagues(league_id) ON DELETE RESTRICT,
+	club_id INT REFERENCES Clubs(club_id) ON DELETE RESTRICT,
+	wins UNSIGNED_SMALLINT NOT NULL,
+	draws UNSIGNED_SMALLINT NOT NULL,
+	loses UNSIGNED_SMALLINT NOT NULL,
+	goals_scored UNSIGNED_SMALLINT NOT NULL,
+	goals_conceded UNSIGNED_SMALLINT NOT NULL,
+	PRIMARY KEY(league_id, club_id)
+);
+
+--тригер: якщо статус змінився на Триває, а клуби NULL, то тоді видалити його
+--тригер: якщо статус змінився на Триває, а якийсь з клубів NULL, то тоді завершити його
+CREATE TABLE Matches
+(
+	match_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+	league_id INT NOT NULL REFERENCES Leagues(league_id) ON DELETE RESTRICT, --індекс, по стендінгу перевірити чи клуб належить лізі
+	round POSITIVE_SMALLINT NOT NULL,
+	home_coach_id INT REFERENCES Coaches(coach_id) ON DELETE RESTRICT, --добавити тригер, який при зміні тренера в клубі міняє його тут для запланованих матчів
+	home_club_id INT REFERENCES Clubs(club_id) ON DELETE RESTRICT,
+	home_goals_count UNSIGNED_INT,
+	away_goals_count UNSIGNED_INT,
+	away_club_id INT REFERENCES Clubs(club_id) ON DELETE RESTRICT,
+	away_coach_id INT REFERENCES Coaches(coach_id) ON DELETE RESTRICT, --добавити тригер, який при зміні тренера в клубі міняє його тут для запланованих матчів
+	start_date TIMESTAMPTZ NOT NULL, --індекс
+	stadium_id INT NOT NULL REFERENCES Stadiums(stadium_id) ON DELETE RESTRICT,
+	referee_full_name NOT_EMPTY_TEXT NOT NULL,
+	match_type MATCH_TYPE_ENUM NOT NULL,
+	match_status MATCH_STATUS_ENUM NOT NULL,
+	break_start TIMESTAMPTZ,
+	time_number SMALLINT,
+	CHECK
+	(
+		(home_club_id IS NULL OR away_club_id IS NULL OR home_club_id != away_club_id)
+		AND
+		(home_coach_id IS NULL OR away_coach_id IS NULL OR home_coach_id != away_coach_id)
+	),
+	CHECK (match_status != 'Запланований' OR (home_goals_count IS NULL AND away_goals_count IS NULL)),
+	CHECK (match_status != 'Перерва' OR (break_start IS NOT NULL AND time_number IS NOT NULL)),
+	CHECK (time_number IS NULL OR time_number IN (1, 2, 3, 4)),
+	CHECK
+	(
+		match_status NOT IN ('Триває', 'Перерва')
+		OR
+		(
+			(home_club_id IS NOT NULL AND home_coach_id IS NOT NULL)
+			AND
+			(away_club_id IS NOT NULL AND away_coach_id IS NOT NULL)
+		)
+	),
+	CHECK
+	(
+		match_status != 'Завершений'
+		OR
+		(
+			(home_club_id IS NOT NULL AND home_coach_id IS NOT NULL)
+			OR
+			(away_club_id IS NOT NULL AND away_coach_id IS NOT NULL)
+		)
+	)
+);
+
+CREATE TABLE Players
+(
+	player_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+	shirt_name NOT_EMPTY_TEXT NOT NULL,
+	full_name NOT_EMPTY_TEXT NOT NULL,
+	country NOT_EMPTY_TEXT NOT NULL,
+	photo NOT_EMPTY_TEXT,
+	birth_date DATE NOT NULL,
+	club_id INT REFERENCES Clubs(club_id) ON DELETE RESTRICT,  --індекс
+	cost POSITIVE_INT,
+	contract_end_date DATE,
+	position POSITION_ENUM NOT NULL,
+	deleted_at TIMESTAMPTZ
+);
+
+--CREATE UNIQUE INDEX idx_one_captain_per_team ON SquadPlayers (match_id, club_id) WHERE is_captain = true;
+CREATE TABLE SquadPlayers
+(
+	squad_player_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+	player_id INT NOT NULL REFERENCES Players(player_id) ON DELETE RESTRICT, --індекс
+	match_id INT NOT NULL REFERENCES Matches(match_id) ON DELETE CASCADE, --індекс
+	club_id INT NOT NULL REFERENCES Clubs(club_id) ON DELETE RESTRICT, --індекс
+	match_position MATCH_POSITION_ENUM NOT NULL,
+	shirt_number POSITIVE_SMALLINT NOT NULL,
+	match_player_type MATCH_PLAYER_TYPE_ENUM NOT NULL,
+	is_captain BOOLEAN NOT NULL,
+	UNIQUE (player_id, match_id),
+	UNIQUE (match_id, club_id, shirt_number),
+	CHECK (shirt_number <= 99)
+);
+
+CREATE TABLE Cards
+(
+	card_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+	receiver_squad_player_id INT NOT NULL REFERENCES SquadPlayers(squad_player_id) ON DELETE RESTRICT,
+	match_id INT NOT NULL REFERENCES Matches(match_id) ON DELETE CASCADE, --індекс
+	card_type CARD_TYPE_ENUM NOT NULL,
+	reason NOT_EMPTY_TEXT NOT NULL,
+	minute UNSIGNED_SMALLINT NOT NULL,
+	added_minute UNSIGNED_SMALLINT,
+	UNIQUE (receiver_squad_player_id, match_id, card_type),
+	CHECK (minute <= 120),
+	CHECK (added_minute IS NULL OR minute IN (45, 90, 105, 120))
+
+);
+
+CREATE TABLE Substitutions
+(
+	substitution_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+	subbed_on_squad_player_id INT NOT NULL REFERENCES SquadPlayers(squad_player_id) ON DELETE RESTRICT,
+	subbed_off_squad_player_id INT NOT NULL REFERENCES SquadPlayers(squad_player_id) ON DELETE RESTRICT,
+	match_id INT NOT NULL REFERENCES Matches(match_id) ON DELETE CASCADE, --індекс
+	minute UNSIGNED_SMALLINT NOT NULL,
+	added_minute UNSIGNED_SMALLINT,
+	UNIQUE (match_id, subbed_on_squad_player_id),
+	UNIQUE (match_id, subbed_off_squad_player_id),
+	CHECK (subbed_on_squad_player_id != subbed_off_squad_player_id),
+	CHECK (minute <= 120),
+	CHECK (added_minute IS NULL OR minute IN (45, 90, 105, 120))
+);
+
+--тригер: якщо гол, то зараховується собі, якщо автогол - іншим
+--тригер: не міг забити той що зійшов з поля
+CREATE TABLE Goals
+(
+	goal_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+	scorer_squad_player_id INT NOT NULL REFERENCES SquadPlayers(squad_player_id) ON DELETE RESTRICT,
+	assister_squad_player_id INT REFERENCES SquadPlayers(squad_player_id) ON DELETE RESTRICT,
+	match_id INT NOT NULL REFERENCES Matches(match_id) ON DELETE CASCADE, --індекс
+	goal_type GOAL_TYPE_ENUM NOT NULL,
+	minute UNSIGNED_SMALLINT NOT NULL,
+	added_minute UNSIGNED_SMALLINT,
+	CHECK (scorer_squad_player_id != assister_squad_player_id),
+	CHECK (NOT (goal_type = 'Автогол' OR goal_type = 'Пенальті') OR assister_squad_player_id IS NULL),
+	CHECK (minute <= 120),
+	CHECK (added_minute IS NULL OR minute IN (45, 90, 105, 120))
+);
