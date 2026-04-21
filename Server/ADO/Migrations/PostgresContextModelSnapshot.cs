@@ -443,7 +443,7 @@ namespace ADO.Migrations
                         .HasColumnType("match_status")
                         .HasColumnName("match_status");
 
-                    b.Property<MatchType>("MatchType")
+                    b.Property<ADO.Models.MatchType>("MatchType")
                         .HasColumnType("match_type")
                         .HasColumnName("match_type");
 
