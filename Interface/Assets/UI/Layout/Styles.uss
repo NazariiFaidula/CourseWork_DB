@@ -75,49 +75,49 @@ Label.grey {
 
 VisualElement.black,
 TextField.black,
-ScrollView.black {
+ScrollView.black, .custom-element.black {
     background-color: var(--palette-black);
 }
 
 VisualElement.dark-black,
 TextField.dark-black,
-ScrollView.dark-black {
+ScrollView.dark-black, .custom-element.dark-black{
     background-color: var(--palette-dark-black);
 }
 
 VisualElement.light-black,
 TextField.light-black,
-ScrollView.light-black {
+ScrollView.light-black, .custom-element.light-black {
     background-color: var(--palette-light-black);
 }
 
 VisualElement.yellow,
 TextField.yellow,
-ScrollView.yellow {
+ScrollView.yellow, .custom-element.yellow{
     background-color: var(--palette-yellow);
 }
 
 VisualElement.orange,
 TextField.orange,
-ScrollView.orange {
+ScrollView.orange, .custom-element.orange {
     background-color: var(--palette-orange);
 }
 
 VisualElement.red,
 TextField.red,
-ScrollView.red {
+ScrollView.red, .custom-element.red {
     background-color: var(--palette-red);
 }
 
 VisualElement.white,
 TextField.white,
-ScrollView.white {
+ScrollView.white, .custom-element.white {
     background-color: var(--palette-white);
 }
 
 VisualElement.grey,
 TextField.grey,
-ScrollView.grey {
+ScrollView.grey, .custom-element.grey {
     background-color: var(--palette-grey);
 }
 
@@ -252,4 +252,56 @@ MultiColumnListView Label.left
     flex-shrink: 0;
     height: 100%;
     width: 5px;
+}
+
+
+.my-input-field {
+    background-color: var(--palette-light-black);
+    color: var(--palette-white);
+    border-width: 0;
+    border-radius: 15px;
+    padding-left: 15px;
+    padding-right: 15px;
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&guid=5611ee995e93b3648a168a9ff2ac5efe&type=3#Inter-Medium");
+}
+
+.my-input-field > .unity-text-field__input {
+    background-color: transparent;
+    border-width: 0;
+    color: var(--palette-white);
+    padding: 0;
+    -unity-text-align: middle-left;
+}
+
+.my-input-field > .unity-popup-field__input {
+    background-color: transparent;
+    border-width: 0;
+    color: var(--palette-white);
+    padding: 0;
+}
+
+.my-button {
+    border-width: 0;
+    border-radius: 15px;
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&guid=5611ee995e93b3648a168a9ff2ac5efe&type=3#Inter-Medium");
+    transition-duration: 0.15s;
+    -unity-font-style: bold;
+}
+
+.my-button:hover {
+    opacity: 0.8;
+}
+
+.my-button:active {
+    opacity: 0.6;
+}
+
+.primary-btn {
+    background-color: var(--palette-yellow);
+    color: var(--palette-black);
+}
+
+.secondary-btn {
+    background-color: var(--palette-light-black);
+    color: var(--palette-white);
 }

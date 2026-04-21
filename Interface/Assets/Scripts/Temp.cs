@@ -1,6 +1,7 @@
 using OMG.UI.DatePickerUITK;
 using System;
-using UnityEditor;
+using System.Collections.Generic;
+using UIElements;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -19,7 +20,7 @@ public class Temp : MonoBehaviour
 	{
 		calendarButton = uiDocument.rootVisualElement.Q<VisualElement>("CalendarButton");
 		calendar = uiDocument.rootVisualElement.Q<DatePicker>("Calendar");
-		multiColumnListView = uiDocument.rootVisualElement.Q<MultiColumnListView>("LeagueTable");
+		multiColumnListView = uiDocument.rootVisualElement.Q<MultiColumnListView>("TablePanel");
 		multiColumnListView.itemsSource = temp.Standings;
 
 		multiColumnListView.columns["Number"].makeCell = () =>
