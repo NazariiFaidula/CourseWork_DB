@@ -29,6 +29,7 @@ namespace ADO.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "match_status_enum", "match_status", new[] { "Запланований", "Триває", "Перерва", "Завершений" });
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "match_type_enum", "match_type", new[] { "Табличний", "Сітковий", "Звичайний" });
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "position_enum", "player_position", new[] { "Воротар", "Захисник", "Півзахисник", "Нападник" });
+            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("ADO.Models.Account", b =>
@@ -41,7 +42,7 @@ namespace ADO.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<int>("AccountId"));
 
                     b.Property<AccountType>("AccountType")
-                        .HasColumnType("account_type_enum")
+                        .HasColumnType("account_type")
                         .HasColumnName("account_type");
 
                     b.Property<string>("Email")
@@ -60,6 +61,8 @@ namespace ADO.Migrations
                     b.HasIndex(new[] { "Email" }, "accounts_email_key")
                         .IsUnique();
 
+                    b.HasIndex(new[] { "Email", "Password" }, "idx_accounts_email_lower");
+
                     b.ToTable("accounts", (string)null);
                 });
 
@@ -77,7 +80,7 @@ namespace ADO.Migrations
                         .HasColumnName("added_minute");
 
                     b.Property<CardType>("CardType")
-                        .HasColumnType("card_type_enum")
+                        .HasColumnType("card_type")
                         .HasColumnName("card_type");
 
                     b.Property<int>("MatchId")
@@ -100,9 +103,9 @@ namespace ADO.Migrations
                     b.HasKey("CardId")
                         .HasName("cards_pkey");
 
-                    b.HasIndex("MatchId");
+                    b.HasIndex(new[] { "MatchId" }, "idx_cards_match_id");
 
-                    b.HasIndex("ReceiverSquadPlayerId");
+                    b.HasIndex(new[] { "ReceiverSquadPlayerId" }, "idx_cards_receiver_id");
 
                     b.ToTable("cards", (string)null);
                 });
@@ -140,13 +143,21 @@ namespace ADO.Migrations
                     b.HasKey("ClubId")
                         .HasName("clubs_pkey");
 
-                    b.HasIndex("StadiumId");
-
                     b.HasIndex(new[] { "CoachId" }, "clubs_coach_id_key")
                         .IsUnique();
 
-                    b.HasIndex(new[] { "Name" }, "clubs_name_key")
-                        .IsUnique();
+                    b.HasIndex(new[] { "CoachId" }, "idx_clubs_coach_id");
+
+                    b.HasIndex(new[] { "Name" }, "idx_clubs_name_trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex(new[] { "Name" }, "idx_clubs_name_trgm"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex(new[] { "Name" }, "idx_clubs_name_trgm"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex(new[] { "Name" }, "idx_clubs_name_unique_active")
+                        .IsUnique()
+                        .HasFilter("(deleted_at IS NULL)");
+
+                    b.HasIndex(new[] { "StadiumId" }, "idx_clubs_stadium_id");
 
                     b.ToTable("clubs", (string)null);
                 });
@@ -179,7 +190,56 @@ namespace ADO.Migrations
                     b.HasIndex(new[] { "AccountId" }, "coaches_account_id_key")
                         .IsUnique();
 
+                    b.HasIndex(new[] { "AccountId" }, "idx_coaches_account_id");
+
                     b.ToTable("coaches", (string)null);
+                });
+
+            modelBuilder.Entity("ADO.Models.FieldPlayerStatistic", b =>
+                {
+                    b.Property<long?>("Assists")
+                        .HasColumnType("bigint")
+                        .HasColumnName("assists");
+
+                    b.Property<int?>("ClubId")
+                        .HasColumnType("integer")
+                        .HasColumnName("club_id");
+
+                    b.Property<string>("FullName")
+                        .HasColumnType("text")
+                        .HasColumnName("full_name");
+
+                    b.Property<long?>("Goals")
+                        .HasColumnType("bigint")
+                        .HasColumnName("goals");
+
+                    b.Property<long?>("MatchesPlayed")
+                        .HasColumnType("bigint")
+                        .HasColumnName("matches_played");
+
+                    b.Property<int?>("PlayerId")
+                        .HasColumnType("integer")
+                        .HasColumnName("player_id");
+
+                    b.Property<long?>("RedCards")
+                        .HasColumnType("bigint")
+                        .HasColumnName("red_cards");
+
+                    b.Property<long?>("SubsOffCount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("subs_off_count");
+
+                    b.Property<long?>("TotalMinutes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("total_minutes");
+
+                    b.Property<long?>("YellowCards")
+                        .HasColumnType("bigint")
+                        .HasColumnName("yellow_cards");
+
+                    b.ToTable((string)null);
+
+                    b.ToView("fieldplayerstatistics", (string)null);
                 });
 
             modelBuilder.Entity("ADO.Models.Goal", b =>
@@ -200,7 +260,7 @@ namespace ADO.Migrations
                         .HasColumnName("assister_squad_player_id");
 
                     b.Property<GoalType>("GoalType")
-                        .HasColumnType("goal_type_enum")
+                        .HasColumnType("goal_type")
                         .HasColumnName("goal_type");
 
                     b.Property<int>("MatchId")
@@ -218,13 +278,52 @@ namespace ADO.Migrations
                     b.HasKey("GoalId")
                         .HasName("goals_pkey");
 
-                    b.HasIndex("AssisterSquadPlayerId");
+                    b.HasIndex(new[] { "AssisterSquadPlayerId" }, "idx_goals_assister_id");
 
-                    b.HasIndex("MatchId");
+                    b.HasIndex(new[] { "MatchId" }, "idx_goals_match_id");
 
-                    b.HasIndex("ScorerSquadPlayerId");
+                    b.HasIndex(new[] { "ScorerSquadPlayerId" }, "idx_goals_scorer_id");
 
                     b.ToTable("goals", (string)null);
+                });
+
+            modelBuilder.Entity("ADO.Models.GoalkeeperStatistic", b =>
+                {
+                    b.Property<long?>("CleanSheets")
+                        .HasColumnType("bigint")
+                        .HasColumnName("clean_sheets");
+
+                    b.Property<int?>("ClubId")
+                        .HasColumnType("integer")
+                        .HasColumnName("club_id");
+
+                    b.Property<string>("FullName")
+                        .HasColumnType("text")
+                        .HasColumnName("full_name");
+
+                    b.Property<long?>("MatchesPlayed")
+                        .HasColumnType("bigint")
+                        .HasColumnName("matches_played");
+
+                    b.Property<int?>("PlayerId")
+                        .HasColumnType("integer")
+                        .HasColumnName("player_id");
+
+                    b.Property<long?>("SubsOffCount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("subs_off_count");
+
+                    b.Property<decimal?>("TotalGoalsConceded")
+                        .HasColumnType("numeric")
+                        .HasColumnName("total_goals_conceded");
+
+                    b.Property<long?>("TotalMinutes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("total_minutes");
+
+                    b.ToTable((string)null);
+
+                    b.ToView("goalkeeperstatistics", (string)null);
                 });
 
             modelBuilder.Entity("ADO.Models.League", b =>
@@ -245,7 +344,7 @@ namespace ADO.Migrations
                         .HasColumnName("date_start");
 
                     b.Property<LeagueType>("LeagueType")
-                        .HasColumnType("league_type_enum")
+                        .HasColumnType("league_type")
                         .HasColumnName("league_type");
 
                     b.Property<string>("LogoPhoto")
@@ -264,9 +363,39 @@ namespace ADO.Migrations
                     b.HasKey("LeagueId")
                         .HasName("leagues_pkey");
 
-                    b.HasIndex("WinnerClubId");
+                    b.HasIndex(new[] { "Name" }, "idx_leagues_name_trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex(new[] { "Name" }, "idx_leagues_name_trgm"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex(new[] { "Name" }, "idx_leagues_name_trgm"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex(new[] { "WinnerClubId" }, "idx_leagues_winner_club_id");
+
+                    b.HasIndex(new[] { "LogoPhoto" }, "leagues_logo_photo_key")
+                        .IsUnique();
+
+                    b.HasIndex(new[] { "Name", "DateStart", "DateEnd" }, "leagues_name_date_start_date_end_key")
+                        .IsUnique();
 
                     b.ToTable("leagues", (string)null);
+                });
+
+            modelBuilder.Entity("ADO.Models.MainEntity", b =>
+                {
+                    b.Property<int?>("EntityId")
+                        .HasColumnType("integer")
+                        .HasColumnName("entity_id");
+
+                    b.Property<string>("EntityName")
+                        .HasColumnType("text")
+                        .HasColumnName("entity_name");
+
+                    b.Property<string>("Type")
+                        .HasColumnType("text")
+                        .HasColumnName("type");
+
+                    b.ToTable((string)null);
+
+                    b.ToView("mainentities", (string)null);
                 });
 
             modelBuilder.Entity("ADO.Models.Match", b =>
@@ -311,11 +440,11 @@ namespace ADO.Migrations
                         .HasColumnName("league_id");
 
                     b.Property<MatchStatus>("MatchStatus")
-                        .HasColumnType("match_status_enum")
+                        .HasColumnType("match_status")
                         .HasColumnName("match_status");
 
-                    b.Property<ADO.Models.MatchType>("MatchType")
-                        .HasColumnType("match_type_enum")
+                    b.Property<MatchType>("MatchType")
+                        .HasColumnType("match_type")
                         .HasColumnName("match_type");
 
                     b.Property<string>("RefereeFullName")
@@ -342,17 +471,17 @@ namespace ADO.Migrations
                     b.HasKey("MatchId")
                         .HasName("matches_pkey");
 
-                    b.HasIndex("AwayClubId");
+                    b.HasIndex(new[] { "AwayClubId" }, "idx_matches_away_club_id");
 
-                    b.HasIndex("AwayCoachId");
+                    b.HasIndex(new[] { "AwayCoachId" }, "idx_matches_away_coach_id");
 
-                    b.HasIndex("HomeClubId");
+                    b.HasIndex(new[] { "HomeClubId" }, "idx_matches_home_club_id");
 
-                    b.HasIndex("HomeCoachId");
+                    b.HasIndex(new[] { "HomeCoachId" }, "idx_matches_home_coach_id");
 
-                    b.HasIndex("LeagueId");
+                    b.HasIndex(new[] { "LeagueId" }, "idx_matches_league_id");
 
-                    b.HasIndex("StadiumId");
+                    b.HasIndex(new[] { "StadiumId" }, "idx_matches_stadium_id");
 
                     b.ToTable("matches", (string)null);
                 });
@@ -401,7 +530,7 @@ namespace ADO.Migrations
                         .HasColumnName("photo");
 
                     b.Property<PlayerPosition>("Position")
-                        .HasColumnType("position_enum")
+                        .HasColumnType("player_position")
                         .HasColumnName("position");
 
                     b.Property<string>("ShirtName")
@@ -412,7 +541,15 @@ namespace ADO.Migrations
                     b.HasKey("PlayerId")
                         .HasName("players_pkey");
 
-                    b.HasIndex("ClubId");
+                    b.HasIndex(new[] { "ClubId" }, "idx_players_club_id");
+
+                    b.HasIndex(new[] { "FullName" }, "idx_players_full_name_trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex(new[] { "FullName" }, "idx_players_full_name_trgm"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex(new[] { "FullName" }, "idx_players_full_name_trgm"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex(new[] { "Photo" }, "players_photo_key")
+                        .IsUnique();
 
                     b.ToTable("players", (string)null);
                 });
@@ -439,11 +576,11 @@ namespace ADO.Migrations
                         .HasColumnName("match_id");
 
                     b.Property<MatchPlayerType>("MatchPlayerType")
-                        .HasColumnType("match_player_type_enum")
+                        .HasColumnType("match_player_type")
                         .HasColumnName("match_player_type");
 
                     b.Property<MatchPosition>("MatchPosition")
-                        .HasColumnType("match_position_enum")
+                        .HasColumnType("match_position")
                         .HasColumnName("match_position");
 
                     b.Property<int>("PlayerId")
@@ -457,11 +594,24 @@ namespace ADO.Migrations
                     b.HasKey("SquadPlayerId")
                         .HasName("squadplayers_pkey");
 
-                    b.HasIndex("ClubId");
+                    b.HasIndex(new[] { "MatchId", "ClubId" }, "idx_one_captain_per_team")
+                        .IsUnique()
+                        .HasFilter("(is_captain = true)");
 
-                    b.HasIndex("PlayerId");
+                    b.HasIndex(new[] { "MatchId", "ClubId" }, "idx_one_main_goalkeeper_per_team")
+                        .IsUnique()
+                        .HasFilter("((match_position = 'ВРТ'::match_position_enum) AND (match_player_type = 'Стартовий'::match_player_type_enum))");
+
+                    b.HasIndex(new[] { "ClubId" }, "idx_squad_players_club_id");
+
+                    b.HasIndex(new[] { "MatchId" }, "idx_squad_players_match_id");
+
+                    b.HasIndex(new[] { "PlayerId" }, "idx_squad_players_player_id");
 
                     b.HasIndex(new[] { "MatchId", "ClubId", "ShirtNumber" }, "squadplayers_match_id_club_id_shirt_number_key")
+                        .IsUnique();
+
+                    b.HasIndex(new[] { "PlayerId", "MatchId" }, "squadplayers_player_id_match_id_key")
                         .IsUnique();
 
                     b.ToTable("squadplayers", (string)null);
@@ -501,6 +651,10 @@ namespace ADO.Migrations
 
                     b.HasKey("StadiumId")
                         .HasName("stadiums_pkey");
+
+                    b.HasIndex(new[] { "Name", "Country", "City" }, "idx_stadiums_name_unique_active")
+                        .IsUnique()
+                        .HasFilter("(deleted_at IS NULL)");
 
                     b.ToTable("stadiums", (string)null);
                 });
@@ -575,11 +729,17 @@ namespace ADO.Migrations
                     b.HasKey("SubstitutionId")
                         .HasName("substitutions_pkey");
 
-                    b.HasIndex("MatchId");
+                    b.HasIndex(new[] { "SubbedOffSquadPlayerId" }, "idx_subs_off_player_id");
 
-                    b.HasIndex("SubbedOffSquadPlayerId");
+                    b.HasIndex(new[] { "SubbedOnSquadPlayerId" }, "idx_subs_on_player_id");
 
-                    b.HasIndex("SubbedOnSquadPlayerId");
+                    b.HasIndex(new[] { "MatchId" }, "idx_substitutions_match_id");
+
+                    b.HasIndex(new[] { "MatchId", "SubbedOffSquadPlayerId" }, "substitutions_match_id_subbed_off_squad_player_id_key")
+                        .IsUnique();
+
+                    b.HasIndex(new[] { "MatchId", "SubbedOnSquadPlayerId" }, "substitutions_match_id_subbed_on_squad_player_id_key")
+                        .IsUnique();
 
                     b.ToTable("substitutions", (string)null);
                 });
@@ -639,7 +799,7 @@ namespace ADO.Migrations
 
             modelBuilder.Entity("ADO.Models.Goal", b =>
                 {
-                    b.HasOne("ADO.Models.SquadPlayer", "AssisterSquadPlayer")
+                    b.HasOne("ADO.Models.SquadPlayer", "AssisterPlayer")
                         .WithMany("Assists")
                         .HasForeignKey("AssisterSquadPlayerId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -652,18 +812,18 @@ namespace ADO.Migrations
                         .IsRequired()
                         .HasConstraintName("goals_match_id_fkey");
 
-                    b.HasOne("ADO.Models.SquadPlayer", "ScorerSquadPlayer")
+                    b.HasOne("ADO.Models.SquadPlayer", "ScorerPlayer")
                         .WithMany("Goals")
                         .HasForeignKey("ScorerSquadPlayerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("goals_scorer_squad_player_id_fkey");
 
-                    b.Navigation("AssisterSquadPlayer");
+                    b.Navigation("AssisterPlayer");
 
                     b.Navigation("Match");
 
-                    b.Navigation("ScorerSquadPlayer");
+                    b.Navigation("ScorerPlayer");
                 });
 
             modelBuilder.Entity("ADO.Models.League", b =>
@@ -682,34 +842,40 @@ namespace ADO.Migrations
                     b.HasOne("ADO.Models.Club", "AwayClub")
                         .WithMany()
                         .HasForeignKey("AwayClubId")
-                        .OnDelete(DeleteBehavior.Restrict);
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("matches_away_club_id_fkey");
 
                     b.HasOne("ADO.Models.Coach", "AwayCoach")
                         .WithMany()
                         .HasForeignKey("AwayCoachId")
-                        .OnDelete(DeleteBehavior.Restrict);
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("matches_away_coach_id_fkey");
 
                     b.HasOne("ADO.Models.Club", "HomeClub")
                         .WithMany()
                         .HasForeignKey("HomeClubId")
-                        .OnDelete(DeleteBehavior.Restrict);
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("matches_home_club_id_fkey");
 
                     b.HasOne("ADO.Models.Coach", "HomeCoach")
                         .WithMany()
                         .HasForeignKey("HomeCoachId")
-                        .OnDelete(DeleteBehavior.Restrict);
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("matches_home_coach_id_fkey");
 
                     b.HasOne("ADO.Models.League", "League")
                         .WithMany("Matches")
                         .HasForeignKey("LeagueId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .IsRequired()
+                        .HasConstraintName("matches_league_id_fkey");
 
                     b.HasOne("ADO.Models.Stadium", "Stadium")
                         .WithMany()
                         .HasForeignKey("StadiumId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .IsRequired()
+                        .HasConstraintName("matches_stadium_id_fkey");
 
                     b.Navigation("AwayClub");
 
@@ -729,7 +895,8 @@ namespace ADO.Migrations
                     b.HasOne("ADO.Models.Club", "Club")
                         .WithMany("Players")
                         .HasForeignKey("ClubId")
-                        .OnDelete(DeleteBehavior.Restrict);
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("players_club_id_fkey");
 
                     b.Navigation("Club");
                 });
@@ -740,19 +907,22 @@ namespace ADO.Migrations
                         .WithMany()
                         .HasForeignKey("ClubId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .IsRequired()
+                        .HasConstraintName("squadplayers_club_id_fkey");
 
                     b.HasOne("ADO.Models.Match", "Match")
                         .WithMany("SquadPlayers")
                         .HasForeignKey("MatchId")
                         .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .IsRequired()
+                        .HasConstraintName("squadplayers_match_id_fkey");
 
                     b.HasOne("ADO.Models.Player", "Player")
                         .WithMany()
                         .HasForeignKey("PlayerId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .IsRequired()
+                        .HasConstraintName("squadplayers_player_id_fkey");
 
                     b.Navigation("Club");
 
@@ -767,13 +937,15 @@ namespace ADO.Migrations
                         .WithMany()
                         .HasForeignKey("ClubId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .IsRequired()
+                        .HasConstraintName("standings_club_id_fkey");
 
                     b.HasOne("ADO.Models.League", "League")
                         .WithMany("Standings")
                         .HasForeignKey("LeagueId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .IsRequired()
+                        .HasConstraintName("standings_league_id_fkey");
 
                     b.Navigation("Club");
 
@@ -786,19 +958,22 @@ namespace ADO.Migrations
                         .WithMany("Substitutions")
                         .HasForeignKey("MatchId")
                         .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .IsRequired()
+                        .HasConstraintName("substitutions_match_id_fkey");
 
                     b.HasOne("ADO.Models.SquadPlayer", "SubbedOffSquadPlayer")
                         .WithMany("SubstitutionsOff")
                         .HasForeignKey("SubbedOffSquadPlayerId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .IsRequired()
+                        .HasConstraintName("substitutions_subbed_off_squad_player_id_fkey");
 
                     b.HasOne("ADO.Models.SquadPlayer", "SubbedOnSquadPlayer")
                         .WithMany("SubstitutionsOn")
                         .HasForeignKey("SubbedOnSquadPlayerId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .IsRequired()
+                        .HasConstraintName("substitutions_subbed_on_squad_player_id_fkey");
 
                     b.Navigation("Match");
 

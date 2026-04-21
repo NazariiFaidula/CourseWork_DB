@@ -5,15 +5,15 @@ namespace ADO.Models;
 
 public partial class Stadium
 {
-    public int StadiumId { get; set; }
+	public int StadiumId { get; set; }
 
-    public string Name { get; set; } = null!;
+	public string Name { get; set; } = null!;
 
-    public string Country { get; set; } = null!;
+	public string Country { get; set; } = null!;
 
-    public string City { get; set; } = null!;
+	public string City { get; set; } = null!;
 
-    public int Capacity { get; set; }
+	public int Capacity { get; set; }
 
-    public DateTime? DeletedAt { get; set; }
+	public DateTime? DeletedAt { get; set; }
 }
