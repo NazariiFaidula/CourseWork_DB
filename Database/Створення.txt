@@ -323,7 +323,7 @@ SELECT
 	'Ліга' AS type
 FROM Leagues;
 
-CREATE OR REPLACE VIEW FieldPlayerStatistics AS
+CREATE VIEW FieldPlayerStatistics AS
 WITH PlayerMinutes AS (
 	SELECT 
 		sp.player_id,
@@ -355,13 +355,13 @@ SELECT
 	p.player_id,
 	p.full_name,
 	pm.club_id,
-	COUNT(DISTINCT pm.match_id) AS matches_played,
-	SUM(pm.minutes_in_match) AS total_minutes,
-	SUM(pm.was_subbed_off) AS subs_off_count,
-	COUNT(g.goal_id) FILTER (WHERE g.goal_type IN ('Гол', 'Пенальті')) AS goals,
-	COUNT(g.goal_id) FILTER (WHERE g.assister_squad_player_id = sp.squad_player_id) AS assists,
-	COUNT(card.card_id) FILTER (WHERE card.card_type = 'Жовта') AS yellow_cards,
-	COUNT(card.card_id) FILTER (WHERE card.card_type IN ('Червона', 'Друга жовта')) AS red_cards
+	COALESCE(COUNT(DISTINCT pm.match_id), 0) AS matches_played,
+	COALESCE(SUM(pm.minutes_in_match), 0) AS total_minutes,
+	COALESCE(SUM(pm.was_subbed_off), 0) AS subs_off_count,
+	COALESCE(COUNT(g.goal_id) FILTER (WHERE g.goal_type IN ('Гол', 'Пенальті')), 0) AS goals,
+	COALESCE(COUNT(g.goal_id) FILTER (WHERE g.assister_squad_player_id = sp.squad_player_id), 0) AS assists,
+	COALESCE(COUNT(card.card_id) FILTER (WHERE card.card_type = 'Жовта'), 0) AS yellow_cards,
+	COALESCE(COUNT(card.card_id) FILTER (WHERE card.card_type IN ('Червона', 'Друга жовта')), 0) AS red_cards
 FROM Players p
 JOIN PlayerMinutes pm ON p.player_id = pm.player_id
 JOIN SquadPlayers sp ON (p.player_id = sp.player_id AND pm.match_id = sp.match_id AND pm.club_id = sp.club_id)
@@ -370,7 +370,7 @@ LEFT JOIN Cards card ON card.receiver_squad_player_id = sp.squad_player_id
 WHERE p.deleted_at IS NULL
 GROUP BY p.player_id, p.full_name, pm.club_id;
 
-CREATE OR REPLACE VIEW GoalkeeperStatistics AS
+CREATE VIEW GoalkeeperStatistics AS
 WITH PlayerMinutes AS (
 	SELECT 
 		sp.player_id,
@@ -403,7 +403,7 @@ GoalkeeperMatchStats AS (
 		gm.club_id,
 		gm.minutes_played,
 		gm.was_subbed_off,
-		COUNT(g.goal_id) FILTER (
+		COALESCE(COUNT(g.goal_id) FILTER (
 			WHERE g.goal_type IN ('Гол', 'Пенальті') 
 			AND g.match_id = gm.match_id
 			AND EXISTS (
@@ -412,7 +412,7 @@ GoalkeeperMatchStats AS (
 				AND sp_scorer.club_id != gm.club_id
 			)
 			AND g.minute BETWEEN gm.entry_min AND gm.exit_min
-		) AS goals_conceded
+		), 0) AS goals_conceded
 	FROM PlayerMinutes gm
 	LEFT JOIN Goals g ON g.match_id = gm.match_id
 	GROUP BY gm.player_id, gm.match_id, gm.club_id, gm.minutes_played, gm.entry_min, gm.exit_min, gm.was_subbed_off
@@ -421,11 +421,11 @@ SELECT
 	p.player_id,
 	p.full_name,
 	gms.club_id,
-	COUNT(gms.match_id) AS matches_played,
-	SUM(gms.minutes_played) AS total_minutes,
-	SUM(gms.was_subbed_off) AS subs_off_count,
-	SUM(gms.goals_conceded) AS total_goals_conceded,
-	COUNT(gms.match_id) FILTER (WHERE gms.goals_conceded = 0 AND gms.minutes_played >= 60) AS clean_sheets
+	COALESCE(COUNT(gms.match_id), 0) AS matches_played,
+	COALESCE(SUM(gms.minutes_played), 0) AS total_minutes,
+	COALESCE(SUM(gms.was_subbed_off), 0) AS subs_off_count,
+	COALESCE(SUM(gms.goals_conceded), 0) AS total_goals_conceded,
+	COALESCE(COUNT(gms.match_id) FILTER (WHERE gms.goals_conceded = 0 AND gms.minutes_played >= 60), 0) AS clean_sheets
 FROM Players p
 JOIN GoalkeeperMatchStats gms ON p.player_id = gms.player_id
 WHERE p.deleted_at IS NULL
