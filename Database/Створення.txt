@@ -83,25 +83,27 @@ CREATE TABLE Stadiums
 	country NOT_EMPTY_TEXT NOT NULL,
 	city NOT_EMPTY_TEXT NOT NULL,
 	capacity POSITIVE_INT NOT NULL,
-	UNIQUE(name, country, city),
 	deleted_at TIMESTAMPTZ
 );
+
+--CREATE INDEX idx_clubs_name_trgm ON Clubs USING GIN (name gin_trgm_ops);
 
 CREATE TABLE Clubs
 (
 	club_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-	name NOT_EMPTY_TEXT UNIQUE NOT NULL,
+	name NOT_EMPTY_TEXT NOT NULL, --індекс
 	coach_id INT UNIQUE NOT NULL REFERENCES Coaches(coach_id) ON DELETE RESTRICT,
 	logo_photo NOT_EMPTY_TEXT,
 	stadium_id INT NOT NULL REFERENCES Stadiums(stadium_id) ON DELETE RESTRICT,
 	deleted_at TIMESTAMPTZ
 );
 
+--CREATE INDEX idx_leagues_name_trgm ON Leagues USING GIN (name gin_trgm_ops);
 CREATE TABLE Leagues --заборонити видалення
 (
 	league_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-	name NOT_EMPTY_TEXT NOT NULL,
-	logo_photo NOT_EMPTY_TEXT,
+	name NOT_EMPTY_TEXT NOT NULL, --індекс
+	logo_photo NOT_EMPTY_TEXT UNIQUE,
 	date_start DATE NOT NULL,
 	date_end DATE NOT NULL,
 	winner_club_id INT REFERENCES Clubs(club_id) ON DELETE RESTRICT, --по стендінгу перевірити чи клуб належить лізі
@@ -130,12 +132,12 @@ CREATE TABLE Matches
 	league_id INT NOT NULL REFERENCES Leagues(league_id) ON DELETE RESTRICT, --індекс, по стендінгу перевірити чи клуб належить лізі
 	round POSITIVE_SMALLINT NOT NULL,
 	home_coach_id INT REFERENCES Coaches(coach_id) ON DELETE RESTRICT, --добавити тригер, який при зміні тренера в клубі міняє його тут для запланованих матчів
-	home_club_id INT REFERENCES Clubs(club_id) ON DELETE RESTRICT,
+	home_club_id INT REFERENCES Clubs(club_id) ON DELETE RESTRICT, --індекс
 	home_goals_count UNSIGNED_INT,
 	away_goals_count UNSIGNED_INT,
-	away_club_id INT REFERENCES Clubs(club_id) ON DELETE RESTRICT,
+	away_club_id INT REFERENCES Clubs(club_id) ON DELETE RESTRICT, --індекс
 	away_coach_id INT REFERENCES Coaches(coach_id) ON DELETE RESTRICT, --добавити тригер, який при зміні тренера в клубі міняє його тут для запланованих матчів
-	start_date TIMESTAMPTZ NOT NULL, --індекс
+	start_date TIMESTAMPTZ NOT NULL, --індекс з match_status
 	stadium_id INT NOT NULL REFERENCES Stadiums(stadium_id) ON DELETE RESTRICT,
 	referee_full_name NOT_EMPTY_TEXT NOT NULL,
 	match_type MATCH_TYPE_ENUM NOT NULL,
@@ -173,22 +175,31 @@ CREATE TABLE Matches
 	)
 );
 
+--CREATE INDEX idx_players_name_trgm ON Players USING GIN (name gin_trgm_ops);
 CREATE TABLE Players
 (
 	player_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
 	shirt_name NOT_EMPTY_TEXT NOT NULL,
-	full_name NOT_EMPTY_TEXT NOT NULL,
+	full_name NOT_EMPTY_TEXT NOT NULL, --індекс
 	country NOT_EMPTY_TEXT NOT NULL,
-	photo NOT_EMPTY_TEXT,
+	photo NOT_EMPTY_TEXT UNIQUE,
 	birth_date DATE NOT NULL,
 	club_id INT REFERENCES Clubs(club_id) ON DELETE RESTRICT,  --індекс
 	cost POSITIVE_INT,
 	contract_end_date DATE,
 	position POSITION_ENUM NOT NULL,
-	deleted_at TIMESTAMPTZ
+	deleted_at TIMESTAMPTZ,
+	CHECK
+	(
+		(club_id IS NULL AND cost IS NULL AND contract_end_date IS NULL)
+		OR
+		(club_id IS NOT NULL AND cost IS NOT NULL AND contract_end_date IS NOT NULL)
+    ),
+	CHECK (birth_date <= CURRENT_DATE - INTERVAL '16 years')
 );
 
 --CREATE UNIQUE INDEX idx_one_captain_per_team ON SquadPlayers (match_id, club_id) WHERE is_captain = true;
+--CREATE UNIQUE INDEX idx_one_main_goalkeeper_per_team ON SquadPlayers (match_id, club_id) WHERE match_position = 'ВРТ' AND match_player_type = 'Стартовий';
 CREATE TABLE SquadPlayers
 (
 	squad_player_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -207,7 +218,7 @@ CREATE TABLE SquadPlayers
 CREATE TABLE Cards
 (
 	card_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-	receiver_squad_player_id INT NOT NULL REFERENCES SquadPlayers(squad_player_id) ON DELETE RESTRICT,
+	receiver_squad_player_id INT NOT NULL REFERENCES SquadPlayers(squad_player_id) ON DELETE RESTRICT, --індекс
 	match_id INT NOT NULL REFERENCES Matches(match_id) ON DELETE CASCADE, --індекс
 	card_type CARD_TYPE_ENUM NOT NULL,
 	reason NOT_EMPTY_TEXT NOT NULL,
@@ -222,8 +233,8 @@ CREATE TABLE Cards
 CREATE TABLE Substitutions
 (
 	substitution_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-	subbed_on_squad_player_id INT NOT NULL REFERENCES SquadPlayers(squad_player_id) ON DELETE RESTRICT,
-	subbed_off_squad_player_id INT NOT NULL REFERENCES SquadPlayers(squad_player_id) ON DELETE RESTRICT,
+	subbed_on_squad_player_id INT NOT NULL REFERENCES SquadPlayers(squad_player_id) ON DELETE RESTRICT, --індекс
+	subbed_off_squad_player_id INT NOT NULL REFERENCES SquadPlayers(squad_player_id) ON DELETE RESTRICT, --індекс
 	match_id INT NOT NULL REFERENCES Matches(match_id) ON DELETE CASCADE, --індекс
 	minute UNSIGNED_SMALLINT NOT NULL,
 	added_minute UNSIGNED_SMALLINT,
@@ -239,8 +250,8 @@ CREATE TABLE Substitutions
 CREATE TABLE Goals
 (
 	goal_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-	scorer_squad_player_id INT NOT NULL REFERENCES SquadPlayers(squad_player_id) ON DELETE RESTRICT,
-	assister_squad_player_id INT REFERENCES SquadPlayers(squad_player_id) ON DELETE RESTRICT,
+	scorer_squad_player_id INT NOT NULL REFERENCES SquadPlayers(squad_player_id) ON DELETE RESTRICT, --індекс
+	assister_squad_player_id INT REFERENCES SquadPlayers(squad_player_id) ON DELETE RESTRICT, --індекс
 	match_id INT NOT NULL REFERENCES Matches(match_id) ON DELETE CASCADE, --індекс
 	goal_type GOAL_TYPE_ENUM NOT NULL,
 	minute UNSIGNED_SMALLINT NOT NULL,
@@ -250,3 +261,172 @@ CREATE TABLE Goals
 	CHECK (minute <= 120),
 	CHECK (added_minute IS NULL OR minute IN (45, 90, 105, 120))
 );
+
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
+CREATE INDEX idx_clubs_name_trgm ON Clubs USING GIN (name gin_trgm_ops);
+CREATE INDEX idx_leagues_name_trgm ON Leagues USING GIN (name gin_trgm_ops);
+CREATE INDEX idx_players_full_name_trgm ON Players USING GIN (full_name gin_trgm_ops);
+
+CREATE INDEX idx_accounts_email_lower ON Accounts (email, password);
+CREATE INDEX idx_matches_status_date ON Matches (start_date, match_status);
+
+CREATE UNIQUE INDEX idx_one_captain_per_team ON SquadPlayers (match_id, club_id) WHERE is_captain = true;
+CREATE UNIQUE INDEX idx_one_main_goalkeeper_per_team ON SquadPlayers (match_id, club_id) WHERE match_position = 'ВРТ' AND match_player_type = 'Стартовий';
+CREATE UNIQUE INDEX idx_stadiums_name_unique_active ON Stadiums (name, country, city) WHERE deleted_at IS NULL;
+CREATE UNIQUE INDEX idx_clubs_name_unique_active ON Clubs (name) WHERE deleted_at IS NULL;
+
+CREATE INDEX idx_clubs_stadium_id ON Clubs (stadium_id);
+CREATE INDEX idx_players_club_id ON Players (club_id);
+CREATE INDEX idx_matches_league_id ON Matches (league_id);
+CREATE INDEX idx_matches_home_club_id ON Matches (home_club_id);
+CREATE INDEX idx_matches_away_club_id ON Matches (away_club_id);
+CREATE INDEX idx_matches_stadium_id ON Matches (stadium_id);
+CREATE INDEX idx_squad_players_match_id ON SquadPlayers (match_id);
+CREATE INDEX idx_squad_players_player_id ON SquadPlayers (player_id);
+CREATE INDEX idx_goals_match_id ON Goals (match_id);
+CREATE INDEX idx_goals_scorer_id ON Goals (scorer_squad_player_id);
+CREATE INDEX idx_cards_match_id ON Cards (match_id);
+CREATE INDEX idx_substitutions_match_id ON Substitutions (match_id);
+CREATE INDEX idx_subs_on_player_id ON Substitutions(subbed_on_squad_player_id);
+CREATE INDEX idx_subs_off_player_id ON Substitutions(subbed_off_squad_player_id);
+CREATE INDEX idx_matches_home_coach_id ON Matches (home_coach_id);
+CREATE INDEX idx_matches_away_coach_id ON Matches (away_coach_id);
+CREATE INDEX idx_goals_assister_id ON Goals (assister_squad_player_id);
+CREATE INDEX idx_squad_players_club_id ON SquadPlayers (club_id);
+CREATE INDEX idx_coaches_account_id ON Coaches (account_id);
+CREATE INDEX idx_clubs_coach_id ON Clubs (coach_id);
+CREATE INDEX idx_leagues_winner_club_id ON Leagues (winner_club_id);
+CREATE INDEX idx_cards_receiver_id ON Cards (receiver_squad_player_id);
+
+CREATE INDEX idx_players_only_active ON Players ((deleted_at IS NULL)) WHERE deleted_at IS NULL;
+CREATE INDEX idx_clubs_only_active ON Clubs ((deleted_at IS NULL)) WHERE deleted_at IS NULL;
+CREATE INDEX idx_stadiums_only_active ON Stadiums ((deleted_at IS NULL)) WHERE deleted_at IS NULL;
+CREATE INDEX idx_coaches_only_active ON Coaches ((deleted_at IS NULL)) WHERE deleted_at IS NULL;
+
+CREATE VIEW MainEntities AS
+SELECT
+	club_id AS entity_id,
+	name AS entity_name,
+	'Клуб' AS type
+FROM Clubs
+UNION ALL
+SELECT
+	player_id AS entity_id,
+	full_name AS entity_name,
+	'Гравець' AS type
+FROM Players
+UNION ALL
+SELECT
+	league_id AS entity_id,
+	name AS entity_name,
+	'Ліга' AS type
+FROM Leagues;
+
+CREATE OR REPLACE VIEW FieldPlayerStatistics AS
+WITH PlayerMinutes AS (
+	SELECT 
+		sp.player_id,
+		sp.match_id,
+		sp.club_id,
+		sp.squad_player_id,
+		CASE WHEN sub_off.minute IS NOT NULL THEN 1 ELSE 0 END AS was_subbed_off,
+		CASE 
+			WHEN sp.match_player_type = 'Стартовий' AND sub_off.minute IS NOT NULL
+				THEN sub_off.minute
+			WHEN sp.match_player_type = 'Стартовий' AND sub_off.minute IS NULL
+				THEN 90
+			WHEN sp.match_player_type = 'На заміні' AND sub_on.minute IS NOT NULL AND sub_off.minute IS NOT NULL 
+				THEN sub_off.minute - sub_on.minute
+			WHEN sp.match_player_type = 'На заміні' AND sub_on.minute IS NOT NULL AND sub_off.minute IS NULL 
+				THEN 90 - sub_on.minute
+			ELSE 0
+		END AS minutes_in_match
+	FROM SquadPlayers sp
+	INNER JOIN Players p ON sp.player_id = p.player_id
+	INNER JOIN Clubs c ON sp.club_id = c.club_id
+	LEFT JOIN Substitutions sub_on ON sp.squad_player_id = sub_on.subbed_on_squad_player_id
+	LEFT JOIN Substitutions sub_off ON sp.squad_player_id = sub_off.subbed_off_squad_player_id
+	WHERE p.deleted_at IS NULL 
+	  AND c.deleted_at IS NULL 
+	  AND p.position != 'Воротар'
+)
+SELECT 
+	p.player_id,
+	p.full_name,
+	pm.club_id,
+	COUNT(DISTINCT pm.match_id) AS matches_played,
+	SUM(pm.minutes_in_match) AS total_minutes,
+	SUM(pm.was_subbed_off) AS subs_off_count,
+	COUNT(g.goal_id) FILTER (WHERE g.goal_type IN ('Гол', 'Пенальті')) AS goals,
+	COUNT(g.goal_id) FILTER (WHERE g.assister_squad_player_id = sp.squad_player_id) AS assists,
+	COUNT(card.card_id) FILTER (WHERE card.card_type = 'Жовта') AS yellow_cards,
+	COUNT(card.card_id) FILTER (WHERE card.card_type IN ('Червона', 'Друга жовта')) AS red_cards
+FROM Players p
+JOIN PlayerMinutes pm ON p.player_id = pm.player_id
+JOIN SquadPlayers sp ON (p.player_id = sp.player_id AND pm.match_id = sp.match_id AND pm.club_id = sp.club_id)
+LEFT JOIN Goals g ON g.scorer_squad_player_id = sp.squad_player_id
+LEFT JOIN Cards card ON card.receiver_squad_player_id = sp.squad_player_id
+WHERE p.deleted_at IS NULL
+GROUP BY p.player_id, p.full_name, pm.club_id;
+
+CREATE OR REPLACE VIEW GoalkeeperStatistics AS
+WITH PlayerMinutes AS (
+	SELECT 
+		sp.player_id,
+		sp.match_id,
+		sp.club_id,
+		sp.squad_player_id,
+		CASE WHEN sub_off.minute IS NOT NULL THEN 1 ELSE 0 END AS was_subbed_off,
+		CASE 
+			WHEN sp.match_player_type = 'Стартовий' AND sub_off.minute IS NOT NULL THEN sub_off.minute
+			WHEN sp.match_player_type = 'Стартовий' AND sub_off.minute IS NULL THEN 90
+			WHEN sp.match_player_type = 'На заміні' AND sub_on.minute IS NOT NULL AND sub_off.minute IS NOT NULL 
+				THEN sub_off.minute - sub_on.minute
+			WHEN sp.match_player_type = 'На заміні' AND sub_on.minute IS NOT NULL AND sub_off.minute IS NULL 
+				THEN 90 - sub_on.minute
+			ELSE 0
+		END AS minutes_played,
+		COALESCE(sub_on.minute, 0) AS entry_min,
+		COALESCE(sub_off.minute, 90) AS exit_min
+	FROM SquadPlayers sp
+	JOIN Players p ON sp.player_id = p.player_id
+	JOIN Clubs c ON sp.club_id = c.club_id
+	LEFT JOIN Substitutions sub_on ON sp.squad_player_id = sub_on.subbed_on_squad_player_id
+	LEFT JOIN Substitutions sub_off ON sp.squad_player_id = sub_off.subbed_off_squad_player_id
+	WHERE p.deleted_at IS NULL AND c.deleted_at IS NULL AND p.position = 'Воротар'
+),
+GoalkeeperMatchStats AS (
+	SELECT 
+		gm.player_id,
+		gm.match_id,
+		gm.club_id,
+		gm.minutes_played,
+		gm.was_subbed_off,
+		COUNT(g.goal_id) FILTER (
+			WHERE g.goal_type IN ('Гол', 'Пенальті') 
+			AND g.match_id = gm.match_id
+			AND EXISTS (
+				SELECT 1 FROM SquadPlayers sp_scorer 
+				WHERE sp_scorer.squad_player_id = g.scorer_squad_player_id 
+				AND sp_scorer.club_id != gm.club_id
+			)
+			AND g.minute BETWEEN gm.entry_min AND gm.exit_min
+		) AS goals_conceded
+	FROM PlayerMinutes gm
+	LEFT JOIN Goals g ON g.match_id = gm.match_id
+	GROUP BY gm.player_id, gm.match_id, gm.club_id, gm.minutes_played, gm.entry_min, gm.exit_min, gm.was_subbed_off
+)
+SELECT 
+	p.player_id,
+	p.full_name,
+	gms.club_id,
+	COUNT(gms.match_id) AS matches_played,
+	SUM(gms.minutes_played) AS total_minutes,
+	SUM(gms.was_subbed_off) AS subs_off_count,
+	SUM(gms.goals_conceded) AS total_goals_conceded,
+	COUNT(gms.match_id) FILTER (WHERE gms.goals_conceded = 0 AND gms.minutes_played >= 60) AS clean_sheets
+FROM Players p
+JOIN GoalkeeperMatchStats gms ON p.player_id = gms.player_id
+WHERE p.deleted_at IS NULL
+GROUP BY p.player_id, p.full_name, gms.club_id;
