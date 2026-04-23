@@ -75,50 +75,55 @@ Label.grey {
 
 VisualElement.black,
 TextField.black,
-ScrollView.black, .custom-element.black {
+ScrollView.black, Button.black, .custom-element.black {
     background-color: var(--palette-black);
 }
 
 VisualElement.dark-black,
 TextField.dark-black,
-ScrollView.dark-black, .custom-element.dark-black{
+ScrollView.dark-black, Button.dark-black, .custom-element.dark-black{
     background-color: var(--palette-dark-black);
 }
 
 VisualElement.light-black,
 TextField.light-black,
-ScrollView.light-black, .custom-element.light-black {
+ScrollView.light-black, Button.light-black, .custom-element.light-black {
     background-color: var(--palette-light-black);
 }
 
 VisualElement.yellow,
 TextField.yellow,
-ScrollView.yellow, .custom-element.yellow{
+ScrollView.yellow, Button.yellow, .custom-element.yellow{
     background-color: var(--palette-yellow);
 }
 
 VisualElement.orange,
 TextField.orange,
-ScrollView.orange, .custom-element.orange {
+ScrollView.orange, Button.orange, .custom-element.orange {
     background-color: var(--palette-orange);
 }
 
 VisualElement.red,
 TextField.red,
-ScrollView.red, .custom-element.red {
+ScrollView.red, Button.red, .custom-element.red {
     background-color: var(--palette-red);
 }
 
 VisualElement.white,
 TextField.white,
-ScrollView.white, .custom-element.white {
+ScrollView.white, Button.white, .custom-element.white {
     background-color: var(--palette-white);
 }
 
 VisualElement.grey,
 TextField.grey,
-ScrollView.grey, .custom-element.grey {
+ScrollView.grey, Button.grey, .custom-element.grey {
     background-color: var(--palette-grey);
+}
+
+Button
+{
+    border-width: 0px;
 }
 
 .search > #unity-text-input {
@@ -131,20 +136,20 @@ ScrollView.grey, .custom-element.grey {
     padding: 0;
 }
 
-.windowTab > Image {
+.custom-button > Image {
     --unity-image-tint-color: var(--palette-white);
 }
 
-.windowTab > Label {
+.custom-button > Label {
     --unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&guid=5611ee995e93b3648a168a9ff2ac5efe&type=3#Inter-Medium");
     color: var(--palette-white);
 }
 
-.windowTab:active > Image {
+.custom-button-active > Image {
     --unity-image-tint-color: var(--palette-yellow);
 }
 
-.windowTab:active > Label {
+.custom-button-active > Label {
     color: var(--palette-yellow);
     -unity-font-style: bold;
     --unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Bold.ttf?fileID=12800000&guid=956e7e60985b8f846ab4254b4ab4ca2a&type=3#Inter-Bold");
@@ -258,7 +263,8 @@ MultiColumnListView Label.left
 .my-input-field {
     background-color: var(--palette-light-black);
     color: var(--palette-white);
-    border-width: 0;
+    border-width: 1px;
+    border-color: var(--palette-white);
     border-radius: 15px;
     padding-left: 15px;
     padding-right: 15px;
@@ -304,4 +310,43 @@ MultiColumnListView Label.left
 .secondary-btn {
     background-color: var(--palette-light-black);
     color: var(--palette-white);
+}
+
+.unity-text-field__input {
+    --unity-cursor-color: var(--palette-white);
+}
+
+.password-container {
+    flex-direction: row;
+    align-items: center;
+    position: relative;
+    height: 50px;
+}
+
+.eye-button {
+    position: absolute;
+    right: 10px;
+    width: 30px;
+    height: 30px;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    margin: 0;
+    padding: 0;
+    background-image: url("project://database/Assets/UI/Images/Account.png?fileID=2800000&amp;guid=1bdaaa00d330bfd47ba6896839673f30&amp;type=3#Account");
+}
+
+.eye-button-active {
+    position: absolute;
+    right: 10px;
+    width: 30px;
+    height: 30px;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    margin: 0;
+    padding: 0;
+    background-image: url("project://database/Assets/UI/Images/Search.png?fileID=2800000&amp;guid=abf3bbf32c049314c93156c402105e0d&amp;type=3#Search");
+}
+
+.password-container > .my-input-field > .unity-text-field__input {
+    padding-right: 35px; 
 }
