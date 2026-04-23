@@ -1,19 +1,24 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 
 namespace ASP.Controllers
 {
 	[ApiController]
-	[Route("goalasso-football/projects")]
+	[Route("goalasso-football/players")]
 	public class PlayerController : Controller
 	{
-		/// <summary>
-		/// Hello
-		/// </summary>
-		/// <returns></returns>
 		[HttpGet]
-		public ActionResult Index()
+		[Authorize]
+		public IActionResult GetSecureData()
 		{
-			return View();
+			return Ok("Це секретні дані для ");
+		}
+
+		[HttpGet("admin")]
+		[Authorize(Roles = "Адмін")] // Тільки для адмінів
+		public IActionResult GetAdminData()
+		{
+			return Ok("Тільки адмін бачить це");
 		}
 	}
 }

@@ -46,6 +46,7 @@ public partial class PostgresContext : DbContext
 
     public virtual DbSet<Substitution> Substitutions { get; set; }
 
+	
 	protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
 	{
 		if (!optionsBuilder.IsConfigured)
