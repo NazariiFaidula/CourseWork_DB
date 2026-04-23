@@ -1,0 +1,14 @@
+TRUNCATE
+	Accounts,
+	Cards,
+	Clubs,
+	Coaches,
+	Goals,
+	Leagues,
+	Matches,
+	Players,
+	SquadPlayers,
+	Stadiums,
+	Standings,
+	Substitutions
+RESTART IDENTITY CASCADE;
