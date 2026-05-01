@@ -1,0 +1,12 @@
+﻿using System.Collections.Generic;
+using System;
+
+namespace DTO
+{
+	public class ClubPreviewDTO
+	{
+		public int ClubId { get; set; }
+
+		public string ClubName { get; set; }
+	}
+}

@@ -1,4 +1,7 @@
 ﻿using UnityEngine.UIElements;
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
 
 namespace UIElements
 {
@@ -8,6 +11,12 @@ namespace UIElements
 
 		protected MyVisualElement()
 		{
+#if UNITY_EDITOR
+			if(!EditorApplication.isPlaying)
+			{
+				return;
+			}
+#endif
 			RegisterCallback<AttachToPanelEvent>(OnAttach);
 		}
 
@@ -20,7 +29,6 @@ namespace UIElements
 				isReferencesInitialized = true;
 				InitializeOnce();
 			}
-			InitializeState();
 		}
 
 		protected abstract void InitializeOnce();

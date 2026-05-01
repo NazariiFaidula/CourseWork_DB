@@ -1,10 +1,11 @@
 using ADO.Models;
 using ADO.Repositories;
-using ASP.JWT;
+using ASP.Utilities;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
+using System.Security.Claims;
 using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -34,6 +35,7 @@ dataSourceBuilder.MapEnum<LeagueType>("league_type_enum");
 dataSourceBuilder.MapEnum<MatchPlayerType>("match_player_type_enum");
 dataSourceBuilder.MapEnum<MatchPosition>("match_position_enum");
 dataSourceBuilder.MapEnum<MatchStatus>("match_status_enum");
+dataSourceBuilder.MapEnum<SquadPlayerStatus>("squad_player_status_enum");
 dataSourceBuilder.MapEnum<ADO.Models.MatchType>("match_type_enum");
 dataSourceBuilder.MapEnum<PlayerPosition>("position_enum");
 
@@ -41,6 +43,17 @@ NpgsqlDataSource dataSource = dataSourceBuilder.Build();
 builder.Services.AddDbContext<PostgresContext>(options => options.UseNpgsql(dataSource));
 
 builder.Services.AddScoped<AccountsRepository>();
+builder.Services.AddScoped<MatchesRepository>();
+builder.Services.AddScoped<PlayersRepository>();
+builder.Services.AddScoped<ClubsRepository>();
+builder.Services.AddScoped<LeaguesRepository>();
+builder.Services.AddScoped<SearchRepository>();
+builder.Services.AddScoped<CoachesRepository>();
+builder.Services.AddScoped<StadiumsRepository>();
+builder.Services.AddScoped<GeneratorRepository>();
+builder.Services.AddScoped<SquadsRepository>();
+builder.Services.AddScoped<PlayerStatisticsRepository>();
+builder.Services.AddScoped<EventsRepository>();
 
 JWTManager.InitializeEnvironmentFile();
 
@@ -53,7 +66,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 			ValidateAudience = false,
 			ValidateLifetime = true,
 			ValidateIssuerSigningKey = true,
-			IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(JWTManager.JWT_ISSUER_KEY))
+			IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(JWTManager.JWT_ISSUER_KEY)),
+			RoleClaimType = ClaimTypes.Role
 		};
 	});
 
@@ -69,9 +83,11 @@ var app = builder.Build();
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
-    app.UseSwagger();
-    app.UseSwaggerUI();
+	app.UseSwagger();
+	app.UseSwaggerUI();
 }
+
+app.UseStaticFiles();
 
 app.UseHttpsRedirection();
 

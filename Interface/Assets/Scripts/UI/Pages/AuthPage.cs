@@ -1,3 +1,4 @@
+using DTO;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System.Threading.Tasks;
@@ -12,29 +13,26 @@ namespace UIElements
 	{
 		PagesContainer pagesContainer;
 
-		protected override async void InitializeOnce()
+		protected override void InitializeOnce()
 		{
 			base.InitializeOnce();
 			pagesContainer = this.panel.visualTree.Q<PagesContainer>();
+		}
 
-			Debug.Log(PlayerPrefs.HasKey("accessToken"));
+		protected override async void InitializeStateChildren()
+		{
 			if (PlayerPrefs.HasKey("accessToken"))
 			{
 				string token = PlayerPrefs.GetString("accessToken");
 				bool isTokenValid = await CheckToken(token);
 
-
-				Debug.Log(isTokenValid);
 				if (isTokenValid)
 				{
 					pagesContainer.GoToPage<MainPage>();
 					return;
 				}
 			}
-		}
 
-		protected override void InitializeStateChildren()
-		{
 			GoToPanel<RegistrationPanel>();
 		}
 
@@ -61,6 +59,37 @@ namespace UIElements
 				}
 				else
 				{
+					Debug.Log(request.downloadHandler.text);
+					if(!string.IsNullOrEmpty(request.downloadHandler.text))
+					{
+						int accountId = int.Parse(request.downloadHandler.text);
+						await GetCoachInfo(accountId);
+					}
+					return true;
+				}
+			}
+		}
+
+		private async Task<bool> GetCoachInfo(int accountId)
+		{
+			string url = $"https://localhost:7185/goalasso-football/coaches/coach-info?accountId={accountId}";
+
+			using (UnityWebRequest request = UnityWebRequest.Get(url))
+			{
+				UnityWebRequestAsyncOperation operation = request.SendWebRequest();
+
+				while (!operation.isDone)
+				{
+					await Task.Yield();
+				}
+
+				if (request.result != UnityWebRequest.Result.Success)
+				{
+					return false;
+				}
+				else
+				{
+					Utils.CoachStaticDTO = JsonConvert.DeserializeObject<CoachStaticDTO>(request.downloadHandler.text);
 					return true;
 				}
 			}

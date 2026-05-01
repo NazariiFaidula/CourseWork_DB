@@ -1,3 +1,4 @@
+using DTO;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System.Text.RegularExpressions;
@@ -14,10 +15,8 @@ namespace UIElements
 		private PagesContainer pagesContainer;
 		private AuthPage authPage;
 		private TextField emailField;
-		private Label emailErrorLabel;
 		private TextField passwordField;
 		private Button passwordEyeButton;
-		private Label passwordErrorLabel;
 		private Button registrationButton;
 		private Button loginButton;
 
@@ -26,10 +25,8 @@ namespace UIElements
 			pagesContainer = this.panel.visualTree.Q<PagesContainer>("PagesContainer");
 			authPage = this.panel.visualTree.Q<AuthPage>("AuthPage");
 			emailField = this.Q<TextField>("EmailField");
-			emailErrorLabel = this.Q<Label>("EmailErrorLabel");
 			passwordField = this.Q<TextField>("PasswordField");
 			passwordEyeButton = this.Q<Button>("PasswordEyeButton");
-			passwordErrorLabel = this.Q<Label>("PasswordErrorLabel");
 			loginButton = this.Q<Button>("LoginButton");
 			registrationButton = this.Q<Button>("RegistrationButton");
 
@@ -40,27 +37,20 @@ namespace UIElements
 		{
 			emailField.value = string.Empty;
 			passwordField.value = string.Empty;
-
-			ClearErrors();
-		}
-
-		private void ClearErrors()
-		{
-			emailErrorLabel.Display(false);
-			passwordErrorLabel.Display(false);
 		}
 
 		public override void ClearState()
 		{
+			emailField.value = string.Empty;
+			passwordField.value = string.Empty;
+
 			InitializeState();
-			ClearErrors();
 		}
 
 		protected override void InitializeEvents()
 		{
 			loginButton.clicked += async () =>
 			{
-				ClearErrors();
 				if (!AreFieldsValid())
 				{
 					return;
@@ -80,25 +70,25 @@ namespace UIElements
 		{
 			if (emailField.text.Length < 3 || emailField.text.Length > 254)
 			{
-				emailErrorLabel.ShowError("Довжина e-mail має бути від 3 до 254 символів");
+				pagesContainer.ShowError("Довжина e-mail має бути від 3 до 254 символів");
 				return false;
 			}
 
 			if (!Regex.IsMatch(emailField.text, @"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$"))
 			{
-				emailErrorLabel.ShowError("E-mail введений некоректно");
+				pagesContainer.ShowError("E-mail введений некоректно");
 				return false;
 			}
 
 			if (passwordField.text.Length < 8 || passwordField.text.Length > 64)
 			{
-				passwordErrorLabel.ShowError("Довжина паролю має бути від 8 до 64 символів");
+				pagesContainer.ShowError("Довжина паролю має бути від 8 до 64 символів");
 				return false;
 			}
 
 			if (!Regex.IsMatch(passwordField.text, @"^(?=.*[A-Za-z])(?=.*\d)(?=.*[\W_]).{8,64}$"))
 			{
-				passwordErrorLabel.ShowError("Пароль повинен містити латинські літери, цифри і спецсимволи");
+				pagesContainer.ShowError("Пароль повинен містити латинські літери, цифри і спецсимволи");
 				return false;
 			}
 
@@ -124,15 +114,44 @@ namespace UIElements
 
 				if (request.result != UnityWebRequest.Result.Success)
 				{
-					emailErrorLabel.ShowError(request.error);
+					pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text) ? request.error : request.downloadHandler.text);
 				}
 				else
 				{
-					string token = (string)JObject.Parse(request.downloadHandler.text)["accessToken"];
+					Debug.Log(request.downloadHandler.text);
+					GetTemp info = (GetTemp)JsonConvert.DeserializeObject<GetTemp>(request.downloadHandler.text);
 
-					PlayerPrefs.SetString("accessToken", token);
-
+					PlayerPrefs.SetString("accessToken", info.accessToken);
+					if (info.coachId != null)
+					{
+						await GetCoachInfo(info.coachId.Value);
+					}
 					pagesContainer.GoToPage<MainPage>();
+				}
+			}
+		}
+
+		private async Task<bool> GetCoachInfo(int accountId)
+		{
+			string url = $"https://localhost:7185/goalasso-football/coaches/coach-info?accountId={accountId}";
+
+			using (UnityWebRequest request = UnityWebRequest.Get(url))
+			{
+				UnityWebRequestAsyncOperation operation = request.SendWebRequest();
+
+				while (!operation.isDone)
+				{
+					await Task.Yield();
+				}
+
+				if (request.result != UnityWebRequest.Result.Success)
+				{
+					return false;
+				}
+				else
+				{
+					Utils.CoachStaticDTO = JsonConvert.DeserializeObject<CoachStaticDTO>(request.downloadHandler.text);
+					return true;
 				}
 			}
 		}
@@ -141,6 +160,12 @@ namespace UIElements
 		{
 			public string email;
 			public string password;
+		}
+
+		struct GetTemp
+		{
+			public string accessToken;
+			public int? coachId;
 		}
 	}
 }

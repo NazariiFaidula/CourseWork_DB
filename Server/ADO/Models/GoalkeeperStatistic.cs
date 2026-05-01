@@ -9,15 +9,19 @@ public partial class GoalkeeperStatistic
 
     public string? FullName { get; set; }
 
-    public int? ClubId { get; set; }
+    public int? MatchId { get; set; }
 
-    public long? MatchesPlayed { get; set; }
+    public DateTime? StartDate { get; set; }
 
-    public long? TotalMinutes { get; set; }
+    public int? CurrentClubId { get; set; }
 
-    public long? SubsOffCount { get; set; }
+    public int? MatchClubId { get; set; }
 
-    public decimal? TotalGoalsConceded { get; set; }
+    public int? MinutesPlayed { get; set; }
 
-    public long? CleanSheets { get; set; }
+    public int? WasSubbedOff { get; set; }
+
+    public long? GoalsConceded { get; set; }
+
+    public int? IsCleanSheet { get; set; }
 }

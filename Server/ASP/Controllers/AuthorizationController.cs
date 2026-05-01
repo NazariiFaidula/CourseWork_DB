@@ -1,12 +1,11 @@
 ﻿using ADO.Models;
 using ADO.Repositories;
-using ASP.JWT;
+using ASP.Utilities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System.Data;
-using System.Security.Cryptography;
-using System.Security.Principal;
-using System.Text;
+using Microsoft.EntityFrameworkCore;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 
 namespace ASP.Controllers
 {
@@ -14,10 +13,7 @@ namespace ASP.Controllers
 	[Route("goalasso-football/auth")]
 	public class AuthorizationController : Controller
 	{
-		private const string START_SALT = "сіль";
-		private const string END_SALT = "сіль";
-
-		AccountsRepository _accountsRepository;
+		private readonly AccountsRepository _accountsRepository;
 
 		public AuthorizationController(AccountsRepository accountsRepository)
 		{
@@ -29,35 +25,33 @@ namespace ASP.Controllers
 		[HttpPost("register")]
 		public async Task<IActionResult> Register([FromBody] AuthRequest request)
 		{
-			string hashedPassword = HashPassword(request.password);
+			// Контролер просто викликає метод репозиторію
+			var result = await _accountsRepository.CreateAccount(request.email, request.password, AccountType.User);
 
-			Result<Account> newAccount = await _accountsRepository.CreateAccount(request.email.ToLower(), hashedPassword);
-
-			if(newAccount.ErrorMessage != null)
+			if (result.ErrorMessage != null)
 			{
-				return Conflict(newAccount.ErrorMessage);
+				return Conflict(result.ErrorMessage);
 			}
 
-			string token = JWTManager.GenerateToken(newAccount.Entity!.Email, newAccount.Entity!.AccountType.ToString());
-
-			return Ok(new {AccessToken = token});
+			string token = JWTManager.GenerateToken(result.Entity!.Email, result.Entity!.AccountType.ToString());
+			int? coachId = result.Entity.AccountType == AccountType.Coach ? result.Entity.AccountId : null;
+			return Ok(new { AccessToken = token, CoachId = coachId });
 		}
 
 		[HttpPost("login")]
 		public async Task<IActionResult> Login([FromBody] AuthRequest request)
 		{
-			string hashedPassword = HashPassword(request.password);
+			// Репозиторій сам захешує пароль перед порівнянням
+			var result = await _accountsRepository.GetAccount(request.email, request.password);
 
-			Result<Account> account = await _accountsRepository.GetAccount(request.email.ToLower(), hashedPassword);
-
-			if (account.ErrorMessage != null)
+			if (result.ErrorMessage != null)
 			{
-				return Conflict(account.ErrorMessage);
+				return Conflict(result.ErrorMessage);
 			}
 
-			string token = JWTManager.GenerateToken(account.Entity!.Email, account.Entity!.AccountType.ToString());
-
-			return Ok(new { AccessToken = token });
+			string token = JWTManager.GenerateToken(result.Entity!.Email, result.Entity!.AccountType.ToString());
+			int? coachId = result.Entity.AccountType == AccountType.Coach ? result.Entity.AccountId : null;
+			return Ok(new { AccessToken = token, CoachId = coachId });
 		}
 
 		public record TokenRequest(string token);
@@ -65,35 +59,25 @@ namespace ASP.Controllers
 		[HttpPost("check-token")]
 		public async Task<IActionResult> CheckToken([FromBody] TokenRequest request)
 		{
-			bool isTokenValid = JWTManager.CheckToken(request.token);
+			if (!JWTManager.CheckToken(request.token))
+			{
+				return Conflict("Токен не існує або невалідний");
+			}
 
-			if (isTokenValid)
+			string? emailClaim = JWTManager.GetEmailFromToken(request.token);
+
+			if (string.IsNullOrEmpty(emailClaim))
 			{
-				return Ok();
+				return BadRequest("Токен некоректного формату");
 			}
-			else
+
+			Result<int?> result = await _accountsRepository.AccountExists(emailClaim);
+
+			if (result.ErrorMessage != null)
 			{
-				return Conflict("Токен не існує");
+				return Conflict(result.ErrorMessage);
 			}
+			return Ok(result.Entity);
 		}
-
-		private string HashPassword(string password)
-		{
-			string hashedPassword;
-			using (SHA256 sha256Hash = SHA256.Create())
-			{
-				string saltPassword = START_SALT + password + END_SALT;
-				byte[] bytes = sha256Hash.ComputeHash(Encoding.UTF8.GetBytes(saltPassword));
-
-				StringBuilder builder = new StringBuilder();
-				for (int i = 0; i < bytes.Length; i++)
-				{
-					builder.Append(bytes[i].ToString("x2"));
-				}
-				hashedPassword = builder.ToString();
-			}
-			return hashedPassword;
-		}
-
 	}
 }

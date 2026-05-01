@@ -36,4 +36,6 @@ public partial class SquadPlayer
 	public MatchPlayerType MatchPlayerType { get; set; }
 
 	public MatchPosition MatchPosition { get; set; }
+
+	public SquadPlayerStatus PlayerStatus { get; set; } = SquadPlayerStatus.InReview;
 }

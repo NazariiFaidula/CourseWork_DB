@@ -7,6 +7,8 @@
     --palette-red: rgb(220, 71, 71);
     --palette-white: rgb(255, 255, 255);
     --palette-grey: rgb(162, 162, 162);
+    --palette-error: rgb(124, 0, 0);
+    --palette-success: rgb(0, 124, 0);
 }
 
 Image.black {
@@ -65,7 +67,7 @@ Label.red {
     color: var(--palette-red);
 }
 
-Label.white {
+Label.white, Button.white {
     color: var(--palette-white);
 }
 
@@ -182,6 +184,20 @@ Button.tab {
     border-width: 0;
 }
 
+.tab-active
+{
+    margin: 0;
+    padding: 10px 25px 10px 25px;
+    border-radius: 10px;
+    font-size: 30px;
+    -unity-text-align: middle-left;
+    background-color: var(--palette-light-black);
+    border-width: 0;
+    color: var(--palette-yellow);
+    -unity-font-style: bold;
+    --unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Bold.ttf?fileID=12800000&guid=956e7e60985b8f846ab4254b4ab4ca2a&type=3#Inter-Bold");
+}
+
 Scroller > RepeatButton {
     display: none;
 }
@@ -271,7 +287,7 @@ MultiColumnListView Label.left
     -unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&guid=5611ee995e93b3648a168a9ff2ac5efe&type=3#Inter-Medium");
 }
 
-.my-input-field > .unity-text-field__input {
+.my-input-field > .unity-text-field__input, .my-input-field > .unity-integer-field__input {
     background-color: transparent;
     border-width: 0;
     color: var(--palette-white);
@@ -332,7 +348,7 @@ MultiColumnListView Label.left
     border-width: 0;
     margin: 0;
     padding: 0;
-    background-image: url("project://database/Assets/UI/Images/Account.png?fileID=2800000&amp;guid=1bdaaa00d330bfd47ba6896839673f30&amp;type=3#Account");
+    background-image: url("project://database/Assets/UI/Images/Eye-Off.png?fileID=2800000&amp;guid=96e78a9de732cee4886f4d94ff1046d1&amp;type=3#Eye-Off");
 }
 
 .eye-button-active {
@@ -344,9 +360,59 @@ MultiColumnListView Label.left
     border-width: 0;
     margin: 0;
     padding: 0;
-    background-image: url("project://database/Assets/UI/Images/Search.png?fileID=2800000&amp;guid=abf3bbf32c049314c93156c402105e0d&amp;type=3#Search");
+    background-image: url("project://database/Assets/UI/Images/Eye-On.png?fileID=2800000&amp;guid=285ec1c4041852741a7f36147b12edf2&amp;type=3#Eye-On");
 }
 
 .password-container > .my-input-field > .unity-text-field__input {
     padding-right: 35px; 
+}
+
+.match-status
+{
+    color: var(--palette-white);
+    --unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&guid=5611ee995e93b3648a168a9ff2ac5efe&type=3#Inter-Medium");
+}
+
+.match-status-active
+{
+    color: var(--palette-yellow);
+    --unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Bold.ttf?fileID=12800000&guid=956e7e60985b8f846ab4254b4ab4ca2a&type=3#Inter-Bold");
+}
+
+.home
+{
+    flex-direction: row;
+}
+
+.away
+{
+    flex-direction: row-reverse;
+}
+
+.my-list-view .unity-list-view__item
+{
+    background-color: transparent;
+}
+
+.time-input-field .unity-base-field__input
+{
+    -unity-text-align: middle-center;
+}
+
+.status-container.error
+{
+    color: var(--palette-white);
+    background-color: var(--palette-error);
+}
+
+.status-container.success
+{
+    color: var(--palette-white);
+    background-color: var(--palette-success);
+}
+
+.my-list #unity-content-container
+{
+    flex-direction: column-reverse;
+    justify-contnt: flex-end;
 }

@@ -26,9 +26,10 @@ namespace ADO.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "league_type_enum", "league_type", new[] { "Таблиця", "Сітка", "Змішаний", "Звичайний" });
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "match_player_type_enum", "match_player_type", new[] { "Стартовий", "На заміні" });
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "match_position_enum", "match_position", new[] { "ВРТ", "ЛЗ", "ЦЗ", "ПЗ", "ЛФЗ", "ПФЗ", "ЦОП", "ЦП", "ЛП", "ПП", "ЦАП", "ЛФА", "ПФА", "НАП" });
-            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "match_status_enum", "match_status", new[] { "Запланований", "Триває", "Перерва", "Завершений" });
+            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "match_status_enum", "match_status", new[] { "Запланований", "Триває", "Завершений" });
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "match_type_enum", "match_type", new[] { "Табличний", "Сітковий", "Звичайний" });
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "position_enum", "player_position", new[] { "Воротар", "Захисник", "Півзахисник", "Нападник" });
+            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "squad_player_status_enum", "squad_player_status", new[] { "У розгляді", "Відхилений", "Прийнятий" });
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
@@ -201,9 +202,9 @@ namespace ADO.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("assists");
 
-                    b.Property<int?>("ClubId")
+                    b.Property<int?>("CurrentClubId")
                         .HasColumnType("integer")
-                        .HasColumnName("club_id");
+                        .HasColumnName("current_club_id");
 
                     b.Property<string>("FullName")
                         .HasColumnType("text")
@@ -213,9 +214,17 @@ namespace ADO.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("goals");
 
-                    b.Property<long?>("MatchesPlayed")
-                        .HasColumnType("bigint")
-                        .HasColumnName("matches_played");
+                    b.Property<int?>("MatchClubId")
+                        .HasColumnType("integer")
+                        .HasColumnName("match_club_id");
+
+                    b.Property<int?>("MatchId")
+                        .HasColumnType("integer")
+                        .HasColumnName("match_id");
+
+                    b.Property<int?>("MinutesInMatch")
+                        .HasColumnType("integer")
+                        .HasColumnName("minutes_in_match");
 
                     b.Property<int?>("PlayerId")
                         .HasColumnType("integer")
@@ -225,13 +234,13 @@ namespace ADO.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("red_cards");
 
-                    b.Property<long?>("SubsOffCount")
-                        .HasColumnType("bigint")
-                        .HasColumnName("subs_off_count");
+                    b.Property<DateTime?>("StartDate")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("start_date");
 
-                    b.Property<long?>("TotalMinutes")
-                        .HasColumnType("bigint")
-                        .HasColumnName("total_minutes");
+                    b.Property<int?>("WasSubbedOff")
+                        .HasColumnType("integer")
+                        .HasColumnName("was_subbed_off");
 
                     b.Property<long?>("YellowCards")
                         .HasColumnType("bigint")
@@ -289,37 +298,45 @@ namespace ADO.Migrations
 
             modelBuilder.Entity("ADO.Models.GoalkeeperStatistic", b =>
                 {
-                    b.Property<long?>("CleanSheets")
-                        .HasColumnType("bigint")
-                        .HasColumnName("clean_sheets");
-
-                    b.Property<int?>("ClubId")
+                    b.Property<int?>("CurrentClubId")
                         .HasColumnType("integer")
-                        .HasColumnName("club_id");
+                        .HasColumnName("current_club_id");
 
                     b.Property<string>("FullName")
                         .HasColumnType("text")
                         .HasColumnName("full_name");
 
-                    b.Property<long?>("MatchesPlayed")
+                    b.Property<long?>("GoalsConceded")
                         .HasColumnType("bigint")
-                        .HasColumnName("matches_played");
+                        .HasColumnName("goals_conceded");
+
+                    b.Property<int?>("IsCleanSheet")
+                        .HasColumnType("integer")
+                        .HasColumnName("is_clean_sheet");
+
+                    b.Property<int?>("MatchClubId")
+                        .HasColumnType("integer")
+                        .HasColumnName("match_club_id");
+
+                    b.Property<int?>("MatchId")
+                        .HasColumnType("integer")
+                        .HasColumnName("match_id");
+
+                    b.Property<int?>("MinutesPlayed")
+                        .HasColumnType("integer")
+                        .HasColumnName("minutes_played");
 
                     b.Property<int?>("PlayerId")
                         .HasColumnType("integer")
                         .HasColumnName("player_id");
 
-                    b.Property<long?>("SubsOffCount")
-                        .HasColumnType("bigint")
-                        .HasColumnName("subs_off_count");
+                    b.Property<DateTime?>("StartDate")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("start_date");
 
-                    b.Property<decimal?>("TotalGoalsConceded")
-                        .HasColumnType("numeric")
-                        .HasColumnName("total_goals_conceded");
-
-                    b.Property<long?>("TotalMinutes")
-                        .HasColumnType("bigint")
-                        .HasColumnName("total_minutes");
+                    b.Property<int?>("WasSubbedOff")
+                        .HasColumnType("integer")
+                        .HasColumnName("was_subbed_off");
 
                     b.ToTable((string)null);
 
@@ -388,6 +405,10 @@ namespace ADO.Migrations
                     b.Property<string>("EntityName")
                         .HasColumnType("text")
                         .HasColumnName("entity_name");
+
+                    b.Property<string>("Photo")
+                        .HasColumnType("text")
+                        .HasColumnName("photo");
 
                     b.Property<string>("Type")
                         .HasColumnType("text")
@@ -586,6 +607,10 @@ namespace ADO.Migrations
                     b.Property<int>("PlayerId")
                         .HasColumnType("integer")
                         .HasColumnName("player_id");
+
+                    b.Property<SquadPlayerStatus>("PlayerStatus")
+                        .HasColumnType("squad_player_status")
+                        .HasColumnName("squad_player_status");
 
                     b.Property<short>("ShirtNumber")
                         .HasColumnType("smallint")
@@ -866,7 +891,7 @@ namespace ADO.Migrations
                     b.HasOne("ADO.Models.League", "League")
                         .WithMany("Matches")
                         .HasForeignKey("LeagueId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("matches_league_id_fkey");
 
@@ -943,7 +968,7 @@ namespace ADO.Migrations
                     b.HasOne("ADO.Models.League", "League")
                         .WithMany("Standings")
                         .HasForeignKey("LeagueId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("standings_league_id_fkey");
 

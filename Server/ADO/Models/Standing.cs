@@ -5,9 +5,9 @@ namespace ADO.Models;
 
 public partial class Standing
 {
-	public int LeagueId { get; private set; }
+	public int LeagueId { get; set; }
 
-	public int ClubId { get; private set; }
+	public int ClubId { get; set; }
 
 	public short Wins { get; private set; }
 
@@ -19,7 +19,7 @@ public partial class Standing
 
 	public short GoalsConceded { get; private set; }
 
-	public virtual Club Club { get; private set; } = null!;
+	public virtual Club Club { get; set; } = null!;
 
-	public virtual League League { get; private set; } = null!;
+	public virtual League League { get; set; } = null!;
 }

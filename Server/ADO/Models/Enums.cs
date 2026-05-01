@@ -47,13 +47,21 @@ public enum MatchPosition
 	[PgName("НАП")] ST
 }
 
+
 public enum MatchStatus
 {
 	[PgName("Запланований")] Scheduled,
 	[PgName("Триває")] Live,
-	[PgName("Перерва")] Break,
 	[PgName("Завершений")] Finished
 }
+
+public enum SquadPlayerStatus
+{
+	[PgName("У розгляді")] InReview,
+	[PgName("Відхилений")] Rejected,
+	[PgName("Прийнятий")] Accepted
+}
+
 
 public enum MatchType
 {

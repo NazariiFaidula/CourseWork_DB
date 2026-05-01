@@ -1,0 +1,11 @@
+<ui:UXML xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" noNamespaceSchemaLocation="../../UIElementsSchema/UIElements.xsd" editor-extension-mode="False">
+    <ui:VisualElement name="EventContainer" style="flex-grow: 0; flex-shrink: 0; align-items: center; justify-content: flex-start;">
+        <ui:Label text="10&apos;" name="MinuteLabel" class="white" style="-unity-font-definition: url(&quot;project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&amp;guid=5611ee995e93b3648a168a9ff2ac5efe&amp;type=3#Inter-Medium&quot;); margin-top: 0; margin-right: 0; margin-bottom: 0; margin-left: 0; padding-top: 0; padding-right: 0; padding-bottom: 0; padding-left: 0; font-size: 27px; -unity-text-align: middle-left;"/>
+        <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; height: 100%; width: 20px;"/>
+        <ui:Image name="EventImage" source="project://database/Assets/UI/Images/Goal.png?fileID=2800000&amp;guid=d27526de312577c45bcfe36e595edd4a&amp;type=3#Goal" style="flex-shrink: 0; width: 30px; height: 30px;"/>
+        <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 10px;"/>
+        <ui:Button text="Гравець 1" class="white" name="PlayerButton" style="margin-top: 0; margin-right: 0; margin-bottom: 0; margin-left: 0; padding-top: 0; padding-right: 0; padding-bottom: 0; padding-left: 0; font-size: 27px; background-color: rgba(188, 188, 188, 0); -unity-font-definition: url(&quot;project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&amp;guid=5611ee995e93b3648a168a9ff2ac5efe&amp;type=3#Inter-Medium&quot;); border-top-width: 0; border-right-width: 0; border-bottom-width: 0; border-left-width: 0;"/>
+        <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 5px; height: 100%;"/>
+        <ui:Label text="(Гравець 2)" name="TooltipLabel" class="grey" style="margin-top: 0; margin-right: 0; margin-bottom: 0; margin-left: 0; padding-top: 0; padding-right: 0; padding-bottom: 0; padding-left: 0; font-size: 23px; -unity-text-align: middle-left; -unity-font-definition: url(&quot;project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&amp;guid=5611ee995e93b3648a168a9ff2ac5efe&amp;type=3#Inter-Medium&quot;);"/>
+    </ui:VisualElement>
+</ui:UXML>

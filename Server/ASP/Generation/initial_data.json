@@ -1,0 +1,372 @@
+{
+	"Accounts": [
+		{
+			"AccountId": 1,
+			"Email": "coach1@football.com",
+			"Password": "hashed_password_123",
+			"AccountType": 1
+		},
+		{
+			"AccountId": 2,
+			"Email": "coach2@football.com",
+			"Password": "hashed_password_123",
+			"AccountType": 1
+		},
+		{
+			"AccountId": 3,
+			"Email": "coach3@football.com",
+			"Password": "hashed_password_123",
+			"AccountType": 1
+		},
+		{
+			"AccountId": 4,
+			"Email": "coach4@football.com",
+			"Password": "hashed_password_123",
+			"AccountType": 1
+		},
+		{
+			"AccountId": 5,
+			"Email": "coach5@football.com",
+			"Password": "hashed_password_123",
+			"AccountType": 1
+		},
+		{
+			"AccountId": 6,
+			"Email": "coach6@football.com",
+			"Password": "hashed_password_123",
+			"AccountType": 1
+		},
+		{
+			"AccountId": 7,
+			"Email": "coach7@football.com",
+			"Password": "hashed_password_123",
+			"AccountType": 1
+		},
+		{
+			"AccountId": 8,
+			"Email": "coach8@football.com",
+			"Password": "hashed_password_123",
+			"AccountType": 1
+		},
+		{
+			"AccountId": 9,
+			"Email": "coach9@football.com",
+			"Password": "hashed_password_123",
+			"AccountType": 1
+		},
+		{
+			"AccountId": 10,
+			"Email": "coach10@football.com",
+			"Password": "hashed_password_123",
+			"AccountType": 1
+		}
+	],
+	"Stadiums": [
+		{
+			"StadiumId": 1,
+			"Name": "Сантьяго Бернабеу",
+			"Country": "Іспанія",
+			"City": "Мадрид",
+			"Capacity": 81044
+		},
+		{
+			"StadiumId": 2,
+			"Name": "Енфілд",
+			"Country": "Велика Британія",
+			"City": "Ліверпуль",
+			"Capacity": 53394
+		},
+		{
+			"StadiumId": 3,
+			"Name": "Альянц Арена",
+			"Country": "Німеччина",
+			"City": "Мюнхен",
+			"Capacity": 75000
+		},
+		{
+			"StadiumId": 4,
+			"Name": "Олд Траффорд",
+			"Country": "Велика Британія",
+			"City": "Манчестер",
+			"Capacity": 74879
+		},
+		{
+			"StadiumId": 5,
+			"Name": "Камп Ноу",
+			"Country": "Іспанія",
+			"City": "Барселона",
+			"Capacity": 99354
+		},
+		{
+			"StadiumId": 6,
+			"Name": "Сан-Сіро",
+			"Country": "Італія",
+			"City": "Мілан",
+			"Capacity": 80018
+		},
+		{
+			"StadiumId": 7,
+			"Name": "Парк де Пренс",
+			"Country": "Франція",
+			"City": "Париж",
+			"Capacity": 47929
+		},
+		{
+			"StadiumId": 8,
+			"Name": "Етіхад Стедіум",
+			"Country": "Велика Британія",
+			"City": "Манчестер",
+			"Capacity": 53400
+		},
+		{
+			"StadiumId": 9,
+			"Name": "Сігнал Ідуна Парк",
+			"Country": "Німеччина",
+			"City": "Дортмунд",
+			"Capacity": 81365
+		},
+		{
+			"StadiumId": 10,
+			"Name": "Стемфорд Брідж",
+			"Country": "Велика Британія",
+			"City": "Лондон",
+			"Capacity": 40834
+		}
+	],
+	"Coaches": [
+		{
+			"CoachId": 1,
+			"Name": "Карло Анчелотті",
+			"AccountId": 1,
+			"DeletedAt": null
+		},
+		{
+			"CoachId": 2,
+			"Name": "Юрген Клопп",
+			"AccountId": 2,
+			"DeletedAt": null
+		},
+		{
+			"CoachId": 3,
+			"Name": "Томас Тухель",
+			"AccountId": 3,
+			"DeletedAt": null
+		},
+		{
+			"CoachId": 4,
+			"Name": "Ерік тен Гаг",
+			"AccountId": 4,
+			"DeletedAt": null
+		},
+		{
+			"CoachId": 5,
+			"Name": "Хаві Ернандес",
+			"AccountId": 5,
+			"DeletedAt": null
+		},
+		{
+			"CoachId": 6,
+			"Name": "Стефано Піолі",
+			"AccountId": 6,
+			"DeletedAt": null
+		},
+		{
+			"CoachId": 7,
+			"Name": "Луїс Енріке",
+			"AccountId": 7,
+			"DeletedAt": null
+		},
+		{
+			"CoachId": 8,
+			"Name": "Пеп Гвардіола",
+			"AccountId": 8,
+			"DeletedAt": null
+		},
+		{
+			"CoachId": 9,
+			"Name": "Едін Терзич",
+			"AccountId": 9,
+			"DeletedAt": null
+		},
+		{
+			"CoachId": 10,
+			"Name": "Маурісіо Почеттіно",
+			"AccountId": 10,
+			"DeletedAt": null
+		}
+	],
+	"Clubs": [
+		{
+			"ClubId": 1,
+			"Name": "Реал Мадрид",
+			"CoachId": 1,
+			"StadiumId": 1,
+			"LogoPhoto": "madrid_logo.png"
+		},
+		{
+			"ClubId": 2,
+			"Name": "Ліверпуль",
+			"CoachId": 2,
+			"StadiumId": 2,
+			"LogoPhoto": "liverpool_logo.png"
+		},
+		{
+			"ClubId": 3,
+			"Name": "Баварія Мюнхен",
+			"CoachId": 3,
+			"StadiumId": 3,
+			"LogoPhoto": "bayern_logo.png"
+		},
+		{
+			"ClubId": 4,
+			"Name": "Манчестер Юнайтед",
+			"CoachId": 4,
+			"StadiumId": 4,
+			"LogoPhoto": "manutd_logo.png"
+		},
+		{
+			"ClubId": 5,
+			"Name": "Барселона",
+			"CoachId": 5,
+			"StadiumId": 5,
+			"LogoPhoto": "barca_logo.png"
+		},
+		{
+			"ClubId": 6,
+			"Name": "Мілан",
+			"CoachId": 6,
+			"StadiumId": 6,
+			"LogoPhoto": "milan_logo.png"
+		},
+		{
+			"ClubId": 7,
+			"Name": "Парі Сен-Жермен",
+			"CoachId": 7,
+			"StadiumId": 7,
+			"LogoPhoto": "psg_logo.png"
+		},
+		{
+			"ClubId": 8,
+			"Name": "Манчестер Сіті",
+			"CoachId": 8,
+			"StadiumId": 8,
+			"LogoPhoto": "mancity_logo.png"
+		},
+		{
+			"ClubId": 9,
+			"Name": "Боруссія Дортмунд",
+			"CoachId": 9,
+			"StadiumId": 9,
+			"LogoPhoto": "bvb_logo.png"
+		},
+		{
+			"ClubId": 10,
+			"Name": "Челсі",
+			"CoachId": 10,
+			"StadiumId": 10,
+			"LogoPhoto": "chelsea_logo.png"
+		}
+	],
+	"Players": [
+		{
+			"PlayerId": 1,
+			"ShirtName": "Віні Дж",
+			"FullName": "Вінісіус Жуніор",
+			"Country": "Бразилія",
+			"BirthDate": "2000-07-12",
+			"ClubId": 1,
+			"Position": 3,
+			"Cost": 150000000
+		},
+		{
+			"PlayerId": 2,
+			"ShirtName": "Салах",
+			"FullName": "Мохамед Салах",
+			"Country": "Єгипет",
+			"BirthDate": "1992-06-15",
+			"ClubId": 2,
+			"Position": 3,
+			"Cost": 65000000
+		},
+		{
+			"PlayerId": 3,
+			"ShirtName": "Кейн",
+			"FullName": "Гаррі Кейн",
+			"Country": "Англія",
+			"BirthDate": "1993-07-28",
+			"ClubId": 3,
+			"Position": 3,
+			"Cost": 110000000
+		},
+		{
+			"PlayerId": 4,
+			"ShirtName": "Бруну",
+			"FullName": "Бруну Фернандеш",
+			"Country": "Португалія",
+			"BirthDate": "1994-09-08",
+			"ClubId": 4,
+			"Position": 2,
+			"Cost": 75000000
+		},
+		{
+			"PlayerId": 5,
+			"ShirtName": "Левандовський",
+			"FullName": "Роберт Левандовський",
+			"Country": "Польща",
+			"BirthDate": "1988-08-21",
+			"ClubId": 5,
+			"Position": 3,
+			"Cost": 30000000
+		},
+		{
+			"PlayerId": 6,
+			"ShirtName": "Меньян",
+			"FullName": "Майк Меньян",
+			"Country": "Франція",
+			"BirthDate": "1995-07-03",
+			"ClubId": 6,
+			"Position": 0,
+			"Cost": 45000000
+		},
+		{
+			"PlayerId": 7,
+			"ShirtName": "Мбаппе",
+			"FullName": "Кіліан Мбаппе",
+			"Country": "Франція",
+			"BirthDate": "1998-12-20",
+			"ClubId": 7,
+			"Position": 3,
+			"Cost": 180000000
+		},
+		{
+			"PlayerId": 8,
+			"ShirtName": "Де Брюйне",
+			"FullName": "Кевін Де Брюйне",
+			"Country": "Бельгія",
+			"BirthDate": "1991-06-28",
+			"ClubId": 8,
+			"Position": 2,
+			"Cost": 70000000
+		},
+		{
+			"PlayerId": 9,
+			"ShirtName": "Ройс",
+			"FullName": "Марко Ройс",
+			"Country": "Німеччина",
+			"BirthDate": "1989-05-31",
+			"ClubId": 9,
+			"Position": 2,
+			"Cost": 7000000
+		},
+		{
+			"PlayerId": 10,
+			"ShirtName": "Енцо",
+			"FullName": "Енцо Фернандес",
+			"Country": "Аргентина",
+			"BirthDate": "2001-01-17",
+			"ClubId": 10,
+			"Position": 2,
+			"Cost": 80000000
+		}
+	]
+}

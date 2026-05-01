@@ -1,7 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-
-namespace ADO.Models;
+﻿namespace ADO.Models;
 
 public partial class Account
 {

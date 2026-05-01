@@ -7,16 +7,17 @@ namespace UIElements
 	public partial class MainPage : Page
 	{
 		private PanelsContainer panelsContainer;
+		private NavPanel navPanel;
 
 		protected override void InitializeOnce()
 		{
-			base.InitializeOnce();
-
 			panelsContainer = this.Q<PanelsContainer>();
+			navPanel = this.Q<NavPanel>();
 		}
 
 		protected override void InitializeStateChildren()
 		{
+			navPanel.InitializeStateChildrenPublic();
 			panelsContainer.InitializeState();
 		}
 

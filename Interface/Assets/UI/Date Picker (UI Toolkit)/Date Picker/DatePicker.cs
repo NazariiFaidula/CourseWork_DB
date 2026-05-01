@@ -157,7 +157,7 @@ namespace OMG.UI.DatePickerUITK
 
 
         [UxmlAttribute]
-        private int MinYear
+        public int MinYear
         {
             get => _minYear;
             set {
@@ -169,7 +169,7 @@ namespace OMG.UI.DatePickerUITK
 
 
         [UxmlAttribute]
-        private int MaxYear
+        public int MaxYear
         {
             get => _maxYear;
             set {
