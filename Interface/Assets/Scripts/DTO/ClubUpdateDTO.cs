@@ -7,9 +7,8 @@ namespace DTO
 	{
 		public int ClubId { get; set; }
 		public string ClubName { get; set; }
-		public string LogoPhoto { get; set; } // URL або шлях до файлу
+		public string LogoPhoto { get; set; }
 
-		// Важливо: ID для випадаючих списків
 		public int CoachId { get; set; }
 		public string CoachName { get; set; }
 		public StadiumInfoDTO StadiumInfo { get; set; }

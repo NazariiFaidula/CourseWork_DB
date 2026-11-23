@@ -24,7 +24,6 @@ namespace UIElements
 		private TextField passwordField;
 		private Button passwordEyeButton;
 
-		// Кнопки та сповіщення
 		private Button updateButton;
 		private Button deactivateButton;
 		private Button cancelButton;
@@ -56,13 +55,11 @@ namespace UIElements
 			_currentCoachId = entityId;
 			ClearState();
 
-			// Завантажуємо дані тренера
 			await LoadCurrentCoachData(entityId);
 		}
 
 		private async Task LoadCurrentCoachData(int id)
 		{
-			// Припускаємо, що ендпоіт такий самий за структурою, як у гравців
 			string url = $"https://localhost:7185/goalasso-football/coaches/full-info?coachId={id}";
 			using UnityWebRequest request = UnityWebRequest.Get(url);
 
@@ -80,7 +77,7 @@ namespace UIElements
 
 				coachNameInput.value = data.Name;
 				coachEmailInput.value = data.Email;
-				passwordField.value = string.Empty; // Пароль завжди порожній при завантаженні
+				passwordField.value = string.Empty;
 			}
 			else
 			{
@@ -96,15 +93,12 @@ namespace UIElements
 				passwordEyeButton.SetActive(!passwordField.isPasswordField);
 			};
 
-			// Кнопка збереження
 			updateButton.clicked += async () => {
 				if (AreFieldsValid()) await UpdateCoach();
 			};
 
-			// Кнопка деактивації
 			deactivateButton.clicked += async () => await DeactivateCoach();
 
-			// Кнопка скасування (повернення на попередню панель, наприклад, список тренерів або деталі)
 			cancelButton.clicked += () => {
 				panelsContainer.GoBack(); 
 			};
@@ -114,7 +108,6 @@ namespace UIElements
 		{
 			string url = $"https://localhost:7185/goalasso-football/coaches/update?coachId={_currentCoachId}";
 
-			// Використовуємо Dictionary або DTO для JSON
 			var updateData = new CoachUpdateDTO
 			{
 				Name = coachNameInput.value,
@@ -152,6 +145,9 @@ namespace UIElements
 				request.downloadHandler = new DownloadHandlerBuffer();
 
 				request.SetRequestHeader("Authorization", "Bearer " + PlayerPrefs.GetString("accessToken"));
+request.downloadHandler = new DownloadHandlerBuffer();
+
+				request.SetRequestHeader("Authorization", "Bearer " + PlayerPrefs.GetString("accessToken"));
 
 				await request.SendWebRequest();
 
@@ -161,8 +157,6 @@ namespace UIElements
 				}
 				else
 				{
-					// Оскільки сервер повертає Ok(new { message = ... }), це буде JSON
-					// Якщо хочете витягти просто текст, треба десеріалізувати
 					pagesContainer.ShowSuccess("Тренера деактивовано");
 				}
 			}
@@ -170,7 +164,6 @@ namespace UIElements
 
 		private bool AreFieldsValid()
 		{
-			// Валідація ПІБ
 			if (coachNameInput.text.Length < 3 || coachNameInput.text.Length > 50)
 			{
 				pagesContainer.ShowError("Довжина ПІБ тренера має бути від 3 до 50 символів");
@@ -182,18 +175,12 @@ namespace UIElements
 				return false;
 			}
 
-			// Валідація Email
 			if (!Regex.IsMatch(coachEmailInput.text, @"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$"))
 			{
 				pagesContainer.ShowError("E-mail введений некоректно");
 				return false;
 			}
 
-			// Валідація пароля (тільки якщо він введений)
-			if (!string.IsNullOrEmpty(passwordField.text))
-			{
-				if (passwordField.text.Length < 8 || passwordField.text.Length > 64)
-				{
 					pagesContainer.ShowError("Пароль має бути від 8 до 64 символів");
 					return false;
 				}

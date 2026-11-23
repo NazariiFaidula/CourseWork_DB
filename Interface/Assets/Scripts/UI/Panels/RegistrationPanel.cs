@@ -42,6 +42,7 @@ namespace UIElements
 
 		protected override void InitializeStateChildren()
 		{
+			Debug.Log("Called");
 			emailField.value = string.Empty;
 			passwordField.value = string.Empty;
 			passwordConfirmField.value = string.Empty;
@@ -148,13 +149,15 @@ namespace UIElements
 				}
 				else
 				{
-					GetTemp info = (GetTemp)JsonConvert.DeserializeObject(request.downloadHandler.text);
+					Debug.Log("Temp " + request.downloadHandler.text);
+					GetTemp info = JsonConvert.DeserializeObject<GetTemp>(request.downloadHandler.text);
 
-					PlayerPrefs.SetString("accessToken", info.token);
+					PlayerPrefs.SetString("accessToken", info.accessToken);
 					if (info.coachId != null)
 					{
 						await GetCoachInfo(info.coachId.Value);
 					}
+					ClearState();
 					pagesContainer.GoToPage<MainPage>();
 				}
 			}
@@ -193,7 +196,7 @@ namespace UIElements
 
 		struct GetTemp
 		{
-			public string token;
+			public string accessToken;
 			public int? coachId;
 		}
 	}

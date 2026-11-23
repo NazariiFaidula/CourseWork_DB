@@ -43,8 +43,6 @@ namespace UIElements
 		{
 			emailField.value = string.Empty;
 			passwordField.value = string.Empty;
-
-			InitializeState();
 		}
 
 		protected override void InitializeEvents()
@@ -126,6 +124,7 @@ namespace UIElements
 					{
 						await GetCoachInfo(info.coachId.Value);
 					}
+					ClearState();
 					pagesContainer.GoToPage<MainPage>();
 				}
 			}

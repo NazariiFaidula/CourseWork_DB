@@ -24,10 +24,11 @@ namespace UIElements
 				return;
 			}
 
+			
+
 			bool currentDisplay = visualElement.resolvedStyle.display == DisplayStyle.Flex ? true : false;
 			if(!allowReload && display == currentDisplay)
 			{
-				UnityEngine.Debug.Log("fwqfwqfwqfwqffqwfqw");
 				return;
 			}
 
@@ -70,14 +71,13 @@ namespace UIElements
 		{
 			string myButtonClass = element.GetClasses().Where(c=>c!="unity-button" && c!="unity-text-element").FirstOrDefault();
 
-			UnityEngine.Debug.Log(myButtonClass);
 			if (myButtonClass == null)
 			{
 				return;
 			}
 
 			bool currentActive = myButtonClass.EndsWith("-active");
-			if(isActive == currentActive)
+			if (isActive == currentActive)
 			{
 				return;
 			}
@@ -160,7 +160,6 @@ namespace UIElements
 			string payload = token.Split('.')[1];
 			string decodedJson = Encoding.UTF8.GetString(Convert.FromBase64String(PadBase(payload)));
 
-			UnityEngine.Debug.Log(decodedJson);
 			if (IsRoleInJson(decodedJson, "Admin"))
 			{
 				return AccountType.Admin;

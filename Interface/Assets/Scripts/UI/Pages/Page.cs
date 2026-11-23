@@ -39,6 +39,7 @@ namespace UIElements
 					{
 						breadcrumbs.Push((panel, null, this.panel.visualTree.Q<TextField>("SearchField").text));
 					}
+
 					panel.Display(true, isSearchPanel, clearState: clearState);
 					if(entityId != null && panel is EntityPanel entityPanel)
 					{

@@ -118,9 +118,6 @@ namespace UIElements
 			UpdateScoreAndStatus();
 			UpdateMatchStatusButton();
 
-			createSquadButton.Display(false);
-			createEventButton.Display(false);
-			changeMatchStatusButton.Display(false);
 			AccountType accountType = Utils.GetAccountType(PlayerPrefs.GetString("accessToken"));
 			if (_isAdmin && _matchData.MatchStatus == MatchStatus.Live && !IsCurrentlyInBreak())
 			{
@@ -260,6 +257,7 @@ namespace UIElements
 			// 1. Можна розпочати матч
 			if (_matchData.MatchStatus == MatchStatus.Scheduled && now >= startUtc)
 			{
+				Debug.Log("Hello");
 				changeMatchStatusButton.text = "Розпочати матч";
 				changeMatchStatusButton.Display(true);
 				changeMatchStatusButton.SetEnabled(true);

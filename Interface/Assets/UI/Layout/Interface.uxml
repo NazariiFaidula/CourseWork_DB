@@ -14,14 +14,14 @@
                 <ui:VisualElement name="Gap" style="height: 5px;"/>
                 <ui:VisualElement class="password-container">
                     <ui:TextField name="PasswordField" password="true" select-all-on-focus="false" select-all-on-mouse-up="false" class="my-input-field" style="flex-grow: 1; height: 50px; margin: 0; padding-right: 50px;"/>
-                    <ui:Button name="PasswordEyeButton" class="eye-button" style="background-image: url(&quot;project://database/Assets/UI/Images/Eye-Off.png?fileID=2800000&amp;guid=96e78a9de732cee4886f4d94ff1046d1&amp;type=3#Eye-Off&quot;);"/>
+                    <ui:Button name="PasswordEyeButton" class="eye-button"/>
                 </ui:VisualElement>
                 <ui:VisualElement name="Gap" style="height: 15px;"/>
                 <ui:Label text="Підтвердіть пароль" class="white" style="font-size: 23px; margin: 0; padding-left: 5px;"/>
                 <ui:VisualElement name="Gap" style="height: 5px;"/>
                 <ui:VisualElement class="password-container">
                     <ui:TextField name="PasswordConfirmField" password="true" select-all-on-focus="false" select-all-on-mouse-up="false" class="my-input-field" style="flex-grow: 1; height: 50px; margin: 0; padding-right: 50px;"/>
-                    <ui:Button name="PasswordConfirmEyeButton" class="eye-button" style="background-image: url(&quot;project://database/Assets/UI/Images/Eye-On.png?fileID=2800000&amp;guid=285ec1c4041852741a7f36147b12edf2&amp;type=3#Eye-On&quot;);"/>
+                    <ui:Button name="PasswordConfirmEyeButton" class="eye-button"/>
                 </ui:VisualElement>
                 <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; height: 30px; width: 0;"/>
                 <ui:Button name="RegistrationButton" text="ЗАРЕЄСТРУВАТИСЯ" class="my-button primary-btn" style="height: 60px; font-size: 27px; margin: 0;"/>
@@ -1336,7 +1336,7 @@
                 </UIElements.AcceptSquadPanel>
             </UIElements.PanelsContainer>
         </UIElements.MainPage>
-        <ui:VisualElement name="MessageStatusContainer" class="status-container error" style="flex-grow: 0; position: absolute; flex-shrink: 0; width: 100%; bottom: 0; padding-top: 15px; padding-right: 15px; padding-bottom: 15px; padding-left: 15px;">
+        <ui:VisualElement name="MessageStatusContainer" enabled="true" class="status-container error" style="flex-grow: 0; position: absolute; flex-shrink: 0; width: 100%; bottom: 0; padding-top: 15px; padding-right: 15px; padding-bottom: 15px; padding-left: 15px; visibility: visible;">
             <ui:Label text="LabelаааааааааааааааааааааааааааааааааааааааааааааааааааLabelааааааааааааааааааааааааааааааааааааааааааааааааааа" style="-unity-font-definition: url(&quot;project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&amp;guid=5611ee995e93b3648a168a9ff2ac5efe&amp;type=3#Inter-Medium&quot;); font-size: 40px; padding-top: 15px; padding-right: 15px; padding-bottom: 15px; padding-left: 15px; margin-top: 0; margin-right: 0; margin-bottom: 0; margin-left: 0; white-space: normal;"/>
         </ui:VisualElement>
     </UIElements.PagesContainer>
