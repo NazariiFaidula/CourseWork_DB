@@ -1,0 +1,984 @@
+CREATE DOMAIN NOT_EMPTY_TEXT AS TEXT
+CHECK (VALUE != '');
+
+CREATE DOMAIN POSITIVE_INT AS INT
+CHECK (VALUE > 0);
+
+CREATE DOMAIN POSITIVE_SMALLINT AS SMALLINT
+CHECK (VALUE > 0);
+
+CREATE DOMAIN UNSIGNED_INT AS INT
+CHECK (VALUE >= 0);
+
+CREATE DOMAIN UNSIGNED_SMALLINT AS SMALLINT
+CHECK (VALUE >= 0);
+
+CREATE TYPE player_position AS ENUM
+(
+	'Воротар', 'Захисник', 'Півзахисник', 'Нападник'
+);
+
+CREATE TYPE match_position AS ENUM
+(
+	'ВРТ', 'ЛЗ', 'ЦЗ', 'ПЗ', 'ЛФЗ', 'ПФЗ', 'ЦОП', 'ЦП', 'ЛП', 'ПП', 'ЦАП', 'ЛФА', 'ПФА', 'НАП'
+);
+
+CREATE TYPE match_player_type AS ENUM
+(
+	'Стартовий', 'На заміні'
+);
+
+CREATE TYPE goal_type AS ENUM
+(
+	'Гол', 'Пенальті', 'Автогол'
+);
+
+CREATE TYPE card_type AS ENUM
+(
+	'Червона', 'Жовта', 'Друга жовта'
+);
+
+CREATE TYPE squad_player_status AS ENUM
+(
+	'У розгляді', 'Відхилений', 'Прийнятий'
+);
+
+CREATE TYPE account_type AS ENUM
+(
+	'Адміністратор', 'Тренер', 'Користувач'
+);
+
+CREATE TYPE match_status AS ENUM
+(
+	'Запланований', 'Триває 1', 'Перерва', 'Триває 2', 'Завершений'
+);
+
+CREATE TYPE transfer_window_status AS ENUM
+(
+	'Відкрите', 'Закрите'
+);
+
+CREATE TYPE transfer_auction_status AS ENUM
+(
+	'Активний', 'Очікує затвердження', 'Затверджений', 'Завершений', 'Скасований'
+);
+
+CREATE TABLE Accounts
+(
+	account_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+	email NOT_EMPTY_TEXT NOT NULL,
+	password NOT_EMPTY_TEXT NOT NULL,
+	account_type account_type NOT NULL,
+	CHECK (email ~* '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$')
+);
+
+CREATE TABLE Coaches
+(
+	coach_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+	name NOT_EMPTY_TEXT NOT NULL,
+	account_id INT UNIQUE REFERENCES Accounts(account_id) ON DELETE SET NULL,
+	deleted_at TIMESTAMPTZ
+);
+
+CREATE TABLE Stadiums
+(
+	stadium_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+	name NOT_EMPTY_TEXT NOT NULL,
+	country NOT_EMPTY_TEXT NOT NULL,
+	city NOT_EMPTY_TEXT NOT NULL,
+	capacity POSITIVE_INT NOT NULL,
+	deleted_at TIMESTAMPTZ
+);
+
+CREATE TABLE Clubs
+(
+	club_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+	name NOT_EMPTY_TEXT NOT NULL,
+	coach_id INT UNIQUE NOT NULL REFERENCES Coaches(coach_id) ON DELETE RESTRICT,
+	logo_photo NOT_EMPTY_TEXT,
+	stadium_id INT NOT NULL REFERENCES Stadiums(stadium_id) ON DELETE RESTRICT,
+	deleted_at TIMESTAMPTZ
+);
+
+CREATE TABLE Leagues
+(
+	league_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+	name NOT_EMPTY_TEXT NOT NULL,
+	logo_photo NOT_EMPTY_TEXT UNIQUE,
+	date_start DATE NOT NULL,
+	date_end DATE NOT NULL,
+	winner_club_id INT REFERENCES Clubs(club_id) ON DELETE RESTRICT,
+	CHECK (date_end > date_start),
+	UNIQUE(name, date_start, date_end)
+);
+
+CREATE TABLE LeagueClubs
+(
+	league_id INT REFERENCES Leagues(league_id) ON DELETE CASCADE,
+	club_id INT REFERENCES Clubs(club_id) ON DELETE RESTRICT,
+	PRIMARY KEY(league_id, club_id)
+);
+
+CREATE TABLE Matches
+(
+	match_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+	league_id INT NOT NULL REFERENCES Leagues(league_id) ON DELETE CASCADE,
+	round POSITIVE_SMALLINT NOT NULL,
+	home_coach_id INT NOT NULL REFERENCES Coaches(coach_id) ON DELETE RESTRICT,
+	home_club_id INT NOT NULL REFERENCES Clubs(club_id) ON DELETE RESTRICT,
+	home_goals_count UNSIGNED_INT,
+	away_goals_count UNSIGNED_INT,
+	away_club_id INT NOT NULL REFERENCES Clubs(club_id) ON DELETE RESTRICT,
+	away_coach_id INT NOT NULL REFERENCES Coaches(coach_id) ON DELETE RESTRICT,
+	planned_date TIMESTAMPTZ NOT NULL,
+	stadium_id INT NOT NULL REFERENCES Stadiums(stadium_id) ON DELETE RESTRICT,
+	referee_full_name NOT_EMPTY_TEXT NOT NULL,
+	match_status match_status NOT NULL,
+	CHECK (home_club_id != away_club_id AND home_coach_id != away_coach_id),
+	CHECK (match_status != 'Запланований' OR (home_goals_count IS NULL AND away_goals_count IS NULL)),
+	CHECK (match_status NOT IN ('Триває 1', 'Перерва', 'Триває 2', 'Завершений') OR (home_goals_count IS NOT NULL AND away_goals_count IS NOT NULL))
+);
+
+CREATE TABLE MatchStatusHistory
+(
+	match_status_history_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+	match_id INT NOT NULL REFERENCES Matches(match_id) ON DELETE CASCADE,
+	match_status match_status NOT NULL,
+	changed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	UNIQUE (match_id, match_status)
+);
+
+CREATE TABLE Players
+(
+	player_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+	shirt_name NOT_EMPTY_TEXT NOT NULL,
+	full_name NOT_EMPTY_TEXT NOT NULL,
+	country NOT_EMPTY_TEXT NOT NULL,
+	photo NOT_EMPTY_TEXT UNIQUE,
+	birth_date DATE NOT NULL,
+	club_id INT REFERENCES Clubs(club_id) ON DELETE RESTRICT,
+	cost POSITIVE_INT,
+	contract_end_date DATE,
+	position player_position NOT NULL,
+	deleted_at TIMESTAMPTZ,
+	CHECK
+	(
+		(club_id IS NULL AND cost IS NULL AND contract_end_date IS NULL)
+		OR
+		(club_id IS NOT NULL AND cost IS NOT NULL AND contract_end_date IS NOT NULL)
+	)
+);
+
+CREATE TABLE SquadPlayers
+(
+	squad_player_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+	player_id INT NOT NULL REFERENCES Players(player_id) ON DELETE RESTRICT,
+	match_id INT NOT NULL REFERENCES Matches(match_id) ON DELETE CASCADE,
+	club_id INT NOT NULL REFERENCES Clubs(club_id) ON DELETE RESTRICT,
+	match_position match_position NOT NULL,
+	shirt_number POSITIVE_SMALLINT NOT NULL,
+	match_player_type match_player_type NOT NULL,
+	is_captain BOOLEAN NOT NULL,
+	squad_player_status squad_player_status NOT NULL,
+	UNIQUE (player_id, match_id),
+	UNIQUE (match_id, club_id, shirt_number),
+	CHECK (shirt_number <= 99)
+);
+
+CREATE TABLE SquadPlayerStatusHistory
+(
+	squad_player_status_history_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+	squad_player_id INT NOT NULL REFERENCES SquadPlayers(squad_player_id) ON DELETE CASCADE,
+	squad_player_status squad_player_status NOT NULL,
+	changed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE Cards
+(
+	card_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+	receiver_squad_player_id INT NOT NULL REFERENCES SquadPlayers(squad_player_id) ON DELETE RESTRICT,
+	card_type card_type NOT NULL,
+	reason NOT_EMPTY_TEXT NOT NULL,
+	minute UNSIGNED_SMALLINT NOT NULL,
+	added_minute POSITIVE_SMALLINT,
+	CHECK (minute <= 90),
+	CHECK (added_minute IS NULL OR minute IN (45, 90))
+);
+
+CREATE TABLE Substitutions
+(
+	substitution_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+	subbed_on_squad_player_id INT NOT NULL UNIQUE REFERENCES SquadPlayers(squad_player_id) ON DELETE RESTRICT,
+	subbed_off_squad_player_id INT NOT NULL UNIQUE REFERENCES SquadPlayers(squad_player_id) ON DELETE RESTRICT,
+	minute UNSIGNED_SMALLINT NOT NULL,
+	added_minute POSITIVE_SMALLINT,
+	CHECK (subbed_on_squad_player_id != subbed_off_squad_player_id),
+	CHECK (minute <= 90),
+	CHECK (added_minute IS NULL OR minute IN (45, 90))
+);
+
+CREATE TABLE Goals
+(
+	goal_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+	scorer_squad_player_id INT NOT NULL REFERENCES SquadPlayers(squad_player_id) ON DELETE RESTRICT,
+	assister_squad_player_id INT REFERENCES SquadPlayers(squad_player_id) ON DELETE RESTRICT,
+	goal_type goal_type NOT NULL,
+	minute UNSIGNED_SMALLINT NOT NULL,
+	added_minute POSITIVE_SMALLINT,
+	CHECK (scorer_squad_player_id != assister_squad_player_id),
+	CHECK (NOT (goal_type = 'Автогол' OR goal_type = 'Пенальті') OR assister_squad_player_id IS NULL),
+	CHECK (minute <= 90),
+	CHECK (added_minute IS NULL OR minute IN (45, 90))
+);
+
+CREATE TABLE TransferWindows
+(
+	transfer_window_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+	name NOT_EMPTY_TEXT NOT NULL,
+	status transfer_window_status NOT NULL,
+	opened_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	closed_at TIMESTAMPTZ,
+	CHECK (status != 'Відкрите' OR closed_at IS NULL),
+	CHECK (status != 'Закрите' OR (closed_at IS NOT NULL AND closed_at >= opened_at))
+);
+
+CREATE TABLE TransferAuctions
+(
+	transfer_auction_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+	transfer_window_id INT NOT NULL REFERENCES TransferWindows(transfer_window_id) ON DELETE CASCADE,
+	player_id INT NOT NULL REFERENCES Players(player_id) ON DELETE RESTRICT,
+	seller_club_id INT NOT NULL REFERENCES Clubs(club_id) ON DELETE RESTRICT,
+	starting_price POSITIVE_INT NOT NULL,
+	status transfer_auction_status NOT NULL,
+	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE TransferAuctionStatusHistory
+(
+	transfer_auction_status_history_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+	transfer_auction_id INT NOT NULL REFERENCES TransferAuctions(transfer_auction_id) ON DELETE CASCADE,
+	status transfer_auction_status NOT NULL,
+	changed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	UNIQUE (transfer_auction_id, status)
+);
+
+CREATE TABLE TransferBids
+(
+	transfer_bid_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+	transfer_auction_id INT NOT NULL REFERENCES TransferAuctions(transfer_auction_id) ON DELETE CASCADE,
+	bidder_club_id INT NOT NULL REFERENCES Clubs(club_id) ON DELETE RESTRICT,
+	amount POSITIVE_INT NOT NULL,
+	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE TransferHistory
+(
+	transfer_history_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+	player_id INT NOT NULL REFERENCES Players(player_id) ON DELETE RESTRICT,
+	from_club_id INT REFERENCES Clubs(club_id) ON DELETE RESTRICT,
+	to_club_id INT NOT NULL REFERENCES Clubs(club_id) ON DELETE RESTRICT,
+	transfer_auction_id INT UNIQUE REFERENCES TransferAuctions(transfer_auction_id) ON DELETE SET NULL,
+	transfer_fee UNSIGNED_INT NOT NULL,
+	contract_signed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	CHECK (from_club_id IS NULL OR from_club_id != to_club_id),
+	CHECK (transfer_auction_id IS NULL OR (from_club_id IS NOT NULL AND transfer_fee > 0))
+);
+
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
+CREATE INDEX idx_clubs_name_trgm ON Clubs USING GIN (name gin_trgm_ops);
+CREATE INDEX idx_leagues_name_trgm ON Leagues USING GIN (name gin_trgm_ops);
+CREATE INDEX idx_players_full_name_trgm ON Players USING GIN (full_name gin_trgm_ops);
+
+CREATE UNIQUE INDEX idx_accounts_email_lower ON Accounts (LOWER(email));
+
+CREATE UNIQUE INDEX idx_one_captain_per_team ON SquadPlayers (match_id, club_id) WHERE is_captain = true;
+CREATE UNIQUE INDEX idx_one_main_goalkeeper_per_team ON SquadPlayers (match_id, club_id) WHERE match_position = 'ВРТ' AND match_player_type = 'Стартовий';
+CREATE UNIQUE INDEX idx_stadiums_name_unique_active ON Stadiums (name, country, city) WHERE deleted_at IS NULL;
+CREATE UNIQUE INDEX idx_clubs_name_unique_active ON Clubs (name) WHERE deleted_at IS NULL;
+CREATE UNIQUE INDEX idx_one_open_transfer_window ON TransferWindows (status) WHERE status = 'Відкрите';
+CREATE UNIQUE INDEX idx_unique_active_auction_per_window ON TransferAuctions (transfer_window_id, player_id) WHERE status != 'Скасований';
+
+CREATE INDEX idx_clubs_stadium_id ON Clubs (stadium_id);
+CREATE INDEX idx_players_club_id ON Players (club_id);
+CREATE INDEX idx_matches_league_id ON Matches (league_id);
+CREATE INDEX idx_matches_home_club_id ON Matches (home_club_id);
+CREATE INDEX idx_matches_away_club_id ON Matches (away_club_id);
+CREATE INDEX idx_matches_stadium_id ON Matches (stadium_id);
+CREATE INDEX idx_squad_players_match_id ON SquadPlayers (match_id);
+CREATE INDEX idx_squad_players_player_id ON SquadPlayers (player_id);
+CREATE INDEX idx_goals_scorer_id ON Goals (scorer_squad_player_id);
+CREATE INDEX idx_matches_home_coach_id ON Matches (home_coach_id);
+CREATE INDEX idx_matches_away_coach_id ON Matches (away_coach_id);
+CREATE INDEX idx_goals_assister_id ON Goals (assister_squad_player_id);
+CREATE INDEX idx_squad_players_club_id ON SquadPlayers (club_id);
+CREATE INDEX idx_leagues_winner_club_id ON Leagues (winner_club_id);
+CREATE INDEX idx_cards_receiver_id ON Cards (receiver_squad_player_id);
+CREATE INDEX idx_league_clubs_club_id ON LeagueClubs (club_id);
+CREATE INDEX idx_match_status_history_match_id ON MatchStatusHistory (match_id);
+CREATE INDEX idx_squad_player_status_history_squad_player_id ON SquadPlayerStatusHistory (squad_player_id);
+CREATE INDEX idx_transfer_auctions_window_id ON TransferAuctions (transfer_window_id);
+CREATE INDEX idx_transfer_auctions_player_id ON TransferAuctions (player_id);
+CREATE INDEX idx_transfer_auctions_seller_club_id ON TransferAuctions (seller_club_id);
+CREATE INDEX idx_transfer_auction_status_history_auction_id ON TransferAuctionStatusHistory (transfer_auction_id);
+CREATE INDEX idx_transfer_bids_auction_id ON TransferBids (transfer_auction_id);
+CREATE INDEX idx_transfer_bids_bidder_club_id ON TransferBids (bidder_club_id);
+CREATE INDEX idx_transfer_history_player_id ON TransferHistory (player_id);
+CREATE INDEX idx_transfer_history_from_club_id ON TransferHistory (from_club_id);
+CREATE INDEX idx_transfer_history_to_club_id ON TransferHistory (to_club_id);
+
+CREATE VIEW MainEntities AS
+SELECT
+	club_id AS entity_id,
+	logo_photo AS photo,
+	name AS entity_name,
+	'Клуб' AS type
+FROM Clubs
+UNION ALL
+SELECT
+	player_id AS entity_id,
+	photo AS photo,
+	full_name AS entity_name,
+	'Гравець' AS type
+FROM Players
+UNION ALL
+SELECT
+	league_id AS entity_id,
+	logo_photo AS photo,
+	CONCAT(name, ' ', to_char(date_start, 'YY'), '/', to_char(date_end, 'YY')) AS entity_name,
+	'Ліга' AS type
+FROM Leagues
+UNION ALL
+SELECT
+	stadium_id AS entity_id,
+	NULL AS photo,
+	CONCAT(name, ' (', city, ', ', country, ')') AS entity_name,
+	'Стадіон' AS type
+FROM Stadiums
+UNION ALL
+SELECT
+	coach_id AS entity_id,
+	NULL AS photo,
+	name AS entity_name,
+	'Тренер' AS type
+FROM Coaches;
+
+CREATE OR REPLACE VIEW Standings AS
+SELECT
+    lc.league_id,
+    lc.club_id,
+    COALESCE(SUM(CASE
+        WHEN (m.home_club_id = lc.club_id AND m.home_goals_count > m.away_goals_count)
+          OR (m.away_club_id = lc.club_id AND m.away_goals_count > m.home_goals_count)
+        THEN 1 ELSE 0 END), 0) AS wins,
+    COALESCE(SUM(CASE
+        WHEN m.match_id IS NOT NULL AND m.home_goals_count = m.away_goals_count
+        THEN 1 ELSE 0 END), 0) AS draws,
+    COALESCE(SUM(CASE
+        WHEN (m.home_club_id = lc.club_id AND m.home_goals_count < m.away_goals_count)
+          OR (m.away_club_id = lc.club_id AND m.away_goals_count < m.home_goals_count)
+        THEN 1 ELSE 0 END), 0) AS loses,
+    COALESCE(SUM(CASE
+        WHEN m.home_club_id = lc.club_id THEN m.home_goals_count
+        WHEN m.away_club_id = lc.club_id THEN m.away_goals_count
+        ELSE 0 END), 0) AS goals_scored,
+    COALESCE(SUM(CASE
+        WHEN m.home_club_id = lc.club_id THEN m.away_goals_count
+        WHEN m.away_club_id = lc.club_id THEN m.home_goals_count
+        ELSE 0 END), 0) AS goals_conceded
+FROM LeagueClubs lc
+LEFT JOIN Matches m
+    ON m.league_id = lc.league_id
+    AND (m.home_club_id = lc.club_id OR m.away_club_id = lc.club_id)
+    AND m.match_status = 'Завершений'
+GROUP BY lc.league_id, lc.club_id;
+
+CREATE OR REPLACE VIEW FieldPlayerStatistics AS
+WITH PlayerMinutes AS (
+    SELECT 
+        p.player_id,
+        p.full_name,
+        sp.match_id,
+        sp.planned_date,
+        p.club_id AS current_club_id,
+        sp.club_id AS match_club_id,
+        sp.squad_player_id,
+        CASE WHEN sub_off.minute IS NOT NULL THEN 1 ELSE 0 END AS was_subbed_off,
+        CASE 
+            WHEN sp.match_player_type = 'Стартовий' AND sub_off.minute IS NOT NULL THEN sub_off.minute
+            WHEN sp.match_player_type = 'Стартовий' AND sub_off.minute IS NULL THEN 90
+            WHEN sp.match_player_type = 'На заміні' AND sub_on.minute IS NOT NULL AND sub_off.minute IS NOT NULL THEN
+                GREATEST(1, sub_off.minute - sub_on.minute)
+            WHEN sp.match_player_type = 'На заміні' AND sub_on.minute IS NOT NULL AND sub_off.minute IS NULL THEN
+                GREATEST(1, 90 - sub_on.minute)
+            ELSE 0
+        END AS minutes_in_match
+    FROM Players p
+    LEFT JOIN (
+        SELECT 
+            sp.squad_player_id,
+            sp.player_id,
+            sp.match_id,
+            sp.club_id,
+            sp.match_player_type,
+            m.planned_date
+        FROM SquadPlayers sp
+        INNER JOIN Matches m ON sp.match_id = m.match_id
+        WHERE sp.squad_player_status = 'Прийнятий'
+          AND m.match_status = 'Завершений'
+    ) sp ON sp.player_id = p.player_id
+    LEFT JOIN Substitutions sub_on ON sp.squad_player_id = sub_on.subbed_on_squad_player_id
+    LEFT JOIN Substitutions sub_off ON sp.squad_player_id = sub_off.subbed_off_squad_player_id
+    WHERE p.deleted_at IS NULL 
+      AND p.position != 'Воротар'
+)
+SELECT 
+    pm.player_id,
+    pm.full_name,
+    pm.match_id,
+    pm.planned_date,
+    pm.current_club_id,
+    pm.match_club_id,
+    pm.minutes_in_match,
+    CASE WHEN pm.minutes_in_match > 0 THEN 1 ELSE 0 END AS played_in_match,
+    pm.was_subbed_off,
+    COALESCE(COUNT(DISTINCT g.goal_id) FILTER (WHERE g.goal_type IN ('Гол', 'Пенальті')), 0) AS goals,
+    COALESCE(COUNT(DISTINCT g_ass.goal_id), 0) AS assists,
+    COALESCE(COUNT(DISTINCT card.card_id) FILTER (WHERE card.card_type = 'Жовта'), 0) AS yellow_cards,
+    COALESCE(COUNT(DISTINCT card.card_id) FILTER (WHERE card.card_type IN ('Червона', 'Друга жовта')), 0) AS red_cards
+FROM PlayerMinutes pm
+LEFT JOIN Goals g ON g.scorer_squad_player_id = pm.squad_player_id
+LEFT JOIN Goals g_ass ON g_ass.assister_squad_player_id = pm.squad_player_id
+LEFT JOIN Cards card ON card.receiver_squad_player_id = pm.squad_player_id
+GROUP BY 
+    pm.player_id, 
+    pm.full_name, 
+    pm.match_id, 
+    pm.planned_date, 
+    pm.current_club_id, 
+    pm.match_club_id, 
+    pm.minutes_in_match, 
+    pm.was_subbed_off;
+
+CREATE OR REPLACE VIEW GoalkeeperStatistics AS
+WITH PlayerMinutes AS (
+    SELECT 
+        p.player_id,
+        p.full_name,
+        sp.match_id,
+        sp.planned_date,
+        p.club_id AS current_club_id,
+        sp.club_id AS match_club_id,
+        sp.squad_player_id,
+        CASE WHEN sub_off.minute IS NOT NULL THEN 1 ELSE 0 END AS was_subbed_off,
+        CASE 
+            WHEN sp.match_player_type = 'Стартовий' AND sub_off.minute IS NOT NULL THEN sub_off.minute
+            WHEN sp.match_player_type = 'Стартовий' AND sub_off.minute IS NULL THEN 90
+            WHEN sp.match_player_type = 'На заміні' AND sub_on.minute IS NOT NULL AND sub_off.minute IS NOT NULL THEN
+                GREATEST(1, sub_off.minute - sub_on.minute)
+            WHEN sp.match_player_type = 'На заміні' AND sub_on.minute IS NOT NULL AND sub_off.minute IS NULL THEN
+                GREATEST(1, 90 - sub_on.minute)
+            ELSE 0
+        END AS minutes_played,
+        COALESCE(sub_on.minute, 0) AS entry_min,
+        COALESCE(sub_on.added_minute, 0) AS entry_added,
+        COALESCE(sub_off.minute, 90) AS exit_min,
+        CASE WHEN sub_off.minute IS NULL THEN 999 ELSE COALESCE(sub_off.added_minute, 0) END AS exit_added
+    FROM Players p
+    LEFT JOIN (
+        SELECT 
+            sp.squad_player_id,
+            sp.player_id,
+            sp.match_id,
+            sp.club_id,
+            sp.match_player_type,
+            m.planned_date
+        FROM SquadPlayers sp
+        INNER JOIN Matches m ON sp.match_id = m.match_id
+        WHERE sp.squad_player_status = 'Прийнятий'
+          AND m.match_status = 'Завершений'
+    ) sp ON sp.player_id = p.player_id
+    LEFT JOIN Substitutions sub_on ON sp.squad_player_id = sub_on.subbed_on_squad_player_id
+    LEFT JOIN Substitutions sub_off ON sp.squad_player_id = sub_off.subbed_off_squad_player_id
+    WHERE p.deleted_at IS NULL
+      AND p.position = 'Воротар'
+),
+GoalkeeperMatchStats AS (
+    SELECT 
+        gm.player_id,
+        gm.full_name,
+        gm.match_id,
+        gm.planned_date,
+        gm.current_club_id,
+        gm.match_club_id,
+        gm.minutes_played,
+        gm.was_subbed_off,
+        COALESCE(COUNT(DISTINCT g.goal_id) FILTER (
+            WHERE gm.minutes_played > 0
+              AND g.goal_type IN ('Гол', 'Пенальті') 
+              AND (g.minute, COALESCE(g.added_minute, 0)) BETWEEN (gm.entry_min, gm.entry_added) AND (gm.exit_min, gm.exit_added)
+        ), 0) AS goals_conceded
+    FROM PlayerMinutes gm
+    LEFT JOIN SquadPlayers sp_scorer 
+        ON sp_scorer.match_id = gm.match_id 
+        AND sp_scorer.club_id != gm.match_club_id
+    LEFT JOIN Goals g 
+        ON g.scorer_squad_player_id = sp_scorer.squad_player_id
+    GROUP BY 
+        gm.player_id, gm.full_name, gm.match_id, gm.planned_date, 
+        gm.current_club_id, gm.match_club_id, gm.minutes_played, 
+        gm.entry_min, gm.entry_added, gm.exit_min, gm.exit_added, gm.was_subbed_off
+)
+SELECT 
+    player_id,
+    full_name,
+    match_id,
+    planned_date,
+    current_club_id,
+    match_club_id,
+    minutes_played,
+    CASE WHEN minutes_played > 0 THEN 1 ELSE 0 END AS played_in_match,
+    was_subbed_off,
+    goals_conceded,
+    CASE 
+        WHEN goals_conceded = 0 AND minutes_played >= 60 THEN 1 
+        ELSE 0 
+    END AS is_clean_sheet
+FROM GoalkeeperMatchStats;
+
+CREATE FUNCTION fn_check_league_delete()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM Matches 
+        WHERE league_id = OLD.league_id 
+        AND match_status IN ('Триває 1', 'Перерва', 'Триває 2', 'Завершений')
+    ) THEN
+        RAISE EXCEPTION 'Неможливо видалити лігу, в якій є активні або завершені матчі';
+    END IF;
+    RETURN OLD;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_league_before_delete
+BEFORE DELETE ON Leagues
+FOR EACH ROW EXECUTE FUNCTION fn_check_league_delete();
+
+CREATE FUNCTION fn_check_clubs_in_league()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM LeagueClubs WHERE league_id = NEW.league_id AND club_id = NEW.home_club_id) OR
+       NOT EXISTS (SELECT 1 FROM LeagueClubs WHERE league_id = NEW.league_id AND club_id = NEW.away_club_id) THEN
+        RAISE EXCEPTION 'Помилка: Клуб не зареєстрований у лізі (LeagueClubs)';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_matches_check_clubs_in_league
+BEFORE INSERT OR UPDATE OF league_id, home_club_id, away_club_id ON Matches
+FOR EACH ROW EXECUTE FUNCTION fn_check_clubs_in_league();
+
+CREATE FUNCTION fn_check_match_status_transition()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF OLD.match_status = NEW.match_status THEN
+        RETURN NEW;
+    END IF;
+
+    IF (OLD.match_status = 'Запланований' AND NEW.match_status IN ('Триває 1', 'Завершений')) OR
+       (OLD.match_status = 'Триває 1' AND NEW.match_status = 'Перерва') OR
+       (OLD.match_status = 'Перерва' AND NEW.match_status = 'Триває 2') OR
+       (OLD.match_status = 'Триває 2' AND NEW.match_status = 'Завершений') THEN
+        RETURN NEW;
+    END IF;
+
+    RAISE EXCEPTION 'Неприпустимий перехід статусу матчу з "%" у "%"', OLD.match_status, NEW.match_status;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_matches_check_status_transition
+BEFORE UPDATE OF match_status ON Matches
+FOR EACH ROW EXECUTE FUNCTION fn_check_match_status_transition();
+
+CREATE FUNCTION fn_check_auction_status_transition()
+RETURNS TRIGGER AS $$
+DECLARE
+    v_window_status transfer_window_status;
+BEGIN
+    IF OLD.status = NEW.status THEN
+        RETURN NEW;
+    END IF;
+
+    IF (OLD.status = 'Активний' AND NEW.status IN ('Очікує затвердження', 'Скасований')) OR
+       (OLD.status = 'Очікує затвердження' AND NEW.status IN ('Затверджений', 'Скасований')) OR
+       (OLD.status = 'Затверджений' AND NEW.status IN ('Завершений', 'Скасований')) THEN
+
+        IF NEW.status = 'Очікує затвердження' THEN
+            SELECT status INTO v_window_status
+            FROM TransferWindows
+            WHERE transfer_window_id = NEW.transfer_window_id;
+
+            IF v_window_status != 'Закрите' THEN
+                RAISE EXCEPTION 'Аукціон може перейти у статус "Очікує затвердження" лише після закриття трансферного вікна';
+            END IF;
+
+            IF NOT EXISTS (SELECT 1 FROM TransferBids WHERE transfer_auction_id = NEW.transfer_auction_id) THEN
+                RAISE EXCEPTION 'Аукціон без ставок не може перейти у статус "Очікує затвердження"';
+            END IF;
+        END IF;
+
+        RETURN NEW;
+    END IF;
+
+    RAISE EXCEPTION 'Неприпустимий перехід статусу аукціону з "%" у "%"', OLD.status, NEW.status;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_transfer_auctions_check_status_transition
+BEFORE UPDATE OF status ON TransferAuctions
+FOR EACH ROW EXECUTE FUNCTION fn_check_auction_status_transition();
+
+CREATE FUNCTION fn_on_transfer_window_close()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF OLD.status = 'Відкрите' AND NEW.status = 'Закрите' THEN
+        WITH updated_with_bids AS (
+            UPDATE TransferAuctions ta
+            SET status = 'Очікує затвердження'
+            WHERE ta.transfer_window_id = NEW.transfer_window_id
+              AND ta.status = 'Активний'
+              AND EXISTS (
+                  SELECT 1 FROM TransferBids tb
+                  WHERE tb.transfer_auction_id = ta.transfer_auction_id
+              )
+            RETURNING ta.transfer_auction_id
+        )
+        INSERT INTO TransferAuctionStatusHistory (transfer_auction_id, status)
+        SELECT transfer_auction_id, 'Очікує затвердження'
+        FROM updated_with_bids;
+
+        WITH updated_without_bids AS (
+            UPDATE TransferAuctions ta
+            SET status = 'Скасований'
+            WHERE ta.transfer_window_id = NEW.transfer_window_id
+              AND ta.status = 'Активний'
+              AND NOT EXISTS (
+                  SELECT 1 FROM TransferBids tb
+                  WHERE tb.transfer_auction_id = ta.transfer_auction_id
+              )
+            RETURNING ta.transfer_auction_id
+        )
+        INSERT INTO TransferAuctionStatusHistory (transfer_auction_id, status)
+        SELECT transfer_auction_id, 'Скасований'
+        FROM updated_without_bids;
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_transfer_windows_after_close
+AFTER UPDATE OF status ON TransferWindows
+FOR EACH ROW EXECUTE FUNCTION fn_on_transfer_window_close();
+
+CREATE FUNCTION fn_sync_coach_in_matches()
+RETURNS TRIGGER AS $$
+BEGIN
+    UPDATE Matches SET home_coach_id = NEW.coach_id
+    WHERE home_club_id = NEW.club_id AND match_status = 'Запланований';
+
+    UPDATE Matches SET away_coach_id = NEW.coach_id
+    WHERE away_club_id = NEW.club_id AND match_status = 'Запланований';
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_clubs_coach_change
+AFTER UPDATE OF coach_id ON Clubs
+FOR EACH ROW EXECUTE FUNCTION fn_sync_coach_in_matches();
+
+CREATE FUNCTION fn_fill_initial_coaches()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF NEW.home_club_id IS NOT NULL THEN
+        SELECT coach_id INTO NEW.home_coach_id FROM Clubs WHERE club_id = NEW.home_club_id;
+    END IF;
+
+    IF NEW.away_club_id IS NOT NULL THEN
+        SELECT coach_id INTO NEW.away_coach_id FROM Clubs WHERE club_id = NEW.away_club_id;
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_matches_before_insert
+BEFORE INSERT ON Matches
+FOR EACH ROW EXECUTE FUNCTION fn_fill_initial_coaches();
+
+CREATE FUNCTION fn_sync_stadium_in_matches()
+RETURNS TRIGGER AS $$
+BEGIN
+    UPDATE Matches SET stadium_id = NEW.stadium_id
+    WHERE home_club_id = NEW.club_id
+      AND stadium_id = OLD.stadium_id
+      AND match_status = 'Запланований';
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_clubs_stadium_change
+AFTER UPDATE OF stadium_id ON Clubs
+FOR EACH ROW EXECUTE FUNCTION fn_sync_stadium_in_matches();
+
+CREATE FUNCTION fn_check_starting_squad_limit()
+RETURNS TRIGGER AS $$
+DECLARE
+    v_starting_count INT;
+BEGIN
+    IF NEW.match_player_type = 'Стартовий' AND NEW.squad_player_status != 'Відхилений' THEN
+        SELECT COUNT(*) INTO v_starting_count
+        FROM SquadPlayers
+        WHERE match_id = NEW.match_id
+          AND club_id = NEW.club_id
+          AND match_player_type = 'Стартовий'
+          AND squad_player_status != 'Відхилений'
+          AND squad_player_id IS DISTINCT FROM NEW.squad_player_id;
+
+        IF v_starting_count >= 11 THEN
+            RAISE EXCEPTION 'У стартовому складі команди не може бути більше 11 гравців';
+        END IF;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_squad_players_check_starting_limit
+BEFORE INSERT OR UPDATE OF match_id, club_id, match_player_type, squad_player_status ON SquadPlayers
+FOR EACH ROW EXECUTE FUNCTION fn_check_starting_squad_limit();
+
+CREATE FUNCTION fn_check_card_event()
+RETURNS TRIGGER AS $$
+DECLARE
+    v_player_status squad_player_status;
+    v_match_status match_status;
+BEGIN
+    SELECT sp.squad_player_status, m.match_status
+    INTO v_player_status, v_match_status
+    FROM SquadPlayers sp
+    JOIN Matches m ON m.match_id = sp.match_id
+    WHERE sp.squad_player_id = NEW.receiver_squad_player_id;
+
+    IF v_player_status != 'Прийнятий' THEN
+        RAISE EXCEPTION 'Картку можна видати лише гравцю зі статусом заявки "Прийнятий"';
+    END IF;
+
+    IF v_match_status = 'Запланований' THEN
+        RAISE EXCEPTION 'Неможливо додати картку у запланованому матчі';
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_cards_check_event
+BEFORE INSERT OR UPDATE OF receiver_squad_player_id ON Cards
+FOR EACH ROW EXECUTE FUNCTION fn_check_card_event();
+
+CREATE FUNCTION fn_check_goal_players()
+RETURNS TRIGGER AS $$
+DECLARE
+    v_scorer_match_id INT;
+    v_scorer_club_id INT;
+    v_scorer_status squad_player_status;
+    v_match_status match_status;
+    v_assister_match_id INT;
+    v_assister_club_id INT;
+    v_assister_status squad_player_status;
+BEGIN
+    SELECT sp.match_id, sp.club_id, sp.squad_player_status, m.match_status
+    INTO v_scorer_match_id, v_scorer_club_id, v_scorer_status, v_match_status
+    FROM SquadPlayers sp
+    JOIN Matches m ON m.match_id = sp.match_id
+    WHERE sp.squad_player_id = NEW.scorer_squad_player_id;
+
+    IF v_scorer_status != 'Прийнятий' THEN
+        RAISE EXCEPTION 'Автор голу повинен мати статус заявки "Прийнятий"';
+    END IF;
+
+    IF v_match_status = 'Запланований' THEN
+        RAISE EXCEPTION 'Неможливо додати гол у запланованому матчі';
+    END IF;
+
+    IF NEW.assister_squad_player_id IS NOT NULL THEN
+        SELECT match_id, club_id, squad_player_status
+        INTO v_assister_match_id, v_assister_club_id, v_assister_status
+        FROM SquadPlayers
+        WHERE squad_player_id = NEW.assister_squad_player_id;
+
+        IF v_assister_status != 'Прийнятий' THEN
+            RAISE EXCEPTION 'Асистент повинен мати статус заявки "Прийнятий"';
+        END IF;
+
+        IF v_scorer_match_id != v_assister_match_id OR v_scorer_club_id != v_assister_club_id THEN
+            RAISE EXCEPTION 'Автор голу та асистент повинні належати до одного матчу та одного клубу';
+        END IF;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_goals_check_players
+BEFORE INSERT OR UPDATE OF scorer_squad_player_id, assister_squad_player_id ON Goals
+FOR EACH ROW EXECUTE FUNCTION fn_check_goal_players();
+
+CREATE FUNCTION fn_check_substitution_players()
+RETURNS TRIGGER AS $$
+DECLARE
+    v_on_match_id INT;
+    v_on_club_id INT;
+    v_on_status squad_player_status;
+    v_on_type match_player_type;
+    v_match_status match_status;
+    v_off_match_id INT;
+    v_off_club_id INT;
+    v_off_status squad_player_status;
+    v_off_type match_player_type;
+    v_sub_on_minute SMALLINT;
+    v_sub_on_added_minute SMALLINT;
+BEGIN
+    SELECT sp.match_id, sp.club_id, sp.squad_player_status, sp.match_player_type, m.match_status
+    INTO v_on_match_id, v_on_club_id, v_on_status, v_on_type, v_match_status
+    FROM SquadPlayers sp
+    JOIN Matches m ON m.match_id = sp.match_id
+    WHERE sp.squad_player_id = NEW.subbed_on_squad_player_id;
+
+    SELECT match_id, club_id, squad_player_status, match_player_type
+    INTO v_off_match_id, v_off_club_id, v_off_status, v_off_type
+    FROM SquadPlayers
+    WHERE squad_player_id = NEW.subbed_off_squad_player_id;
+
+    IF v_on_status != 'Прийнятий' OR v_off_status != 'Прийнятий' THEN
+        RAISE EXCEPTION 'Обидва гравці заміни повинні мати статус заявки "Прийнятий"';
+    END IF;
+
+    IF v_match_status = 'Запланований' THEN
+        RAISE EXCEPTION 'Неможливо провести заміну у запланованому матчі';
+    END IF;
+
+    IF v_on_match_id != v_off_match_id OR v_on_club_id != v_off_club_id THEN
+        RAISE EXCEPTION 'Гравці заміни повинні належати до одного матчу та одного клубу';
+    END IF;
+
+    IF v_on_type != 'На заміні' THEN
+        RAISE EXCEPTION 'На заміну може вийти лише гравець зі статусом "На заміні"';
+    END IF;
+
+    IF v_off_type != 'Стартовий' THEN
+        SELECT minute, added_minute
+        INTO v_sub_on_minute, v_sub_on_added_minute
+        FROM Substitutions
+        WHERE subbed_on_squad_player_id = NEW.subbed_off_squad_player_id;
+
+        IF NOT FOUND THEN
+            RAISE EXCEPTION 'Замінити можна лише гравця стартового складу або запасного, який вже вийшов на поле';
+        END IF;
+
+        IF (NEW.minute, COALESCE(NEW.added_minute, 0)) < (v_sub_on_minute, COALESCE(v_sub_on_added_minute, 0)) THEN
+            RAISE EXCEPTION 'Хвилина зворотної заміни не може бути меншою за хвилину виходу гравця на поле';
+        END IF;
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_substitutions_check_players
+BEFORE INSERT OR UPDATE OF subbed_on_squad_player_id, subbed_off_squad_player_id, minute, added_minute ON Substitutions
+FOR EACH ROW EXECUTE FUNCTION fn_check_substitution_players();
+
+CREATE FUNCTION fn_check_transfer_auction_create()
+RETURNS TRIGGER AS $$
+DECLARE
+    v_window_status transfer_window_status;
+    v_player_club_id INT;
+    v_player_deleted_at TIMESTAMPTZ;
+BEGIN
+    IF NEW.status != 'Активний' THEN
+        RAISE EXCEPTION 'Новий аукціон може бути створений лише зі статусом "Активний"';
+    END IF;
+
+    SELECT status INTO v_window_status
+    FROM TransferWindows
+    WHERE transfer_window_id = NEW.transfer_window_id;
+
+    IF v_window_status != 'Відкрите' THEN
+        RAISE EXCEPTION 'Аукціон можна створити лише у відкритому трансферному вікні';
+    END IF;
+
+    SELECT club_id, deleted_at INTO v_player_club_id, v_player_deleted_at
+    FROM Players
+    WHERE player_id = NEW.player_id;
+
+    IF v_player_deleted_at IS NOT NULL THEN
+        RAISE EXCEPTION 'Неможливо виставити видаленого гравця на аукціон';
+    END IF;
+
+    IF v_player_club_id IS DISTINCT FROM NEW.seller_club_id THEN
+        RAISE EXCEPTION 'Гравець не належить клубу-продавцю';
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_transfer_auctions_before_insert
+BEFORE INSERT ON TransferAuctions
+FOR EACH ROW EXECUTE FUNCTION fn_check_transfer_auction_create();
+
+CREATE FUNCTION fn_check_transfer_bid()
+RETURNS TRIGGER AS $$
+DECLARE
+    v_seller_club_id INT;
+    v_starting_price INT;
+    v_status transfer_auction_status;
+    v_max_bid INT;
+BEGIN
+    SELECT seller_club_id, starting_price, status
+    INTO v_seller_club_id, v_starting_price, v_status
+    FROM TransferAuctions
+    WHERE transfer_auction_id = NEW.transfer_auction_id;
+
+    IF v_status != 'Активний' THEN
+        RAISE EXCEPTION 'Ставки можна робити лише на активний аукціон';
+    END IF;
+
+    IF NEW.bidder_club_id = v_seller_club_id THEN
+        RAISE EXCEPTION 'Клуб не може робити ставку на власного гравця';
+    END IF;
+
+    SELECT MAX(amount) INTO v_max_bid
+    FROM TransferBids
+    WHERE transfer_auction_id = NEW.transfer_auction_id
+      AND transfer_bid_id IS DISTINCT FROM NEW.transfer_bid_id;
+
+    IF v_max_bid IS NULL THEN
+        IF NEW.amount < v_starting_price THEN
+            RAISE EXCEPTION 'Ставка не може бути меншою за стартову ціну (%)', v_starting_price;
+        END IF;
+    ELSE
+        IF NEW.amount <= v_max_bid THEN
+            RAISE EXCEPTION 'Ставка повинна бути більшою за поточну максимальну (%)', v_max_bid;
+        END IF;
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_transfer_bids_check
+BEFORE INSERT OR UPDATE OF transfer_auction_id, bidder_club_id, amount ON TransferBids
+FOR EACH ROW EXECUTE FUNCTION fn_check_transfer_bid();
