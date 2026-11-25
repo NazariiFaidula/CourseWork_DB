@@ -1,7 +1,6 @@
-﻿using System.Collections.Generic;
-using System;
+﻿using ADO.Models;
 
-namespace ADO.Models
+namespace ADO.DTO
 {
 	public class MatchDTO
 	{
@@ -16,13 +15,12 @@ namespace ADO.Models
 		public MatchClubPreview? AwayClubPreview { get; set; }
 
 		public MatchStatus MatchStatus { get; set; }
-		public MatchType MatchType { get; set; }
 
-		public BreakInfo? BreakInfo { get; set; }
+		public DateTime? CurrentStatusChangedAt { get; set; }
 
-		public string StadiumName { get; set; }
+		public string StadiumName { get; set; } = null!;
 
-		public string RefereeName { get; set; }
+		public string RefereeName { get; set; } = null!;
 	}
 
 	public struct MatchClubPreview
@@ -52,6 +50,8 @@ namespace ADO.Models
 		public string PlayerShirtName { get; set; }
 
 		public int PlayerNumber { get; set; }
+
+		public bool IsCaptain { get; set; }
 
 		public MatchPosition Position { get; set; }
 	}

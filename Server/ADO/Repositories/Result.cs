@@ -1,4 +1,7 @@
-﻿namespace ADO.Repositories
+﻿using ADO.Models;
+using ADO.DTO;
+
+namespace ADO.Repositories
 {
 	public struct Result<T>
 	{

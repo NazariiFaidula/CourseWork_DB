@@ -11,17 +11,13 @@ public partial class Goal
 
 	public int? AssisterSquadPlayerId { get; set; }
 
-	public int MatchId { get; set; }
-
 	public short Minute { get; set; }
 
 	public short? AddedMinute { get; set; }
 
+	public GoalType GoalType { get; set; } = GoalType.Normal;
+
 	public virtual SquadPlayer? AssisterPlayer { get; set; }
 
-	public virtual Match Match { get; set; } = null!;
-
 	public virtual SquadPlayer ScorerPlayer { get; set; } = null!;
-
-	public GoalType GoalType { get; set; } = GoalType.Normal;
 }

@@ -1,4 +1,6 @@
-﻿namespace ADO.Models
+﻿using ADO.Models;
+
+namespace ADO.DTO
 {
 	public class LeagueMatchPreviewDTO
 	{
@@ -25,9 +27,8 @@
 		public string? HomeClubName { get; set; }
 
 		public MatchStatus MatchStatus { get; set; }
-		public ADO.Models.MatchType MatchType { get; set; }
 
-		public BreakInfo? BreakInfo { get; set; }
+		public DateTime? CurrentStatusChangedAt { get; set; }
 	}
 
 	public struct LeaguePreview
@@ -37,12 +38,5 @@
 
 		public string? LogoPhoto { get; set; }
 		public short Round { get; set; }
-	}
-
-	public struct BreakInfo
-	{
-		public DateTime? BreakStart { get; set; }
-
-		public short? TimeNumber { get; set; }
 	}
 }

@@ -1,8 +1,9 @@
-﻿namespace ADO.Repositories
-{
-	using ADO.Models;
-	using Microsoft.EntityFrameworkCore;
+﻿using ADO.Models;
+using ADO.DTO;
+using Microsoft.EntityFrameworkCore;
 
+namespace ADO.Repositories
+{
 	public class PlayersRepository
 	{
 		private readonly PostgresContext _context;

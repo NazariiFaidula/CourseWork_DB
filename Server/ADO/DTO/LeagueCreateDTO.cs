@@ -1,25 +1,37 @@
-﻿using System.Collections.Generic;
-using System;
+﻿using System;
+using System.Collections.Generic;
 
-namespace ADO.Models
+namespace ADO.DTO
 {
 	public class LeagueCreateDTO
 	{
-		public string LeagueName { get; set; }
+		public string LeagueName { get; set; } = null!;
+
+		public string? LogoPhoto { get; set; }
+
 		public DateOnly StartDate { get; set; }
+
 		public DateOnly EndDate { get; set; }
-		public List<int> ClubIds { get; set; }
-		public List<ProposedMatchDTO> ApprovedMatches { get; set; }
+
+		public List<int> ClubIds { get; set; } = new();
+
+		public List<ProposedMatchDTO> ApprovedMatches { get; set; } = new();
 	}
 
 	public class ProposedMatchDTO
 	{
 		public int HomeClubId { get; set; }
-		public int Round { get; set; }
-		public string HomeClubName { get; set; }
+
+		public short Round { get; set; }
+
+		public string HomeClubName { get; set; } = null!;
+
 		public int AwayClubId { get; set; }
-		public string AwayClubName { get; set; }
+
+		public string AwayClubName { get; set; } = null!;
+
 		public int StadiumId { get; set; }
-		public DateTime MatchDate { get; set; }
+
+		public DateTime PlannedDate { get; set; }
 	}
 }

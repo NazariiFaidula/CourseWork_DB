@@ -1,7 +1,6 @@
-﻿using System.Collections.Generic;
-using System;
+﻿using ADO.Models;
 
-namespace ADO.Models
+namespace ADO.DTO
 {
 	public class PendingSquadRequestDTO
 	{

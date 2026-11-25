@@ -17,6 +17,12 @@ public partial class SquadPlayer
 
 	public bool IsCaptain { get; set; }
 
+	public MatchPlayerType MatchPlayerType { get; set; }
+
+	public MatchPosition MatchPosition { get; set; }
+
+	public SquadPlayerStatus PlayerStatus { get; set; } = SquadPlayerStatus.InReview;
+
 	public virtual ICollection<Card> Cards { get; set; } = new List<Card>();
 
 	public virtual Club Club { get; set; } = null!;
@@ -29,13 +35,9 @@ public partial class SquadPlayer
 
 	public virtual Player Player { get; set; } = null!;
 
+	public virtual ICollection<SquadPlayerStatusHistory> StatusHistory { get; set; } = new List<SquadPlayerStatusHistory>();
+
 	public virtual ICollection<Substitution> SubstitutionsOff { get; set; } = new List<Substitution>();
 
 	public virtual ICollection<Substitution> SubstitutionsOn { get; set; } = new List<Substitution>();
-
-	public MatchPlayerType MatchPlayerType { get; set; }
-
-	public MatchPosition MatchPosition { get; set; }
-
-	public SquadPlayerStatus PlayerStatus { get; set; } = SquadPlayerStatus.InReview;
 }

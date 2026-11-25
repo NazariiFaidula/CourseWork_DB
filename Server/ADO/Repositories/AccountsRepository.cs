@@ -1,7 +1,6 @@
 ﻿using ADO.Models;
-using ADO.Repositories;
+using ADO.DTO;
 using Microsoft.EntityFrameworkCore;
-using System;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -20,7 +19,7 @@ namespace ADO.Repositories
 
 		public async Task<Result<Account>> CreateAccount(string email, string password, AccountType accountType)
 		{
-			if(accountType == AccountType.Admin)
+			if (accountType == AccountType.Admin)
 			{
 				return Result<Account>.Error("Заборонено створювати акаунт із типом Адміністратор");
 			}
@@ -56,6 +55,17 @@ namespace ADO.Repositories
 			if (account == null)
 			{
 				return Result<Account>.Error("Невірний логін або пароль");
+			}
+
+			if (account.AccountType == AccountType.Coach)
+			{
+				bool isDeletedCoach = await _context.Coaches
+					.AnyAsync(c => c.AccountId == account.AccountId && c.DeletedAt != null);
+
+				if (isDeletedCoach)
+				{
+					return Result<Account>.Error("Акаунт тренера видалено");
+				}
 			}
 
 			return Result<Account>.Ok(account);

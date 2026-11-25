@@ -1,4 +1,4 @@
-﻿namespace ADO.Models
+﻿namespace ADO.DTO
 {
 	public class ClubPreviewDTO
 	{

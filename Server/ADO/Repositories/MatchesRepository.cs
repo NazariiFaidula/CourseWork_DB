@@ -1,9 +1,9 @@
-﻿namespace ADO.Repositories
-{
-	using ADO.Models;
-	using Microsoft.EntityFrameworkCore;
-	using Npgsql;
+﻿using ADO.Models;
+using ADO.DTO;
+using Microsoft.EntityFrameworkCore;
 
+namespace ADO.Repositories
+{
 	public class MatchesRepository
 	{
 		private readonly PostgresContext _context;

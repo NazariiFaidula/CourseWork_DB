@@ -1,10 +1,9 @@
-﻿namespace ADO.Repositories
-{
-	using ADO.Models;
-	using Microsoft.EntityFrameworkCore;
-	using System.Diagnostics;
-	using System.Text.RegularExpressions;
+﻿using ADO.Models;
+using ADO.DTO;
+using Microsoft.EntityFrameworkCore;
 
+namespace ADO.Repositories
+{
 	public class SquadsRepository
 	{
 		private readonly PostgresContext _context;

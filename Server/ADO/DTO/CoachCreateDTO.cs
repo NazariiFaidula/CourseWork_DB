@@ -1,14 +1,11 @@
-﻿using System.Collections.Generic;
-using System;
+﻿using ADO.Models;
 
-namespace ADO.Models
+namespace ADO.DTO
 {
 	public class CoachCreateDTO
 	{
-		public string Name { get; set; }
+		public string Name { get; set; } = null!;
 
-		public string LogoPhoto { get; set; }
-
-		public Account Account { get; set; }
+		public Account? Account { get; set; }
 	}
 }

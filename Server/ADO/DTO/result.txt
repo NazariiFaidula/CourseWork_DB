@@ -1,0 +1,875 @@
+﻿namespace ADO.DTO
+{
+	public class ClubAnalyticsDTO
+	{
+		public List<AggregatedFieldPlayerDTO> FieldPlayerStatistics { get; set; } = new();
+		public List<AggregatedGoalkeeperDTO> GoalkeeperStatistics { get; set; } = new();
+		public ClubTotalSummary ClubStatistics { get; set; } = new();
+	}
+
+	public class AggregatedFieldPlayerDTO
+	{
+		public int PlayerId { get; set; }
+		public string FullName { get; set; }
+		public int MatchesPlayed { get; set; }
+		public int TotalMinutes { get; set; }
+		public long Goals { get; set; }
+		public long Assists { get; set; }
+		public long YellowCards { get; set; }
+		public long RedCards { get; set; }
+	}
+
+	public class AggregatedGoalkeeperDTO
+	{
+		public int PlayerId { get; set; }
+		public string FullName { get; set; }
+		public int MatchesPlayed { get; set; }
+		public int TotalMinutes { get; set; }
+		public long GoalsConceded { get; set; }
+		public int CleanSheets { get; set; }
+	}
+
+	public class ClubTotalSummary
+	{
+		public long Goals { get; set; }
+		public long Assists { get; set; }
+		public long YellowCards { get; set; }
+		public long RedCards { get; set; }
+		public long SubsOffCount { get; set; }
+		public long TotalGoalsConceded { get; set; }
+		public long CleanSheets { get; set; }
+	}
+}
+namespace ADO.DTO
+{
+	public class ClubCreateDTO
+	{
+		public string Name { get; set; } = null!;
+
+		public int CoachId { get; set; }
+
+		public int StadiumId { get; set; }
+
+		public string? LogoPhoto { get; set; }
+	}
+}
+using ADO.Models;
+
+namespace ADO.DTO
+{
+	public class ClubDTO
+	{
+		public int ClubId { get; set; }
+
+		public int CoachId { get; set; }
+
+		public string CoachName { get; set; }
+
+		public string ClubName { get; set; }
+
+		public string? LogoPhoto { get; set; }
+
+		public StadiumInfo StadiumInfo { get; set; }
+
+		public List<MatchPreview>? MatchPreviewsFuture { get; set; }
+
+		public List<MatchPreview>? MatchPreviewsResults { get; set; }
+
+		public List<ClubPlayerPreview>? PlayerPreviews { get; set; }
+	}
+
+	public struct ClubPlayerPreview
+	{
+		public int PlayerId { get; set; }
+
+		public string FullName { get; set; }
+
+		public PlayerPosition PlayerPosition { get; set; }
+	}
+
+	public struct StadiumInfo
+	{
+		public string StadiumName { get; set; }
+
+		public int StadiumId { get; set; }
+
+		public int Capacity { get; set; }
+
+		public string Country { get; set; }
+
+		public string City { get; set; }
+	}
+}
+namespace ADO.DTO
+{
+	public class ClubPreviewDTO
+	{
+		public int ClubId { get; set; }
+		public string ClubName { get; set; }
+	}
+}
+namespace ADO.DTO
+{
+	public class ClubUpdateDTO
+	{
+		public int ClubId { get; set; }
+
+		public string Name { get; set; } = null!;
+
+		public int CoachId { get; set; }
+
+		public int StadiumId { get; set; }
+
+		public string? LogoPhoto { get; set; }
+	}
+}
+using ADO.Models;
+
+namespace ADO.DTO
+{
+	public class CoachCreateDTO
+	{
+		public string Name { get; set; } = null!;
+
+		public Account? Account { get; set; }
+	}
+}
+using System.Collections.Generic;
+using System;
+
+namespace ADO.DTO
+{
+	public class CoachDTO
+	{
+		public int CoachId { get; set; }
+
+		public string CoachName { get; set; }
+	}
+}
+using System.Collections.Generic;
+using System;
+
+namespace ADO.DTO
+{
+	public class CoachInfoDTO
+	{
+		public int CoachId { get; set; }
+
+		public string Name { get; set; }
+
+		public ClubPreviewDTO? CurrentClub { get; set; }
+	}
+}
+namespace ADO.DTO
+{
+	public class CoachStaticDTO
+	{
+		public int CoachId { get; set; }
+
+		public int? ClubId { get; set; }
+	}
+}
+namespace ADO.DTO
+{
+	public class CoachUpdateDTO
+	{
+		public int CoachId { get; set; }
+
+		public string Name { get; set; } = null!;
+
+		public string? Email { get; set; }
+
+		public string? Password { get; set; }
+	}
+}
+using System;
+
+namespace ADO.DTO
+{
+	public class CompleteTransferDTO
+	{
+		public int TransferAuctionId { get; set; }
+		public int WinningBidId { get; set; }
+		public DateOnly ContractEndDate { get; set; }
+		public int? NewCost { get; set; }
+	}
+}
+using System.Collections.Generic;
+using System;
+
+namespace ADO.DTO
+{
+	public class EntityDTO
+	{
+		public int EntityId { get; set; }
+
+		public string Name { get; set; }
+
+		public string Source { get; set; }
+	}
+}
+using ADO.Models;
+
+namespace ADO.DTO
+{
+	public class MatchContextDTO
+	{
+		public int HomeClubId { get; set; }
+		public string HomeClubName { get; set; } = null!;
+		public int AwayClubId { get; set; }
+		public string AwayClubName { get; set; } = null!;
+	}
+
+	public class SquadPlayerMatchDTO
+	{
+		public int SquadPlayerId { get; set; }
+		public string FullName { get; set; } = null!;
+		public int ShirtNumber { get; set; }
+		public bool IsOnField { get; set; }
+		public MatchPosition Position { get; set; }
+		public MatchPlayerType PlayerType { get; set; }
+	}
+
+	public class GoalCreateDTO
+	{
+		public int MatchId { get; set; }
+		public int ScorerSquadPlayerId { get; set; }
+		public int? AssisterSquadPlayerId { get; set; }
+		public GoalType GoalType { get; set; }
+		public short Minute { get; set; }
+		public short? AddedMinute { get; set; }
+	}
+
+	public class CardCreateDTO
+	{
+		public int MatchId { get; set; }
+		public int ReceiverSquadPlayerId { get; set; }
+		public CardType CardType { get; set; } // Red, Yellow, SecondYellow
+		public string Reason { get; set; } = null!;
+		public short Minute { get; set; }
+		public short? AddedMinute { get; set; }
+	}
+
+	public class SubstitutionCreateDTO
+	{
+		public int MatchId { get; set; }
+		public int SubbedOffSquadPlayerId { get; set; }
+		public int SubbedOnSquadPlayerId { get; set; }
+		public short Minute { get; set; }
+		public short? AddedMinute { get; set; }
+	}
+}
+namespace ADO.DTO
+{
+	public class LeagueClubPreviewDTO
+	{
+		public int ClubId { get; set; }
+
+		public string ClubName { get; set; }
+	}
+}
+using System;
+using System.Collections.Generic;
+
+namespace ADO.DTO
+{
+	public class LeagueCreateDTO
+	{
+		public string LeagueName { get; set; } = null!;
+
+		public string? LogoPhoto { get; set; }
+
+		public DateOnly StartDate { get; set; }
+
+		public DateOnly EndDate { get; set; }
+
+		public List<int> ClubIds { get; set; } = new();
+
+		public List<ProposedMatchDTO> ApprovedMatches { get; set; } = new();
+	}
+
+	public class ProposedMatchDTO
+	{
+		public int HomeClubId { get; set; }
+
+		public short Round { get; set; }
+
+		public string HomeClubName { get; set; } = null!;
+
+		public int AwayClubId { get; set; }
+
+		public string AwayClubName { get; set; } = null!;
+
+		public int StadiumId { get; set; }
+
+		public DateTime PlannedDate { get; set; }
+	}
+}
+using System;
+using System.Collections.Generic;
+
+namespace ADO.DTO
+{
+	public class LeagueDTO
+	{
+		public int LeagueId { get; set; }
+
+		public string? LogoPhoto { get; set; }
+
+		public string LeagueName { get; set; } = null!;
+
+		public DateOnly StartDate { get; set; }
+
+		public DateOnly EndDate { get; set; }
+
+		public string? Winner { get; set; }
+
+		public List<StandingDTO> Standings { get; set; } = new();
+
+		public List<MatchPreview>? MatchPreviews { get; set; }
+	}
+
+	public class StandingDTO
+	{
+		public int ClubId { get; set; }
+		public string Name { get; set; } = null!;
+		public string? Logo { get; set; }
+		public int Games { get; set; }
+		public int Wins { get; set; }
+		public int Draws { get; set; }
+		public int Loses { get; set; }
+		public int GoalsScored { get; set; }
+		public int GoalsConceded { get; set; }
+		public int GoalDifference { get; set; }
+		public int Points { get; set; }
+	}
+}
+using System.Collections.Generic;
+using System;
+
+namespace ADO.DTO
+{
+	public class LeagueGetDTO
+	{
+		public int LeagueId { get; set; }
+		public string Name { get; set; }
+	}
+}
+using ADO.Models;
+
+namespace ADO.DTO
+{
+	public class LeagueMatchPreviewDTO
+	{
+		public LeaguePreview League { get; set; }
+		public List<MatchPreview> Matches { get; set; } = new List<MatchPreview>();
+	}
+
+	public struct MatchPreview
+	{
+		public int MatchId { get; set; }
+
+		public int? HomeGoalsCount { get; set; }
+
+		public int? AwayGoalsCount { get; set; }
+
+		public DateTime StartDate { get; set; }
+
+		public string? AwayClubName { get; set; }
+
+		public string? AwayClubLogo { get; set; }
+
+		public string? HomeClubLogo { get; set; }
+
+		public string? HomeClubName { get; set; }
+
+		public MatchStatus MatchStatus { get; set; }
+
+		public DateTime? CurrentStatusChangedAt { get; set; }
+	}
+
+	public struct LeaguePreview
+	{
+		public int LeagueId { get; set; }
+		public string LeagueName { get; set; }
+
+		public string? LogoPhoto { get; set; }
+		public short Round { get; set; }
+	}
+}
+using System.Collections.Generic;
+using System;
+
+namespace ADO.DTO
+{
+	public class LeaguePreviewDTO
+	{
+		public int LeagueId { get; set; }
+
+		public string LeagueName { get; set; }
+	}
+}
+namespace ADO.DTO
+{
+	public class LeagueUpdateDTO
+	{
+		public int LeagueId { get; set; }
+		public string Name { get; set; } = null!;
+		public string? Logo { get; set; }
+	}
+}
+using System.Collections.Generic;
+using System;
+
+namespace ADO.DTO
+{
+	public class MainEntityDTO
+	{
+		public int EntityId { get; set; }
+
+		public string EntityName { get; set; }
+
+		public string? Photo { get; set; }
+
+		public string Type { get; set; }
+	}
+}
+using ADO.Models;
+
+namespace ADO.DTO
+{
+	public class MatchCreateDTO
+	{
+		public int LeagueId { get; set; }
+
+		public int Round { get; set; }
+
+		public int HomeTeamId { get; set; }
+
+		public int AwayTeamId { get; set; }
+
+		public string RefereeName { get; set; } = null!;
+
+		public int StadiumId { get; set; }
+
+		public MatchStatus Status { get; set; }
+
+		public DateTime StartDate { get; set; }
+
+		public int? HomeGoals { get; set; }
+
+		public int? AwayGoals { get; set; }
+	}
+}
+using ADO.Models;
+
+namespace ADO.DTO
+{
+	public class MatchDTO
+	{
+		public int MatchId { get; set; }
+
+		public LeaguePreview LeaguePreview { get; set; }
+
+		public DateTime StartDate { get; set; }
+
+		public MatchClubPreview? HomeClubPreview { get; set; }
+
+		public MatchClubPreview? AwayClubPreview { get; set; }
+
+		public MatchStatus MatchStatus { get; set; }
+
+		public DateTime? CurrentStatusChangedAt { get; set; }
+
+		public string StadiumName { get; set; } = null!;
+
+		public string RefereeName { get; set; } = null!;
+	}
+
+	public struct MatchClubPreview
+	{
+		public int ClubId { get; set; }
+
+		public string ClubName { get; set; }
+		public string? ClubLogo { get; set; }
+
+		public int? GoalsCount { get; set; }
+
+		public string CoachName { get; set; }
+
+		public List<MatchPlayerPreview>? MainSquadPlayers { get; set; }
+
+		public List<MatchPlayerPreview>? SubSquadPlayers { get; set; }
+
+		public List<Event> Events { get; set; }
+	}
+
+	public struct MatchPlayerPreview
+	{
+		public int PlayerId { get; set; }
+
+		public string PlayerName { get; set; }
+
+		public string PlayerShirtName { get; set; }
+
+		public int PlayerNumber { get; set; }
+
+		public bool IsCaptain { get; set; }
+
+		public MatchPosition Position { get; set; }
+	}
+
+	public struct Event
+	{
+		public int PlayerId { get; set; }
+
+		public string PlayerName { get; set; }
+
+		public int PlayerNumber { get; set; }
+
+		public EventType EventType { get; set; }
+
+		public string? Tooltip { get; set; }
+
+		public int Minute { get; set; }
+
+		public int? AddedMinute { get; set; }
+	}
+
+	public enum EventType
+	{
+		Goal, Penalty, Autogoal, Yellow, SecondYellow, Red, Substitution
+	}
+}
+using ADO.Models;
+
+namespace ADO.DTO
+{
+	public class MatchStatusUpdateDTO
+	{
+		public int MatchId { get; set; }
+		public MatchStatus NewStatus { get; set; }
+	}
+}
+using ADO.Models;
+
+namespace ADO.DTO
+{
+	public class PendingSquadRequestDTO
+	{
+		public int RequestId { get; set; }
+		public int PlayerId { get; set; }
+		public string PlayerName { get; set; }
+		public MatchPosition Position { get; set; }
+		public int MatchId { get; set; }
+		public string MatchName { get; set; }
+		public SquadPlayerStatus PlayerStatus { get; set; }
+	}
+}
+using ADO.Models;
+
+namespace ADO.DTO
+{
+	public class PlayerCreateDTO
+	{
+		public string FullName { get; set; } = null!;
+		public string ShirtName { get; set; } = null!;
+		public DateOnly BirthDate { get; set; }
+		public string Country { get; set; } = null!;
+		public PlayerPosition Position { get; set; }
+		public int? ClubId { get; set; }
+		public int? MarketValue { get; set; }
+		public DateOnly? ContractEndDate { get; set; }
+		public string? Photo { get; set; }
+	}
+}
+using ADO.Models;
+
+namespace ADO.DTO
+{
+	public class PlayerDTO
+	{
+		public int PlayerId { get; set; }
+
+		public string FullName { get; set; } = null!;
+
+		public ClubShortInfo? ClubInfo { get; set; }
+
+		public string Country { get; set; } = null!;
+
+		public PlayerPosition Position { get; set; }
+
+		public DateOnly BirthDate { get; set; }
+
+		public int? Cost { get; set; }
+		public DateOnly? ContractEndDate { get; set; }
+		public string? Photo { get; set; }
+	}
+
+	public struct ClubShortInfo
+	{
+		public int ClubId { get; set; }
+
+		public string ClubName { get; set; }
+	}
+}
+using ADO.Models;
+
+namespace ADO.DTO
+{
+	public class PlayerPreviewDTO
+	{
+		public int PlayerId { get; set; }
+
+		public string PlayerName { get; set; } = null!;
+
+		public PlayerPosition Position { get; set; }
+	}
+
+	public class SquadRequestDTO
+	{
+		public int ClubId { get; set; }
+		public int MatchId { get; set; }
+		public List<SquadMemberModel> Squad { get; set; } = new();
+	}
+
+	public class SquadMemberModel
+	{
+		public int PlayerId { get; set; }
+		public string PlayerName { get; set; } = null!;
+		public int ShirtNumber { get; set; } = 1;
+		public MatchPosition Position { get; set; }
+		public bool IsStarting { get; set; }
+		public bool IsCaptain { get; set; }
+		public SquadPlayerStatus PlayerStatus { get; set; }
+	}
+}
+using ADO.Models;
+
+namespace ADO.DTO
+{
+	public class PlayerUpdateDTO
+	{
+		public int PlayerId { get; set; }
+		public string FullName { get; set; }
+		public string ShirtName { get; set; }
+		public DateOnly BirthDate { get; set; }
+		public string Country { get; set; }
+		public PlayerPosition Position { get; set; }
+		public int? ClubId { get; set; }
+		public int? MarketValue { get; set; }
+		public DateOnly? ContractEndDate { get; set; }
+		public string? Photo { get; set; }
+	}
+}
+using ADO.Models;
+
+namespace ADO.DTO
+{
+	public class SquadPlayerStatusUpdateDTO
+	{
+		public int SquadPlayerId { get; set; }
+
+		public SquadPlayerStatus NewStatus { get; set; }
+	}
+}
+using System.Collections.Generic;
+using System;
+
+namespace ADO.DTO
+{
+	public class StadiumCreateDTO
+	{
+		public string StadiumName { get; set; }
+
+		public int Capacity { get; set; }
+
+		public string Country { get; set; }
+
+		public string City { get; set; }
+	}
+}
+using System.Collections.Generic;
+using System;
+
+namespace ADO.DTO
+{
+	public class StadiumDTO
+	{
+		public int StadiumId { get; set; }
+
+		public string StadiumName { get; set; }
+	}
+}
+using System.Collections.Generic;
+using System;
+
+namespace ADO.DTO
+{
+	public class StadiumGetDTO
+	{
+		public int StadiumId { get; set; }
+		public string Name { get; set; } = null!;
+		public int Capacity { get; set; }
+	}
+}
+namespace ADO.DTO
+{
+	public class StadiumUpdateDTO
+	{
+		public int StadiumId { get; set; }
+
+		public string Name { get; set; } = null!;
+
+		public int Capacity { get; set; }
+	}
+}
+using System;
+using System.Collections.Generic;
+
+namespace ADO.DTO
+{
+	public class TransferAuctionCreateDTO
+	{
+		public int PlayerId { get; set; }
+		public int SellerClubId { get; set; }
+		public int StartingPrice { get; set; }
+	}
+}
+using ADO.Models;
+
+namespace ADO.DTO
+{
+	public class TransferAuctionDTO
+	{
+		public int TransferAuctionId { get; set; }
+		public int TransferWindowId { get; set; }
+		public string TransferWindowName { get; set; } = null!;
+		public int PlayerId { get; set; }
+		public string PlayerName { get; set; } = null!;
+		public string? PlayerPhoto { get; set; }
+		public PlayerPosition Position { get; set; }
+		public int SellerClubId { get; set; }
+		public string SellerClubName { get; set; } = null!;
+		public string? SellerClubLogo { get; set; }
+		public int StartingPrice { get; set; }
+		public int? CurrentHighestBid { get; set; }
+		public TransferAuctionStatus Status { get; set; }
+		public DateTime CreatedAt { get; set; }
+		public List<TransferBidDTO> Bids { get; set; } = new();
+	}
+}
+using ADO.Models;
+
+namespace ADO.DTO
+{
+	public class TransferAuctionPreviewDTO
+	{
+		public int TransferAuctionId { get; set; }
+		public int TransferWindowId { get; set; }
+		public int PlayerId { get; set; }
+		public string PlayerName { get; set; } = null!;
+		public string? PlayerPhoto { get; set; }
+		public PlayerPosition Position { get; set; }
+		public int SellerClubId { get; set; }
+		public string SellerClubName { get; set; } = null!;
+		public string? SellerClubLogo { get; set; }
+		public int StartingPrice { get; set; }
+		public int? CurrentHighestBid { get; set; }
+		public string? CurrentHighestBidderClubName { get; set; }
+		public int BidsCount { get; set; }
+		public TransferAuctionStatus Status { get; set; }
+		public DateTime CreatedAt { get; set; }
+	}
+}
+using ADO.Models;
+
+namespace ADO.DTO
+{
+	public class TransferAuctionStatusUpdateDTO
+	{
+		public int TransferAuctionId { get; set; }
+		public TransferAuctionStatus Status { get; set; }
+	}
+}
+using System;
+
+namespace ADO.DTO
+{
+	public class TransferBidCreateDTO
+	{
+		public int TransferAuctionId { get; set; }
+		public int BidderClubId { get; set; }
+		public int Amount { get; set; }
+	}
+}
+using System;
+
+namespace ADO.DTO
+{
+	public class TransferBidDTO
+	{
+		public int TransferBidId { get; set; }
+		public int BidderClubId { get; set; }
+		public string BidderClubName { get; set; } = null!;
+		public string? BidderClubLogo { get; set; }
+		public int Amount { get; set; }
+		public DateTime CreatedAt { get; set; }
+	}
+}
+using System;
+
+namespace ADO.DTO
+{
+	public class TransferHistoryDTO
+	{
+		public int TransferHistoryId { get; set; }
+		public int PlayerId { get; set; }
+		public string PlayerName { get; set; } = null!;
+		public int? FromClubId { get; set; }
+		public string? FromClubName { get; set; }
+		public int ToClubId { get; set; }
+		public string ToClubName { get; set; } = null!;
+		public int? TransferAuctionId { get; set; }
+		public int TransferFee { get; set; }
+		public DateTime ContractSignedAt { get; set; }
+	}
+}
+using System;
+using System.Collections.Generic;
+
+namespace ADO.DTO
+{
+	public class TransferWindowCreateDTO
+	{
+		public string Name { get; set; } = null!;
+	}
+}
+using ADO.Models;
+
+namespace ADO.DTO
+{
+	public class TransferWindowDTO
+	{
+		public int TransferWindowId { get; set; }
+		public string Name { get; set; } = null!;
+		public TransferWindowStatus Status { get; set; }
+		public DateTime OpenedAt { get; set; }
+		public DateTime? ClosedAt { get; set; }
+		public List<TransferAuctionPreviewDTO> Auctions { get; set; } = new();
+	}
+}
+using ADO.Models;
+
+namespace ADO.DTO
+{
+	public class TransferWindowPreviewDTO
+	{
+		public int TransferWindowId { get; set; }
+		public string Name { get; set; } = null!;
+		public TransferWindowStatus Status { get; set; }
+		public DateTime OpenedAt { get; set; }
+		public DateTime? ClosedAt { get; set; }
+		public int AuctionsCount { get; set; }
+	}
+}

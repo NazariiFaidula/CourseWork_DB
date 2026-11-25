@@ -1,7 +1,7 @@
 ﻿using System.Collections.Generic;
 using System;
 
-namespace ADO.Models
+namespace ADO.DTO
 {
 	public class LeaguePreviewDTO
 	{

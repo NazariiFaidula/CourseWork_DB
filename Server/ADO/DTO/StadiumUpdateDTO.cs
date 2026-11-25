@@ -1,11 +1,10 @@
-﻿using System.Collections.Generic;
-using System;
-
-namespace ADO.Models
+﻿namespace ADO.DTO
 {
 	public class StadiumUpdateDTO
 	{
-		public string Name { get; set; }
+		public int StadiumId { get; set; }
+
+		public string Name { get; set; } = null!;
 
 		public int Capacity { get; set; }
 	}

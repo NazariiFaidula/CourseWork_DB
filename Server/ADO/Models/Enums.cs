@@ -23,14 +23,6 @@ public enum GoalType
 	[PgName("Автогол")] OwnGoal
 }
 
-public enum LeagueType
-{
-	[PgName("Таблиця")] Table,
-	[PgName("Сітка")] Bracket,
-	[PgName("Змішаний")] Mixed,
-	[PgName("Звичайний")] Regular
-}
-
 public enum MatchPlayerType
 {
 	[PgName("Стартовий")] Starting,
@@ -47,11 +39,12 @@ public enum MatchPosition
 	[PgName("НАП")] ST
 }
 
-
 public enum MatchStatus
 {
 	[PgName("Запланований")] Scheduled,
-	[PgName("Триває")] Live,
+	[PgName("Триває 1")] FirstHalf,
+	[PgName("Перерва")] HalfTime,
+	[PgName("Триває 2")] SecondHalf,
 	[PgName("Завершений")] Finished
 }
 
@@ -62,18 +55,25 @@ public enum SquadPlayerStatus
 	[PgName("Прийнятий")] Accepted
 }
 
-
-public enum MatchType
-{
-	[PgName("Табличний")] Table,
-	[PgName("Сітковий")] Bracket,
-	[PgName("Звичайний")] Regular
-}
-
 public enum PlayerPosition
 {
 	[PgName("Воротар")] Goalkeeper,
 	[PgName("Захисник")] Defender,
 	[PgName("Півзахисник")] Midfielder,
 	[PgName("Нападник")] Forward
+}
+
+public enum TransferWindowStatus
+{
+	[PgName("Відкрите")] Open,
+	[PgName("Закрите")] Closed
+}
+
+public enum TransferAuctionStatus
+{
+	[PgName("Активний")] Active,
+	[PgName("Очікує затвердження")] PendingApproval,
+	[PgName("Затверджений")] Approved,
+	[PgName("Завершений")] Completed,
+	[PgName("Скасований")] Cancelled
 }

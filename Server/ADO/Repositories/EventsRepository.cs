@@ -1,4 +1,5 @@
 ﻿using ADO.Models;
+using ADO.DTO;
 using Microsoft.EntityFrameworkCore;
 
 namespace ADO.Repositories

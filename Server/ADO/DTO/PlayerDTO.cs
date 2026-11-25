@@ -1,17 +1,16 @@
-﻿using System.Collections.Generic;
-using System;
+﻿using ADO.Models;
 
-namespace ADO.Models
+namespace ADO.DTO
 {
 	public class PlayerDTO
 	{
 		public int PlayerId { get; set; }
 
-		public string FullName { get; set; }
+		public string FullName { get; set; } = null!;
 
 		public ClubShortInfo? ClubInfo { get; set; }
 
-		public string Country { get; set; }
+		public string Country { get; set; } = null!;
 
 		public PlayerPosition Position { get; set; }
 
@@ -19,7 +18,7 @@ namespace ADO.Models
 
 		public int? Cost { get; set; }
 		public DateOnly? ContractEndDate { get; set; }
-		public string Photo { get; set; }
+		public string? Photo { get; set; }
 	}
 
 	public struct ClubShortInfo

@@ -1,15 +1,15 @@
-﻿using System.Collections.Generic;
-using System;
+﻿using System;
+using System.Collections.Generic;
 
-namespace ADO.Models
+namespace ADO.DTO
 {
 	public class LeagueDTO
 	{
 		public int LeagueId { get; set; }
 
-		public string LogoPhoto { get; set; }
+		public string? LogoPhoto { get; set; }
 
-		public string LeagueName { get; set; }
+		public string LeagueName { get; set; } = null!;
 
 		public DateOnly StartDate { get; set; }
 
@@ -17,7 +17,7 @@ namespace ADO.Models
 
 		public string? Winner { get; set; }
 
-		public List<StandingDTO> Standings { get; set; }
+		public List<StandingDTO> Standings { get; set; } = new();
 
 		public List<MatchPreview>? MatchPreviews { get; set; }
 	}
@@ -25,8 +25,8 @@ namespace ADO.Models
 	public class StandingDTO
 	{
 		public int ClubId { get; set; }
-		public string Name { get; set; }
-		public string Logo { get; set; }
+		public string Name { get; set; } = null!;
+		public string? Logo { get; set; }
 		public int Games { get; set; }
 		public int Wins { get; set; }
 		public int Draws { get; set; }
