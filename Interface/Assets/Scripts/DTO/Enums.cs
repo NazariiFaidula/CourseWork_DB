@@ -1,5 +1,5 @@
-﻿using System.ComponentModel;
 using System;
+using System.ComponentModel;
 
 namespace DTO
 {
@@ -33,18 +33,6 @@ namespace DTO
 		OwnGoal
 	}
 
-	public enum LeagueType
-	{
-		[Description("Таблиця")]
-		Table,
-		[Description("Сітка")]
-		Bracket,
-		[Description("Змішаний")]
-		Mixed,
-		[Description("Звичайний")]
-		Regular
-	}
-
 	public enum MatchPlayerType
 	{
 		[Description("Стартовий")]
@@ -75,20 +63,24 @@ namespace DTO
 	{
 		[Description("Запланований")]
 		Scheduled,
-		[Description("Триває")]
-		Live,
+		[Description("1-й тайм")]
+		FirstHalf,
+		[Description("Перерва")]
+		HalfTime,
+		[Description("2-й тайм")]
+		SecondHalf,
 		[Description("Завершений")]
 		Finished
 	}
 
-	public enum MatchType
+	public enum SquadPlayerStatus
 	{
-		[Description("Табличний")]
-		Table,
-		[Description("Сітковий")]
-		Bracket,
-		[Description("Звичайний")]
-		Regular
+		[Description("У розгляді")]
+		InReview,
+		[Description("Відхилений")]
+		Rejected,
+		[Description("Прийнятий")]
+		Accepted
 	}
 
 	public enum PlayerPosition
@@ -103,14 +95,39 @@ namespace DTO
 		Forward
 	}
 
+	public enum TransferWindowStatus
+	{
+		[Description("Відкрите")]
+		Open,
+		[Description("Закрите")]
+		Closed
+	}
+
+	public enum TransferAuctionStatus
+	{
+		[Description("Активний")]
+		Active,
+		[Description("Очікує затвердження")]
+		PendingApproval,
+		[Description("Затверджений")]
+		Approved,
+		[Description("Завершений")]
+		Completed,
+		[Description("Скасований")]
+		Cancelled
+	}
 
 	public static class Enums
 	{
 		public static string GetEnumDescription(this Enum value)
 		{
+			if (value == null) return string.Empty;
+
 			var field = value.GetType().GetField(value.ToString());
+			if (field == null) return value.ToString();
+
 			var attr = (DescriptionAttribute)Attribute.GetCustomAttribute(field, typeof(DescriptionAttribute));
-			return attr?.Description ?? null;
+			return attr?.Description ?? value.ToString();
 		}
 	}
 }

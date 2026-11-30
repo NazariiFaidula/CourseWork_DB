@@ -31,6 +31,8 @@ namespace UIElements
 
 		private Button editPlayerButton;
 		private Button backButton;
+		private Button transfersTabButton;
+		private PlayerTransfersSubPanel transfersSubPanel;
 
 		protected override void InitializeOnce()
 		{
@@ -49,8 +51,10 @@ namespace UIElements
 
 			playerPhotoImage = this.Q<Image>("PlayerPhotoImage");
 			editPlayerButton = this.Q<Button>("EditPlayerButton");
-
 			backButton = this.Q<Button>("BackButton");
+
+			transfersTabButton = this.Q<Button>("TransfersTabButton");
+			transfersSubPanel = this.Q<PlayerTransfersSubPanel>();
 
 			InitializeEvents();
 		}
@@ -69,12 +73,13 @@ namespace UIElements
 				await request.SendWebRequest();
 				if (request.result == UnityWebRequest.Result.Success)
 				{
-					Debug.Log(request.downloadHandler.text);
 					_playerData = JsonConvert.DeserializeObject<PlayerDTO>(request.downloadHandler.text);
 					UpdateHeaderUI();
 
+					transfersSubPanel?.SetData(_playerData.PlayerId);
+					GoToPanel<PlayerTransfersSubPanel, int>(_playerData.PlayerId);
+
 					await LoadPlayerPhoto(_playerData.Photo);
-					//GoToPanel<MatchesSubPanel, PlayerDTO>(_playerData);
 				}
 				else
 				{
@@ -85,7 +90,6 @@ namespace UIElements
 
 		private async Task LoadPlayerPhoto(string photoUrl)
 		{
-			// Якщо бекенд повернув null (немає ні фото, ні дефолту)
 			if (string.IsNullOrEmpty(photoUrl))
 			{
 				SetDefaultLogo();
@@ -98,9 +102,7 @@ namespace UIElements
 
 				if (photoRequest.result == UnityWebRequest.Result.Success)
 				{
-					// Отримуємо текстуру та призначаємо її елементу
-					Texture2D texture = DownloadHandlerTexture.GetContent(photoRequest);
-					playerPhotoImage.image = texture;
+					playerPhotoImage.image = DownloadHandlerTexture.GetContent(photoRequest);
 				}
 				else
 				{
@@ -111,70 +113,91 @@ namespace UIElements
 
 		private void SetDefaultLogo()
 		{
-			playerPhotoImage.image = null;
+			if (playerPhotoImage != null)
+			{
+				playerPhotoImage.image = defaultPhoto;
+			}
 		}
 
 		private void UpdateHeaderUI()
 		{
 			if (_playerData == null) return;
 
-			if(_playerData.ClubInfo != null)
+			bool hasClub = _playerData.ClubInfo.HasValue;
+
+			if (hasClub && _playerData.Cost.HasValue)
 			{
 				costContainer.Display(true);
+				costLabel.text = $"{_playerData.Cost.Value:N0} $";
+			}
+			else
+			{
+				costContainer.Display(false);
+			}
+
+			if (hasClub && _playerData.ContractEndDate.HasValue)
+			{
 				contractEndContainer.Display(true);
-				costLabel.text = $"{_playerData.Cost.Value} $";
 				contractEndLabel.text = _playerData.ContractEndDate.Value.ToString("dd.MM.yyyy");
 			}
 			else
 			{
-				UnityEngine.Debug.Log(costContainer.resolvedStyle.display);
-				costContainer.Display(false);
 				contractEndContainer.Display(false);
 			}
 
 			playerNameLabel.text = _playerData.FullName;
-			clubLabel.text = _playerData.ClubInfo == null ? "Вільний агент" : _playerData.ClubInfo.Value.ClubName;
-			positionLabel.text = Enums.GetEnumDescription(_playerData.Position);
+			clubLabel.text = !hasClub ? "Р’С–Р»СЊРЅРёР№ Р°РіРµРЅС‚" : _playerData.ClubInfo.Value.ClubName;
+			positionLabel.text = _playerData.Position.GetEnumDescription();
 			countryLabel.text = _playerData.Country;
-			int age = DateTime.Now.Year - _playerData.BirthDate.Year;
 
+			int age = DateTime.Now.Year - _playerData.BirthDate.Year;
 			if (_playerData.BirthDate.Date > DateTime.Now.AddYears(-age))
 			{
 				age--;
 			}
-			ageLabel.text = $"{age} ({_playerData.BirthDate.ToString("dd.MM.yyyy")})";
+			ageLabel.text = $"{age} ({_playerData.BirthDate:dd.MM.yyyy})";
 		}
 
 		public override void ClearState()
 		{
 			_playerData = null;
-			if (playerPhotoImage != null) playerPhotoImage.image = null;
+			SetDefaultLogo();
+
+			if (playerNameLabel != null) playerNameLabel.text = string.Empty;
+			if (clubLabel != null) clubLabel.text = string.Empty;
+			if (positionLabel != null) positionLabel.text = string.Empty;
+			if (countryLabel != null) countryLabel.text = string.Empty;
+			if (ageLabel != null) ageLabel.text = string.Empty;
+			if (costLabel != null) costLabel.text = string.Empty;
+			if (contractEndLabel != null) contractEndLabel.text = string.Empty;
+
+			transfersSubPanel?.ClearState();
 		}
 
 		protected override void InitializeEvents()
 		{
-			backButton.clicked += () =>
-			{
-				panelsContainer.GoBack();
-			};
+			backButton.clicked += () => panelsContainer.GoBack();
 
-			editPlayerButton.clicked += () => {
+			editPlayerButton.clicked += () =>
+			{
+				if (_playerData == null) return;
 				panelsContainer.GoToPanel<UpdatePlayerPanel>(_playerData.PlayerId);
 			};
+
+			if (transfersTabButton != null)
+			{
+				transfersTabButton.clicked += () =>
+				{
+					if (_playerData == null) return;
+					GoToPanel<PlayerTransfersSubPanel, int>(_playerData.PlayerId);
+				};
+			}
 		}
 
 		protected override void InitializeStateChildren()
 		{
 			AccountType accountType = Utils.GetAccountType(PlayerPrefs.GetString("accessToken", string.Empty));
-			Debug.Log(accountType);
-			if (accountType == AccountType.Admin)
-			{
-				editPlayerButton.Display(true);
-			}
-			else
-			{
-				editPlayerButton.Display(false);
-			}
+			editPlayerButton?.Display(accountType == AccountType.Admin);
 		}
 	}
 }

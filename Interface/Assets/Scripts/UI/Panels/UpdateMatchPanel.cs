@@ -1,10 +1,9 @@
-﻿using DTO;
+using DTO;
 using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.Networking;
 using UnityEngine.UIElements;
@@ -21,57 +20,59 @@ namespace UIElements
 
 	public class SquadPlayerMatchDTO
 	{
-		public int SquadPlayerId { get; set; } // ID для створення подій
+		public int SquadPlayerId { get; set; }
 		public string FullName { get; set; }
 		public int ShirtNumber { get; set; }
-		public bool IsOnField { get; set; } // Розраховується на сервері: (Starting + SubbedIn - SubbedOff)
-		public MatchPosition Position { get; set; } // MatchPosition
-		public MatchPlayerType PlayerType { get; set; } // MatchPlayerType (Starting/Substitute)
+		public bool IsOnField { get; set; }
+		public MatchPosition Position { get; set; }
+		public MatchPlayerType PlayerType { get; set; }
 	}
 
-	// DTO для створення Голу
 	public class GoalCreateDTO
 	{
 		public int MatchId { get; set; }
 		public int ScorerSquadPlayerId { get; set; }
 		public int? AssisterSquadPlayerId { get; set; }
-		public GoalType GoalType { get; set; } // Normal, Penalty, OwnGoal
-		public DateTime OccurredAt { get; set; }
+		public GoalType GoalType { get; set; }
+		public short Minute { get; set; }
+		public short? AddedMinute { get; set; }
 	}
 
-	// DTO для створення Картки
 	public class CardCreateDTO
 	{
 		public int MatchId { get; set; }
 		public int ReceiverSquadPlayerId { get; set; }
-		public CardType CardType { get; set; } // Red, Yellow
+		public CardType CardType { get; set; }
 		public string Reason { get; set; }
-		public DateTime OccurredAt { get; set; }
+		public short Minute { get; set; }
+		public short? AddedMinute { get; set; }
 	}
 
-	// DTO для створення Заміни
 	public class SubstitutionCreateDTO
 	{
 		public int MatchId { get; set; }
 		public int SubbedOffSquadPlayerId { get; set; }
 		public int SubbedOnSquadPlayerId { get; set; }
-		public DateTime OccurredAt { get; set; }
+		public short Minute { get; set; }
+		public short? AddedMinute { get; set; }
 	}
 
 	[UxmlElement]
 	public partial class UpdateMatchPanel : EntityPanel
 	{
 		private const string DefaultChoice = "Виберіть...";
+		private PagesContainer pagesContainer;
 		private PanelsContainer panelsContainer;
 
-		// Основні елементи керування
 		private DropdownField eventTypeDropdown;
 		private DropdownField teamDropdown;
 		private TextField mainPlayerSearch;
 		private ListView mainPlayerList;
 		private int? selectedMainSquadPlayerId;
 
-		// Додаткові поля для різних подій
+		private IntegerField minuteField;
+		private IntegerField addedMinuteField;
+
 		private VisualElement goalExtra, cardExtra, subExtra;
 		private TextField assistantSearch, cardReasonField, subInSearch;
 		private ListView assistantList, subInList;
@@ -79,7 +80,6 @@ namespace UIElements
 
 		private Button saveButton, cancelButton;
 
-		// Дані матчу
 		private int _currentMatchId;
 		private string _homeName, _awayName;
 		private int _homeId, _awayId;
@@ -87,7 +87,6 @@ namespace UIElements
 		private List<SquadPlayerMatchDTO> _homeSquad = new();
 		private List<SquadPlayerMatchDTO> _awaySquad = new();
 
-		// Списки для фільтрації (розділені, щоб ListView працювали коректно)
 		private List<SquadPlayerMatchDTO> _filteredMain = new();
 		private List<SquadPlayerMatchDTO> _filteredAssistant = new();
 		private List<SquadPlayerMatchDTO> _filteredSubIn = new();
@@ -95,13 +94,16 @@ namespace UIElements
 		protected override void InitializeOnce()
 		{
 			base.InitializeOnce();
+			pagesContainer = this.panel.visualTree.Q<PagesContainer>();
 			panelsContainer = this.panel.visualTree.Q<PanelsContainer>();
 
-			// Пошук елементів в UXML
 			eventTypeDropdown = this.Q<DropdownField>("EventTypeDropdown");
 			teamDropdown = this.Q<DropdownField>("TeamDropdown");
 			mainPlayerSearch = this.Q<TextField>("MainPlayerSearchField");
 			mainPlayerList = this.Q<ListView>("MainPlayerListView");
+
+			minuteField = this.Q<IntegerField>("MinuteField");
+			addedMinuteField = this.Q<IntegerField>("AddedMinuteField");
 
 			goalExtra = this.Q<VisualElement>("GoalExtraFields");
 			assistantSearch = this.Q<TextField>("AssistantPlayerSearchField");
@@ -117,7 +119,6 @@ namespace UIElements
 			saveButton = this.Q<Button>("SaveEventButton");
 			cancelButton = this.Q<Button>("CancelButton");
 
-			// Початкове налаштування типів подій
 			eventTypeDropdown.choices = new List<string> { DefaultChoice, "Гол", "Пенальті", "Автогол", "Жовта картка", "Червона картка", "Заміна" };
 
 			SetupListViews();
@@ -135,15 +136,25 @@ namespace UIElements
 		{
 			eventTypeDropdown.RegisterValueChangedCallback(evt => UpdateUIForEventType(evt.newValue));
 
-			// Пошук основного гравця (має бути на полі)
+			teamDropdown.RegisterValueChangedCallback(_ =>
+			{
+				selectedMainSquadPlayerId = null;
+				selectedAssistantId = null;
+				selectedSubInId = null;
+				mainPlayerSearch.SetValueWithoutNotify(string.Empty);
+				assistantSearch.SetValueWithoutNotify(string.Empty);
+				subInSearch.SetValueWithoutNotify(string.Empty);
+				mainPlayerList.Display(false);
+				assistantList.Display(false);
+				subInList.Display(false);
+			});
+
 			mainPlayerSearch.RegisterValueChangedCallback(evt =>
 				FilterSquad(evt.newValue, GetActiveSquad().Where(p => p.IsOnField).ToList(), mainPlayerList, _filteredMain, ref selectedMainSquadPlayerId));
 
-			// Пошук асистента (має бути на полі і не бути автором голу)
 			assistantSearch.RegisterValueChangedCallback(evt =>
 				FilterSquad(evt.newValue, GetActiveSquad().Where(p => p.IsOnField && p.SquadPlayerId != selectedMainSquadPlayerId).ToList(), assistantList, _filteredAssistant, ref selectedAssistantId));
 
-			// Пошук гравця на заміну (має бути в запасі)
 			subInSearch.RegisterValueChangedCallback(evt =>
 				FilterSquad(evt.newValue, GetActiveSquad().Where(p => !p.IsOnField).ToList(), subInList, _filteredSubIn, ref selectedSubInId));
 
@@ -161,23 +172,30 @@ namespace UIElements
 		private void UpdateUIForEventType(string type)
 		{
 			bool isGoal = type == "Гол" || type == "Пенальті" || type == "Автогол";
-			goalExtra.Display(isGoal);
-			assistantSearch.parent.Display(type == "Гол");
+			goalExtra.Display(type == "Гол");
 			cardExtra.Display(type == "Жовта картка" || type == "Червона картка");
 			subExtra.Display(type == "Заміна");
+
+			if (!isGoal)
+			{
+				selectedAssistantId = null;
+				assistantSearch?.SetValueWithoutNotify(string.Empty);
+			}
 		}
 
 		private void SetupListViews()
 		{
-			// Налаштування кожного списку: makeItem, bindItem ТА ПРИВ'ЯЗКА itemsSource
-			Action<ListView, List<SquadPlayerMatchDTO>, Action<SquadPlayerMatchDTO>> setup = (list, source, onSelect) => {
-				list.itemsSource = source; // КРИТИЧНО: без цього дані не виводяться
-				list.makeItem = () => new Label { style = { color = Color.white, paddingLeft = 10, height = 35, justifyContent = Justify.Center } };
-				list.bindItem = (el, i) => {
+			Action<ListView, List<SquadPlayerMatchDTO>, Action<SquadPlayerMatchDTO>> setup = (list, source, onSelect) =>
+			{
+				list.itemsSource = source;
+				list.makeItem = () => new Label { style = { color = Color.white, paddingLeft = 12, height = 40, justifyContent = Justify.Center, fontSize = 22 } };
+				list.bindItem = (el, i) =>
+				{
 					if (i < source.Count)
-						(el as Label).text = $"{source[i].ShirtNumber}. {source[i].FullName} ({source[i].Position})";
+						(el as Label).text = $"{source[i].ShirtNumber}. {source[i].FullName} ({source[i].Position.GetEnumDescription()})";
 				};
-				list.selectionChanged += (objs) => {
+				list.selectionChanged += (objs) =>
+				{
 					if (objs.Any()) onSelect(objs.First() as SquadPlayerMatchDTO);
 				};
 			};
@@ -213,10 +231,19 @@ namespace UIElements
 			else if (type == "Заміна")
 				success = await SendSubstitution();
 
-			if (success) panelsContainer.GoBack();
+			if (success)
+			{
+				pagesContainer?.ShowSuccess("Подію матчу успішно додано");
+				panelsContainer.GoBack();
+			}
 		}
 
-		// --- Методи відправки даних на контролер ---
+		private short GetMinute() => (short)minuteField.value;
+
+		private short? GetAddedMinute() =>
+			addedMinuteField != null && addedMinuteField.value > 0
+				? (short?)addedMinuteField.value
+				: null;
 
 		private async Task<bool> SendGoal()
 		{
@@ -224,14 +251,15 @@ namespace UIElements
 			{
 				MatchId = _currentMatchId,
 				ScorerSquadPlayerId = selectedMainSquadPlayerId.Value,
-				AssisterSquadPlayerId = selectedAssistantId,
+				AssisterSquadPlayerId = eventTypeDropdown.value == "Гол" ? selectedAssistantId : null,
 				GoalType = eventTypeDropdown.value switch
 				{
 					"Пенальті" => GoalType.Penalty,
 					"Автогол" => GoalType.OwnGoal,
 					_ => GoalType.Normal
 				},
-				OccurredAt = DateTime.UtcNow
+				Minute = GetMinute(),
+				AddedMinute = GetAddedMinute()
 			};
 			return await PostEvent("goals", dto);
 		}
@@ -243,8 +271,9 @@ namespace UIElements
 				MatchId = _currentMatchId,
 				ReceiverSquadPlayerId = selectedMainSquadPlayerId.Value,
 				CardType = eventTypeDropdown.value == "Жовта картка" ? CardType.Yellow : CardType.Red,
-				Reason = cardReasonField.value,
-				OccurredAt = DateTime.UtcNow
+				Reason = cardReasonField.value.Trim(),
+				Minute = GetMinute(),
+				AddedMinute = GetAddedMinute()
 			};
 			return await PostEvent("cards", dto);
 		}
@@ -256,7 +285,8 @@ namespace UIElements
 				MatchId = _currentMatchId,
 				SubbedOffSquadPlayerId = selectedMainSquadPlayerId.Value,
 				SubbedOnSquadPlayerId = selectedSubInId.Value,
-				OccurredAt = DateTime.UtcNow
+				Minute = GetMinute(),
+				AddedMinute = GetAddedMinute()
 			};
 			return await PostEvent("substitutions", dto);
 		}
@@ -277,7 +307,10 @@ namespace UIElements
 
 			if (req.result != UnityWebRequest.Result.Success)
 			{
-				Debug.LogError($"Помилка сервера: {req.downloadHandler.text}");
+				string err = req.downloadHandler == null || string.IsNullOrEmpty(req.downloadHandler.text)
+					? req.error
+					: req.downloadHandler.text;
+				pagesContainer?.ShowError(err);
 				return false;
 			}
 			return true;
@@ -304,6 +337,10 @@ namespace UIElements
 
 				await LoadSquads();
 			}
+			else
+			{
+				pagesContainer?.ShowError("Не вдалося завантажити контекст матчу");
+			}
 		}
 
 		private async Task LoadSquads()
@@ -326,9 +363,56 @@ namespace UIElements
 
 		private bool Validate()
 		{
-			if (eventTypeDropdown.value == DefaultChoice || teamDropdown.value == DefaultChoice) return false;
-			if (selectedMainSquadPlayerId == null) return false;
-			if (subExtra.resolvedStyle.display == DisplayStyle.Flex && selectedSubInId == null) return false;
+			if (eventTypeDropdown.value == DefaultChoice)
+			{
+				pagesContainer?.ShowError("Оберіть тип події");
+				return false;
+			}
+
+			if (teamDropdown.value == DefaultChoice)
+			{
+				pagesContainer?.ShowError("Оберіть команду");
+				return false;
+			}
+
+			if (selectedMainSquadPlayerId == null)
+			{
+				pagesContainer?.ShowError("Оберіть основного гравця зі списку");
+				return false;
+			}
+
+			int min = minuteField.value;
+			if (min < 1 || min > 90)
+			{
+				pagesContainer?.ShowError("Хвилина матчу має бути в межах від 1 до 90");
+				return false;
+			}
+
+			int added = addedMinuteField != null ? addedMinuteField.value : 0;
+			if (added < 0)
+			{
+				pagesContainer?.ShowError("Додана хвилина не може бути від'ємною");
+				return false;
+			}
+
+			if (added > 0 && min != 45 && min != 90)
+			{
+				pagesContainer?.ShowError("Компенсований час дозволений лише на 45-й або 90-й хвилині");
+				return false;
+			}
+
+			if (cardExtra.resolvedStyle.display == DisplayStyle.Flex && string.IsNullOrWhiteSpace(cardReasonField.value))
+			{
+				pagesContainer?.ShowError("Вкажіть причину картки");
+				return false;
+			}
+
+			if (subExtra.resolvedStyle.display == DisplayStyle.Flex && selectedSubInId == null)
+			{
+				pagesContainer?.ShowError("Оберіть гравця, який виходить на заміну");
+				return false;
+			}
+
 			return true;
 		}
 
@@ -341,14 +425,19 @@ namespace UIElements
 			_filteredAssistant?.Clear();
 			_filteredSubIn?.Clear();
 
-			if (mainPlayerSearch != null) mainPlayerSearch.value = "";
-			if (assistantSearch != null) assistantSearch.value = "";
-			if (subInSearch != null) subInSearch.value = "";
-			if (cardReasonField != null) cardReasonField.value = "";
+			if (mainPlayerSearch != null) mainPlayerSearch.value = string.Empty;
+			if (assistantSearch != null) assistantSearch.value = string.Empty;
+			if (subInSearch != null) subInSearch.value = string.Empty;
+			if (cardReasonField != null) cardReasonField.value = string.Empty;
+			if (minuteField != null) minuteField.value = 1;
+			if (addedMinuteField != null) addedMinuteField.value = 0;
 
-			if(eventTypeDropdown != null) eventTypeDropdown.value = DefaultChoice;
-			if(teamDropdown != null) teamDropdown.value = DefaultChoice;
+			if (eventTypeDropdown != null) eventTypeDropdown.value = DefaultChoice;
+			if (teamDropdown != null) teamDropdown.value = DefaultChoice;
 
+			goalExtra?.Display(false);
+			cardExtra?.Display(false);
+			subExtra?.Display(false);
 			mainPlayerList?.Display(false);
 			assistantList?.Display(false);
 			subInList?.Display(false);

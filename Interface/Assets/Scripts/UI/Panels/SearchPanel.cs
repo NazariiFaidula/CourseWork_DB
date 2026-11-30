@@ -1,6 +1,5 @@
 using DTO;
 using Newtonsoft.Json;
-using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -12,11 +11,11 @@ namespace UIElements
 	[UxmlElement]
 	public partial class SearchPanel : Panel
 	{
+		private PagesContainer pagesContainer;
 		private PanelsContainer panelsContainer;
-		private ListView searchListView; // Замінено VisualElement на ListView
+		private ListView searchListView;
 		private Button loadMoreButton;
 
-		// Стан даних та пагінації
 		private List<MainEntityDTO> _allEntitiesData = new List<MainEntityDTO>();
 		private int _currentPage = 1;
 		private const int PAGE_SIZE = 20;
@@ -29,6 +28,7 @@ namespace UIElements
 		{
 			base.InitializeOnce();
 
+			pagesContainer = this.panel.visualTree.Q<PagesContainer>();
 			panelsContainer = this.panel.visualTree.Q<PanelsContainer>();
 			searchListView = this.Q<ListView>("SearchListView");
 			loadMoreButton = this.Q<Button>("LoadMoreButton");
@@ -53,13 +53,11 @@ namespace UIElements
 
 			searchListView.makeItem = () =>
 			{
-				
 				VisualElement parent = new VisualElement();
 				VisualElement entityInstance = EntityContainer.CloneTree();
 				entityInstance.name = "EntityInstance";
 				parent.Add(entityInstance);
 
-				// Додаємо відступ знизу
 				parent.Add(Utils.CreateGap(GapDirection.Vertical, 15));
 				return parent;
 			};
@@ -77,15 +75,12 @@ namespace UIElements
 			var photoImage = element.Q<Image>("EntityPhotoImage");
 			var gap = element.Q<VisualElement>("Gap");
 
-			// Встановлюємо ім'я
 			label.text = entity.EntityName;
 
-			// ОБОВ'ЯЗКОВО скидаємо стару картинку, щоб при скролі не бачити старі фото
 			photoImage.image = null;
-			photoImage.userData = entity.Photo; // Зберігаємо поточний URL для перевірки
+			photoImage.userData = entity.Photo;
 
-			Debug.Log(entity.Photo);
-			if (entity.Type == "Стадіон" || entity.Type == "Тренер")
+			if (entity.Type == "РЎС‚Р°РґС–РѕРЅ" || entity.Type == "РўСЂРµРЅРµСЂ")
 			{
 				photoImage.Display(false);
 				gap.Display(false);
@@ -95,23 +90,38 @@ namespace UIElements
 				photoImage.Display(true);
 				gap.Display(true);
 
-				// Використовуємо поле Photo, як на вашому бекенді
 				if (!string.IsNullOrEmpty(entity.Photo))
 				{
 					LoadEntityImage(entity.Photo, photoImage);
 				}
 			}
 
-			// Використовуємо clickable замість +=, щоб уникнути накопичення подій при перевикористанні елемента
 			container.clickable = new Clickable(() =>
 			{
 				switch (entity.Type)
 				{
-					case "Гравець": panelsContainer.GoToPanel<PlayerPanel>(entity.EntityId); break;
-					case "Клуб": panelsContainer.GoToPanel<ClubPanel>(entity.EntityId); break;
-					case "Ліга": panelsContainer.GoToPanel<LeaguePanel>(entity.EntityId); break;
-					case "Тренер": panelsContainer.GoToPanel<CoachPanel>(entity.EntityId); break;
-					case "Стадіон": panelsContainer.GoToPanel<StadiumPanel>(entity.EntityId); break;
+					case "Р“СЂР°РІРµС†СЊ":
+						panelsContainer.GoToPanel<PlayerPanel>(entity.EntityId);
+						break;
+					case "РљР»СѓР±":
+						panelsContainer.GoToPanel<ClubPanel>(entity.EntityId);
+						break;
+					case "Р›С–РіР°":
+						panelsContainer.GoToPanel<LeaguePanel>(entity.EntityId);
+						break;
+					case "РўСЂРµРЅРµСЂ":
+						panelsContainer.GoToPanel<CoachPanel>(entity.EntityId);
+						break;
+					case "РЎС‚Р°РґС–РѕРЅ":
+						if (Utils.GetAccountType(PlayerPrefs.GetString("accessToken", string.Empty)) == AccountType.Admin)
+						{
+							panelsContainer.GoToPanel<UpdateStadiumPanel>(entity.EntityId);
+						}
+						else
+						{
+							pagesContainer?.ShowError("Р”РµС‚Р°Р»СЊРЅРёР№ РїРµСЂРµРіР»СЏРґ СЃС‚Р°РґС–РѕРЅСѓ РЅРµРґРѕСЃС‚СѓРїРЅРёР№");
+						}
+						break;
 				}
 			});
 		}
@@ -126,8 +136,6 @@ namespace UIElements
 
 				if (request.result == UnityWebRequest.Result.Success)
 				{
-					// ПЕРЕВІРКА: чи цей Image елемент все ще чекає САМЕ ЦЮ картинку?
-					// Це критично при швидкому скролі ListView!
 					if (targetImage.userData != null && targetImage.userData.ToString() == url)
 					{
 						Texture2D texture = DownloadHandlerTexture.GetContent(request);
@@ -159,7 +167,8 @@ namespace UIElements
 		{
 			if (loadMoreButton != null) loadMoreButton.SetEnabled(false);
 
-			string url = $"https://localhost:7185/goalasso-football/search?searchName={searchName}&page={_currentPage}&pageSize={PAGE_SIZE}";
+			string escapedQuery = UnityWebRequest.EscapeURL(searchName ?? string.Empty);
+			string url = $"https://localhost:7185/goalasso-football/search?searchName={escapedQuery}&page={_currentPage}&pageSize={PAGE_SIZE}";
 
 			using (UnityWebRequest request = UnityWebRequest.Get(url))
 			{
@@ -168,7 +177,6 @@ namespace UIElements
 
 				if (request.result == UnityWebRequest.Result.Success)
 				{
-					Debug.Log(request.downloadHandler.text);
 					List<MainEntityDTO> entities = JsonConvert.DeserializeObject<List<MainEntityDTO>>(request.downloadHandler.text);
 
 					if (entities != null && entities.Count > 0)
@@ -211,7 +219,7 @@ namespace UIElements
 				loadMoreButton.style.display = DisplayStyle.None;
 			}
 
-			if(searchListView != null)
+			if (searchListView != null)
 			{
 				searchListView.itemsSource = null;
 				searchListView.Rebuild();

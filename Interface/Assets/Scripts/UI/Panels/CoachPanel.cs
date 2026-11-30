@@ -1,6 +1,5 @@
 using DTO;
 using Newtonsoft.Json;
-using System;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -14,6 +13,7 @@ namespace UIElements
 		private PanelsContainer panelsContainer;
 		private Label coachNameLabel;
 		private Label clubLabel;
+		private Button clubButton;
 
 		private CoachDTO _coachData;
 
@@ -29,6 +29,7 @@ namespace UIElements
 			panelsContainer = this.panel.visualTree.Q<PanelsContainer>();
 			coachNameLabel = this.Q<Label>("CoachNameLabel");
 			clubLabel = this.Q<Label>("ClubLabel");
+			clubButton = this.Q<Button>("ClubButton");
 
 			editCoachButton = this.Q<Button>("EditCoachButton");
 			backButton = this.Q<Button>("BackButton");
@@ -50,10 +51,8 @@ namespace UIElements
 				await request.SendWebRequest();
 				if (request.result == UnityWebRequest.Result.Success)
 				{
-					Debug.Log(request.downloadHandler.text);
 					_coachData = JsonConvert.DeserializeObject<CoachDTO>(request.downloadHandler.text);
 					UpdateHeaderUI();
-					//GoToPanel<MatchesSubPanel, CoachDTO>(_coachData);
 				}
 				else
 				{
@@ -67,38 +66,43 @@ namespace UIElements
 			if (_coachData == null) return;
 
 			coachNameLabel.text = _coachData.Name;
-			clubLabel.text = _coachData.CurrentClub == null ? "Íå â êëóá³" : _coachData.CurrentClub.ClubName;
+			bool hasClub = _coachData.CurrentClub != null && _coachData.CurrentClub.ClubId > 0;
+			clubLabel.text = hasClub ? _coachData.CurrentClub.ClubName : "ÐÐµ Ð² ÐºÐ»ÑƒÐ±Ñ–";
+			clubButton?.SetEnabled(hasClub);
 		}
 
 		public override void ClearState()
 		{
 			_coachData = null;
+			if (coachNameLabel != null) coachNameLabel.text = string.Empty;
+			if (clubLabel != null) clubLabel.text = string.Empty;
+			clubButton?.SetEnabled(false);
 		}
 
 		protected override void InitializeEvents()
 		{
-			backButton.clicked += () =>
-			{
-				panelsContainer.GoBack();
-			};
+			backButton.clicked += () => panelsContainer.GoBack();
 
-			editCoachButton.clicked += () => {
+			editCoachButton.clicked += () =>
+			{
+				if (_coachData == null) return;
 				panelsContainer.GoToPanel<UpdateCoachPanel>(_coachData.CoachId);
 			};
+
+			if (clubButton != null)
+			{
+				clubButton.clicked += () =>
+				{
+					if (_coachData?.CurrentClub == null || _coachData.CurrentClub.ClubId <= 0) return;
+					panelsContainer.GoToPanel<ClubPanel>(_coachData.CurrentClub.ClubId);
+				};
+			}
 		}
 
 		protected override void InitializeStateChildren()
 		{
 			AccountType accountType = Utils.GetAccountType(PlayerPrefs.GetString("accessToken", string.Empty));
-			Debug.Log(accountType);
-			if (accountType == AccountType.Admin)
-			{
-				editCoachButton.Display(true);
-			}
-			else
-			{
-				editCoachButton.Display(false);
-			}
+			editCoachButton?.Display(accountType == AccountType.Admin);
 		}
 	}
 }

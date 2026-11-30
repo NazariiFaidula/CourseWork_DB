@@ -1,5 +1,6 @@
 using DTO;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using System;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -12,6 +13,7 @@ namespace UIElements
 	public partial class MatchPanel : EntityPanel
 	{
 		private PanelsContainer panelsContainer;
+		private PagesContainer pagesContainer;
 		private Label leagueNameLabel;
 		private Label leagueRoundLabel;
 		private Label startDateLabel;
@@ -22,12 +24,10 @@ namespace UIElements
 		private Label scoreLabel;
 		private Label statusLabel;
 
-		// Елементи для фото
 		private Image leagueLogoImage;
 		private Image homeLogoImage;
 		private Image awayLogoImage;
 
-		// Дефолтне зображення
 		[UxmlAttribute] public Texture2D DefaultImage { get; set; }
 
 		private Label matchStadiumAndRefereeLabel;
@@ -41,7 +41,7 @@ namespace UIElements
 		private MatchDTO _matchData;
 		private IVisualElementScheduledItem _ticker;
 		private int _currentMatchId;
-		private bool _isAdmin; // Зберігаємо чи користувач адмін
+		private bool _isAdmin;
 
 		private Button backButton;
 		private Button createSquadButton;
@@ -52,6 +52,7 @@ namespace UIElements
 		{
 			base.InitializeOnce();
 			panelsContainer = this.panel.visualTree.Q<PanelsContainer>("PanelsContainer");
+			pagesContainer = this.panel.visualTree.Q<PagesContainer>();
 			leagueNameLabel = this.Q<Label>("LeagueNameLabel");
 			leagueRoundLabel = this.Q<Label>("LeagueRoundLabel");
 			startDateLabel = this.Q<Label>("StartDateLabel");
@@ -90,57 +91,60 @@ namespace UIElements
 			createEventButton.Display(false);
 			changeMatchStatusButton.Display(false);
 
-			AccountType accountType = Utils.GetAccountType(PlayerPrefs.GetString("accessToken"));
-			_isAdmin = (accountType == AccountType.Admin);
-
 			ClearState();
 			await LoadMatchDetails(entityId);
 
-			createSquadButton.Display(false);
-			createEventButton.Display(false);
-			changeMatchStatusButton.Display(false);
-			if (_isAdmin && _matchData.MatchStatus == MatchStatus.Live && !IsCurrentlyInBreak())
+			if (_matchData != null)
 			{
-				createEventButton.Display(true);
+				GoToPanel<MatchEventsSubPanel, MatchDTO>(_matchData);
+				UpdateActionButtonsVisibility();
+
+				if (_matchData.MatchStatus != MatchStatus.Finished)
+				{
+					_ticker = this.schedule.Execute(UpdateLiveStatus).Every(60000);
+				}
+			}
+		}
+
+		private void UpdateActionButtonsVisibility()
+		{
+			if (_matchData == null)
+			{
+				createSquadButton.Display(false);
+				createEventButton.Display(false);
+				return;
 			}
 
-			if (accountType == AccountType.Coach && _matchData.MatchStatus == MatchStatus.Scheduled && (Utils.CoachStaticDTO.ClubId == _matchData.HomeClubPreview.Value.ClubId || Utils.CoachStaticDTO.ClubId == _matchData.AwayClubPreview.Value.ClubId))
-			{
-				createSquadButton.Display(true);
-			}
+			AccountType accountType = Utils.GetAccountType(PlayerPrefs.GetString("accessToken"));
+			_isAdmin = (accountType == AccountType.Admin);
 
-			_ticker = this.schedule.Execute(UpdateLiveStatus).Every(60000);
+			bool canAddEvent = _isAdmin &&
+				(_matchData.MatchStatus == MatchStatus.FirstHalf || _matchData.MatchStatus == MatchStatus.SecondHalf);
+			createEventButton.Display(canAddEvent);
+
+			int? coachClubId = Utils.CoachStaticDTO?.ClubId;
+			bool isCoachOfParticipatingClub = accountType == AccountType.Coach &&
+				_matchData.MatchStatus == MatchStatus.Scheduled &&
+				coachClubId.HasValue &&
+				((_matchData.HomeClubPreview.HasValue && _matchData.HomeClubPreview.Value.ClubId == coachClubId.Value) ||
+				 (_matchData.AwayClubPreview.HasValue && _matchData.AwayClubPreview.Value.ClubId == coachClubId.Value));
+
+			createSquadButton.Display(isCoachOfParticipatingClub);
 		}
 
 		private async void UpdateLiveStatus(TimerState state)
 		{
 			await LoadMatchDetails(_currentMatchId);
+			if (_matchData == null) return;
+
 			UpdateScoreAndStatus();
 			UpdateMatchStatusButton();
+			UpdateActionButtonsVisibility();
 
-			AccountType accountType = Utils.GetAccountType(PlayerPrefs.GetString("accessToken"));
-			if (_isAdmin && _matchData.MatchStatus == MatchStatus.Live && !IsCurrentlyInBreak())
+			if (_matchData.MatchStatus == MatchStatus.Finished)
 			{
-				createEventButton.Display(true);
+				_ticker?.Pause();
 			}
-
-			if (accountType == AccountType.Coach && _matchData.MatchStatus == MatchStatus.Scheduled && (Utils.CoachStaticDTO.ClubId == _matchData.HomeClubPreview.Value.ClubId || Utils.CoachStaticDTO.ClubId == _matchData.AwayClubPreview.Value.ClubId))
-			{
-				createSquadButton.Display(true);
-			}
-		}
-
-		private bool IsCurrentlyInBreak()
-		{
-			if (_matchData == null || !_matchData.BreakInfo.HasValue)
-				return false;
-
-			DateTime now = DateTime.UtcNow;
-			DateTime breakStartUtc = _matchData.BreakInfo.Value.BreakStart.Value.ToUniversalTime();
-			double minutesSinceBreakStart = (now - breakStartUtc).TotalMinutes;
-
-			// Перерва вважається активною, якщо пройшло менше 15 хвилин від її початку
-			return minutesSinceBreakStart >= 0 && minutesSinceBreakStart <= 15;
 		}
 
 		private async Task LoadMatchDetails(int matchId)
@@ -156,10 +160,8 @@ namespace UIElements
 					UpdateHeaderUI();
 					RefreshLogos();
 
-					squadsSubPanel.SetData(_matchData);
-					eventsSubPanel.SetData(_matchData);
-
-					GoToPanel<MatchEventsSubPanel, MatchDTO>(_matchData);
+					squadsSubPanel?.SetData(_matchData);
+					eventsSubPanel?.SetData(_matchData);
 				}
 				else
 				{
@@ -172,8 +174,8 @@ namespace UIElements
 		{
 			if (_matchData == null) return;
 			SetImage(leagueLogoImage, _matchData.LeaguePreview.LogoPhoto);
-			if (_matchData.HomeClubPreview != null) SetImage(homeLogoImage, _matchData.HomeClubPreview.Value.ClubLogo);
-			if (_matchData.AwayClubPreview != null) SetImage(awayLogoImage, _matchData.AwayClubPreview.Value.ClubLogo);
+			if (_matchData.HomeClubPreview.HasValue) SetImage(homeLogoImage, _matchData.HomeClubPreview.Value.ClubLogo);
+			if (_matchData.AwayClubPreview.HasValue) SetImage(awayLogoImage, _matchData.AwayClubPreview.Value.ClubLogo);
 		}
 
 		private void SetImage(Image target, string url)
@@ -184,6 +186,10 @@ namespace UIElements
 			{
 				target.userData = url;
 				LoadImageAsync(url, target);
+			}
+			else
+			{
+				target.userData = null;
 			}
 		}
 
@@ -207,42 +213,36 @@ namespace UIElements
 		{
 			if (_matchData == null) return;
 
-			leagueButton.clicked += GoToLeaguePanel;
 			leagueNameLabel.text = _matchData.LeaguePreview.LeagueName;
-			leagueRoundLabel.text = $"Раунд {_matchData.LeaguePreview.Round}";
+			leagueRoundLabel.text = $"Р Р°СѓРЅРґ {_matchData.LeaguePreview.Round}";
 			startDateLabel.text = _matchData.StartDate.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
 
-			if (_matchData.HomeClubPreview != null)
-			{
-				homeClubNameLabel.text = _matchData.HomeClubPreview.Value.ClubName;
-				homeClubButton.clicked += GoToHomeClubPanel;
-			}
+			homeClubNameLabel.text = _matchData.HomeClubPreview?.ClubName ?? "РќРµРјР°С”";
+			awayClubNameLabel.text = _matchData.AwayClubPreview?.ClubName ?? "РќРµРјР°С”";
 
-			if (_matchData.AwayClubPreview != null)
-			{
-				awayClubNameLabel.text = _matchData.AwayClubPreview.Value.ClubName;
-				awayClubButton.clicked += GoToAwayClubPanel;
-			}
-
-			matchStadiumAndRefereeLabel.text = $"Стадіон: {_matchData.StadiumName}; Суддя: {_matchData.RefereeName}";
+			matchStadiumAndRefereeLabel.text = $"РЎС‚Р°РґС–РѕРЅ: {_matchData.StadiumName}; РЎСѓРґРґСЏ: {_matchData.RefereeName}";
 
 			UpdateButtonsVisibility();
 			UpdateScoreAndStatus();
-			UpdateMatchStatusButton(); // Перевіряємо при першому завантаженні
+			UpdateMatchStatusButton();
 		}
 
 		private void UpdateButtonsVisibility()
 		{
-			if (_matchData.HomeClubPreview == null || _matchData.AwayClubPreview == null) return;
+			if (_matchData?.HomeClubPreview == null || _matchData.AwayClubPreview == null) return;
 
-			bool hasEvents = _matchData.HomeClubPreview.Value.Events.Count > 0 || _matchData.AwayClubPreview.Value.Events.Count > 0;
+			var home = _matchData.HomeClubPreview.Value;
+			var away = _matchData.AwayClubPreview.Value;
+
+			bool hasEvents = (home.Events != null && home.Events.Count > 0) ||
+							 (away.Events != null && away.Events.Count > 0);
 			eventsTabButton.Display(hasEvents);
 
-			bool hasSquads = _matchData.HomeClubPreview.Value.MainSquadPlayers.Count > 0;
+			bool hasSquads = (home.MainSquadPlayers != null && home.MainSquadPlayers.Count > 0) ||
+							 (away.MainSquadPlayers != null && away.MainSquadPlayers.Count > 0);
 			squadsTabButton.Display(hasSquads);
 		}
 
-		// --- НОВА ЛОГІКА ДЛЯ КНОПКИ СТАТУСУ ---
 		private void UpdateMatchStatusButton()
 		{
 			if (!_isAdmin || _matchData == null)
@@ -252,98 +252,104 @@ namespace UIElements
 			}
 
 			DateTime now = DateTime.UtcNow;
-			DateTime startUtc = _matchData.StartDate.ToUniversalTime();
 
-			// 1. Можна розпочати матч
-			if (_matchData.MatchStatus == MatchStatus.Scheduled && now >= startUtc)
+			switch (_matchData.MatchStatus)
 			{
-				Debug.Log("Hello");
-				changeMatchStatusButton.text = "Розпочати матч";
-				changeMatchStatusButton.Display(true);
-				changeMatchStatusButton.SetEnabled(true);
-			}
-			// 2. Можна запустити перерву (пройшло >= 45 хв від старту)
-			else if (_matchData.MatchStatus == MatchStatus.Live && !_matchData.BreakInfo.HasValue && (now - startUtc).TotalMinutes >= 45)
-			{
-				changeMatchStatusButton.text = "Зробити перерву";
-				changeMatchStatusButton.Display(true);
-				changeMatchStatusButton.SetEnabled(true);
-			}
-			// 3. Можна завершити матч (пройшло >= 60 хв від початку перерви: 15 хв перерва + 45 хв другий тайм)
-			else if (_matchData.MatchStatus == MatchStatus.Live && _matchData.BreakInfo.HasValue)
-			{
-				DateTime breakStartUtc = _matchData.BreakInfo.Value.BreakStart.Value.ToUniversalTime();
-				if ((now - breakStartUtc).TotalMinutes >= 60)
+				case MatchStatus.Scheduled when now >= _matchData.StartDate.ToUniversalTime():
+					ShowStatusButton("Р РѕР·РїРѕС‡Р°С‚Рё РјР°С‚С‡");
+					break;
+
+				case MatchStatus.FirstHalf:
 				{
-					changeMatchStatusButton.text = "Завершити матч";
-					changeMatchStatusButton.Display(true);
-					changeMatchStatusButton.SetEnabled(true);
+					DateTime halfStart = (_matchData.CurrentStatusChangedAt ?? _matchData.StartDate).ToUniversalTime();
+					if ((now - halfStart).TotalMinutes >= 45)
+						ShowStatusButton("Р—СЂРѕР±РёС‚Рё РїРµСЂРµСЂРІСѓ");
+					else
+						changeMatchStatusButton.Display(false);
+					break;
 				}
-				else
+
+				case MatchStatus.HalfTime:
 				{
+					DateTime breakStart = (_matchData.CurrentStatusChangedAt ?? _matchData.StartDate.AddMinutes(45)).ToUniversalTime();
+					if ((now - breakStart).TotalMinutes >= 15)
+						ShowStatusButton("Р РѕР·РїРѕС‡Р°С‚Рё 2-Р№ С‚Р°Р№Рј");
+					else
+						changeMatchStatusButton.Display(false);
+					break;
+				}
+
+				case MatchStatus.SecondHalf:
+				{
+					DateTime secondHalfStart = (_matchData.CurrentStatusChangedAt ?? _matchData.StartDate.AddMinutes(60)).ToUniversalTime();
+					if ((now - secondHalfStart).TotalMinutes >= 45)
+						ShowStatusButton("Р—Р°РІРµСЂС€РёС‚Рё РјР°С‚С‡");
+					else
+						changeMatchStatusButton.Display(false);
+					break;
+				}
+
+				default:
 					changeMatchStatusButton.Display(false);
-				}
+					break;
 			}
-			else
-			{
-				// Якщо жодна умова не виконується (наприклад гра йде на 20й хвилині)
-				changeMatchStatusButton.Display(false);
-			}
+		}
+
+		private void ShowStatusButton(string label)
+		{
+			changeMatchStatusButton.text = label;
+			changeMatchStatusButton.Display(true);
+			changeMatchStatusButton.SetEnabled(true);
 		}
 
 		private async void OnChangeMatchStatusClicked()
 		{
 			if (_matchData == null) return;
 
-			changeMatchStatusButton.SetEnabled(false); // Блокуємо від подвійного кліку
-			bool success = false;
+			string endpointAction = _matchData.MatchStatus switch
+			{
+				MatchStatus.Scheduled => "start",
+				MatchStatus.FirstHalf => "break",
+				MatchStatus.HalfTime => "second-half",
+				MatchStatus.SecondHalf => "end",
+				_ => null
+			};
 
-			if (_matchData.MatchStatus == MatchStatus.Scheduled)
-			{
-				success = await StartMatchAsync();
-			}
-			else if (_matchData.MatchStatus == MatchStatus.Live && !_matchData.BreakInfo.HasValue)
-			{
-				success = await StartBreakAsync();
-			}
-			else if (_matchData.MatchStatus == MatchStatus.Live && _matchData.BreakInfo.HasValue)
-			{
-				success = await EndMatchAsync();
-			}
+			if (endpointAction == null) return;
+
+			changeMatchStatusButton.SetEnabled(false);
+
+			var (success, message) = await PostMatchStatusAction(endpointAction);
 
 			if (success)
 			{
-				changeMatchStatusButton.Display(false); // Ховаємо кнопку
-				await LoadMatchDetails(_currentMatchId); // Оновлюємо дані матчу (щоб оновити статус і хвилину)
+				if (!string.IsNullOrEmpty(message))
+				{
+					pagesContainer?.ShowSuccess(message);
+				}
+
+				changeMatchStatusButton.Display(false);
+				await LoadMatchDetails(_currentMatchId);
+				UpdateActionButtonsVisibility();
+
+				if (_matchData != null && _matchData.MatchStatus == MatchStatus.Finished)
+				{
+					_ticker?.Pause();
+				}
 			}
 			else
 			{
-				changeMatchStatusButton.SetEnabled(true); // Розблоковуємо, якщо сталася помилка
+				if (!string.IsNullOrEmpty(message))
+				{
+					pagesContainer?.ShowError(message);
+				}
+				changeMatchStatusButton.SetEnabled(true);
 			}
 		}
 
-		// --- ЗАГЛУШКИ ДЛЯ API ---
-		private async Task<bool> StartMatchAsync()
+		private async Task<(bool Success, string Message)> PostMatchStatusAction(string endpointAction)
 		{
-			return await PostMatchStatusAction("start");
-		}
-
-		private async Task<bool> StartBreakAsync()
-		{
-			return await PostMatchStatusAction("break");
-		}
-
-		private async Task<bool> EndMatchAsync()
-		{
-			return await PostMatchStatusAction("end");
-		}
-
-		private async Task<bool> PostMatchStatusAction(string endpointAction)
-		{
-			// Формуємо ISO 8601 рядок часу: "2023-10-27T10:00:00Z"
 			string timeIso = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ");
-
-			// Додаємо час як параметр запиту
 			string url = $"https://localhost:7185/goalasso-football/matches/{_currentMatchId}/{endpointAction}?occurredAt={timeIso}";
 
 			using (UnityWebRequest req = new UnityWebRequest(url, "POST"))
@@ -353,12 +359,30 @@ namespace UIElements
 
 				await req.SendWebRequest();
 
+				string responseText = req.downloadHandler?.text;
+
 				if (req.result != UnityWebRequest.Result.Success)
 				{
-					Debug.LogError($"Помилка зміни статусу ({endpointAction}): {req.downloadHandler.text}");
-					return false;
+					string errorText = string.IsNullOrEmpty(responseText) ? req.error : responseText;
+					Debug.LogError($"РџРѕРјРёР»РєР° Р·РјС–РЅРё СЃС‚Р°С‚СѓСЃСѓ ({endpointAction}): {errorText}");
+					return (false, errorText);
 				}
-				return true;
+
+				string okMessage = null;
+				if (!string.IsNullOrEmpty(responseText))
+				{
+					try
+					{
+						var obj = JObject.Parse(responseText);
+						okMessage = (string)obj["message"];
+					}
+					catch
+					{
+						okMessage = null;
+					}
+				}
+
+				return (true, okMessage);
 			}
 		}
 
@@ -373,10 +397,6 @@ namespace UIElements
 
 			squadsSubPanel?.ClearState();
 			eventsSubPanel?.ClearState();
-
-			if (homeClubButton != null) homeClubButton.clicked -= GoToHomeClubPanel;
-			if (awayClubButton != null) awayClubButton.clicked -= GoToAwayClubPanel;
-			if (leagueButton != null) leagueButton.clicked -= GoToLeaguePanel;
 		}
 
 		private void GoToLeaguePanel()
@@ -388,55 +408,57 @@ namespace UIElements
 		private void UpdateScoreAndStatus()
 		{
 			if (_matchData == null) return;
+
 			if (_matchData.MatchStatus == MatchStatus.Scheduled)
 			{
 				scoreLabel.text = "VS";
 				statusLabel.text = _matchData.MatchStatus.GetEnumDescription();
+				statusLabel.EnableInClassList("match-status-active", false);
+				return;
+			}
+
+			if (_matchData.HomeClubPreview.HasValue && _matchData.AwayClubPreview.HasValue &&
+				_matchData.HomeClubPreview.Value.GoalsCount.HasValue && _matchData.AwayClubPreview.Value.GoalsCount.HasValue)
+			{
+				scoreLabel.text = $"{_matchData.HomeClubPreview.Value.GoalsCount.Value} - {_matchData.AwayClubPreview.Value.GoalsCount.Value}";
 			}
 			else
 			{
-				if (_matchData.HomeClubPreview == null || _matchData.AwayClubPreview == null) scoreLabel.text = "VS";
-				else scoreLabel.text = $"{_matchData.HomeClubPreview.Value.GoalsCount} - {_matchData.AwayClubPreview.Value.GoalsCount}";
-
-				statusLabel.text = _matchData.MatchStatus == MatchStatus.Live ? CalculateMinute() : _matchData.MatchStatus.GetEnumDescription();
+				scoreLabel.text = "VS";
 			}
+
+			bool isLive = _matchData.MatchStatus == MatchStatus.FirstHalf ||
+						  _matchData.MatchStatus == MatchStatus.HalfTime ||
+						  _matchData.MatchStatus == MatchStatus.SecondHalf;
+
+			statusLabel.EnableInClassList("match-status-active", isLive);
+			statusLabel.text = _matchData.MatchStatus switch
+			{
+				MatchStatus.FirstHalf => FormatHalfMinute(_matchData.CurrentStatusChangedAt ?? _matchData.StartDate, baseMinute: 0, limitMinute: 45),
+				MatchStatus.SecondHalf => FormatHalfMinute(_matchData.CurrentStatusChangedAt ?? _matchData.StartDate.AddMinutes(60), baseMinute: 45, limitMinute: 90),
+				_ => _matchData.MatchStatus.GetEnumDescription()
+			};
 		}
 
-		private string CalculateMinute()
+		private static string FormatHalfMinute(DateTime halfStartTime, int baseMinute, int limitMinute)
 		{
-			if (_matchData == null) return string.Empty;
-			DateTime now = DateTime.UtcNow;
-			DateTime startUtc = _matchData.StartDate.ToUniversalTime();
+			int elapsed = Math.Max(1, (int)Math.Ceiling((DateTime.UtcNow - halfStartTime.ToUniversalTime()).TotalMinutes));
+			int currentMinute = baseMinute + elapsed;
 
-			if (!_matchData.BreakInfo.HasValue)
-			{
-				int totalMinutes = (int)Math.Ceiling((now - startUtc).TotalMinutes);
-				if (totalMinutes <= 45) return $"{totalMinutes}'";
-				else return $"45+{totalMinutes - 45}'";
-			}
-
-			var info = _matchData.BreakInfo.Value;
-			DateTime breakStartUtc = info.BreakStart.Value.ToUniversalTime();
-			double minutesSinceBreakStart = (now - breakStartUtc).TotalMinutes;
-
-			if (minutesSinceBreakStart < 15) return "Перерва";
-
-			int totalMinutesAfterBreak = (int)Math.Ceiling(minutesSinceBreakStart - 15);
-			int baseMinutes = 45 * info.TimeNumber.Value;
-
-			if (totalMinutesAfterBreak <= 45) return $"{baseMinutes + totalMinutesAfterBreak}'";
-			else return $"{baseMinutes + 45}+{totalMinutesAfterBreak - 45}'";
+			return currentMinute <= limitMinute
+				? $"{currentMinute}'"
+				: $"{limitMinute}+{currentMinute - limitMinute}'";
 		}
 
 		private void GoToHomeClubPanel()
 		{
-			if (panelsContainer == null || _matchData == null) return;
+			if (panelsContainer == null || _matchData?.HomeClubPreview == null) return;
 			panelsContainer.GoToPanel<ClubPanel>(_matchData.HomeClubPreview.Value.ClubId);
 		}
 
 		private void GoToAwayClubPanel()
 		{
-			if (panelsContainer == null || _matchData == null) return;
+			if (panelsContainer == null || _matchData?.AwayClubPreview == null) return;
 			panelsContainer.GoToPanel<ClubPanel>(_matchData.AwayClubPreview.Value.ClubId);
 		}
 
@@ -446,10 +468,13 @@ namespace UIElements
 			createSquadButton.clicked += () => panelsContainer.GoToPanel<CreateSquadPanel>(_currentMatchId);
 			backButton.clicked += () => panelsContainer.GoBack();
 
+			leagueButton.clicked += GoToLeaguePanel;
+			homeClubButton.clicked += GoToHomeClubPanel;
+			awayClubButton.clicked += GoToAwayClubPanel;
+
 			eventsTabButton.clicked += () => GoToPanel<MatchEventsSubPanel, MatchDTO>(_matchData);
 			squadsTabButton.clicked += () => GoToPanel<MatchSquadsSubPanel, MatchDTO>(_matchData);
 
-			// Підписка на нову кнопку
 			changeMatchStatusButton.clicked += OnChangeMatchStatusClicked;
 		}
 

@@ -1,8 +1,8 @@
 <ui:UXML xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" noNamespaceSchemaLocation="../../UIElementsSchema/UIElements.xsd" editor-extension-mode="False">
-    <ui:VisualElement name="TimeContainer" class="black" style="flex-grow: 0; flex-shrink: 0; width: 100%; padding-top: 20px; padding-right: 20px; padding-bottom: 20px; padding-left: 20px; border-top-left-radius: 20px; border-top-right-radius: 20px; border-bottom-right-radius: 20px; border-bottom-left-radius: 20px;">
-        <ui:Label text="1-ий тайм" name="TimeNumberLabel" class="white" style="margin-top: 0; margin-right: 0; margin-bottom: 0; margin-left: 0; padding-top: 0; padding-right: 0; padding-bottom: 0; padding-left: 0; font-size: 35px; -unity-font-definition: url(&quot;project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&amp;guid=5611ee995e93b3648a168a9ff2ac5efe&amp;type=3#Inter-Medium&quot;);"/>
-        <ui:Image source="project://database/Assets/UI/Images/Line.png?fileID=2800000&amp;guid=26ef6c4ecba784844aa2600cb9329239&amp;type=3#Line" scale-mode="StretchToFill" style="flex-shrink: 0; height: 3px;"/>
-        <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; height: 10px; width: 100%;"/>
+    <ui:VisualElement name="TimeContainer" class="black" style="flex-grow: 0; flex-shrink: 0; width: 100%; padding: 20px; border-radius: 20px;">
+        <ui:Label text="1-ий тайм" name="TimeNumberLabel" class="white" style="margin: 0; padding: 0; font-size: 28px;"/>
+        <ui:Image source="project://database/Assets/UI/Images/Line.png?fileID=2800000&amp;guid=26ef6c4ecba784844aa2600cb9329239&amp;type=3#Line" scale-mode="StretchToFill" style="flex-shrink: 0; height: 3px; margin-top: 8px;"/>
+        <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; height: 12px; width: 100%;"/>
         <ui:VisualElement name="EventsContainer" style="flex-grow: 0; flex-shrink: 0;"/>
     </ui:VisualElement>
 </ui:UXML>

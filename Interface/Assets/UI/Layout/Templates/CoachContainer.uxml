@@ -1,5 +1,5 @@
 <ui:UXML xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" noNamespaceSchemaLocation="../../UIElementsSchema/UIElements.xsd" editor-extension-mode="False">
     <ui:VisualElement name="CoachContainer" style="flex-grow: 0; flex-direction: row; flex-shrink: 0; align-items: center; justify-content: flex-start;">
-        <ui:Label text="Гравець 1" name="PlayerLabel" class="white" style="margin-top: 0; margin-right: 0; margin-bottom: 0; margin-left: 0; padding-top: 0; padding-right: 0; padding-bottom: 0; padding-left: 0; font-size: 27px; -unity-text-align: middle-left; -unity-font-definition: url(&quot;project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&amp;guid=5611ee995e93b3648a168a9ff2ac5efe&amp;type=3#Inter-Medium&quot;);"/>
+        <ui:Label text="Тренер" name="PlayerLabel" class="white" style="margin: 0; padding: 0; font-size: 25px; -unity-text-align: middle-left;"/>
     </ui:VisualElement>
 </ui:UXML>

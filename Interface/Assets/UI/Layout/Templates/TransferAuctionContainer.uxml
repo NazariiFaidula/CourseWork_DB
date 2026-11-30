@@ -1,0 +1,29 @@
+<ui:UXML xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" noNamespaceSchemaLocation="../../../UIElementsSchema/UIElements.xsd" editor-extension-mode="False">
+    <ui:Button name="AuctionCardButton" class="light-black" style="flex-grow: 0; flex-shrink: 0; width: 100%; border-radius: 20px; flex-direction: row; justify-content: space-between; align-items: center; padding: 18px 22px; margin: 0;">
+        <ui:VisualElement style="flex-direction: row; align-items: center; flex: 2.5; overflow: hidden;">
+            <ui:Image name="PlayerPhotoImage" source="project://database/Assets/UI/Images/Wireframe.png?fileID=2800000&amp;guid=e7c5a0d313294a040814c8005011eed8&amp;type=3#Wireframe" scale-mode="ScaleToFit" style="width: 60px; height: 60px; border-radius: 12px; flex-shrink: 0; background-color: rgb(34, 34, 34);"/>
+            <ui:VisualElement name="Gap" style="width: 15px; flex-shrink: 0;"/>
+            <ui:VisualElement style="flex-grow: 1; overflow: hidden;">
+                <ui:Label text="Олександр Зінченко" name="PlayerNameLabel" class="white" style="font-size: 24px; margin: 0; padding: 0; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; -unity-text-align: middle-left;"/>
+                <ui:Label text="Півзахисник" name="PlayerPositionLabel" class="grey" style="font-size: 20px; margin: 0; padding: 0; -unity-text-align: middle-left;"/>
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="Gap" style="width: 15px; flex-shrink: 0;"/>
+        <ui:VisualElement style="flex-direction: row; align-items: center; flex: 2; overflow: hidden;">
+            <ui:Image name="SellerClubLogoImage" source="project://database/Assets/UI/Images/Wireframe.png?fileID=2800000&amp;guid=e7c5a0d313294a040814c8005011eed8&amp;type=3#Wireframe" scale-mode="ScaleToFit" style="width: 40px; height: 40px; flex-shrink: 0;"/>
+            <ui:VisualElement name="Gap" style="width: 10px; flex-shrink: 0;"/>
+            <ui:Label text="Клуб-продавець" name="SellerClubNameLabel" class="white" style="font-size: 21px; margin: 0; padding: 0; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; flex-grow: 1; -unity-text-align: middle-left;"/>
+        </ui:VisualElement>
+        <ui:VisualElement name="Gap" style="width: 15px; flex-shrink: 0;"/>
+        <ui:VisualElement style="flex: 2; align-items: flex-start;">
+            <ui:Label text="Старт: 500 000 $" name="StartingPriceLabel" class="grey" style="font-size: 20px; margin: 0; padding: 0;"/>
+            <ui:Label text="Ставка: 750 000 $" name="CurrentBidLabel" class="yellow" style="font-size: 22px; margin: 0; padding: 0; -unity-font-style: bold;"/>
+            <ui:Label text="Лідер: Динамо (3 ставки)" name="HighestBidderLabel" class="white" style="font-size: 19px; margin: 0; padding: 0; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;"/>
+        </ui:VisualElement>
+        <ui:VisualElement name="Gap" style="width: 15px; flex-shrink: 0;"/>
+        <ui:VisualElement style="flex: 1.5; align-items: flex-end;">
+            <ui:Label text="Активний" name="AuctionStatusLabel" class="status-badge status-active" style="margin: 0;"/>
+            <ui:Label text="26.11.2026" name="CreatedAtLabel" class="grey" style="font-size: 19px; margin-top: 5px; padding: 0;"/>
+        </ui:VisualElement>
+    </ui:Button>
+</ui:UXML>

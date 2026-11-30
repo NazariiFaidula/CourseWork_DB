@@ -1,6 +1,5 @@
 using DTO;
 using Newtonsoft.Json;
-using System;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -13,13 +12,13 @@ namespace UIElements
 	{
 		private PanelsContainer panelsContainer;
 		private Label clubNameLabel;
+		private Label coachNameLabel;
+		private Button coachButton;
 		private Label stadiumNameLabel;
 		private Label stadiumCapacityLabel;
 		private Label stadiumLocationLabel;
 
-		// Елемент для відображення логотипу
 		private Image clubLogoImage;
-
 		private ClubDTO _clubData;
 
 		[UxmlAttribute]
@@ -28,19 +27,36 @@ namespace UIElements
 		private Button editClubButton;
 		private Button backButton;
 
+		private Button matchesTabButton;
+		private Button resultsTabButton;
+		private Button teamTabButton;
+
+		private ClubMatchesSubPanel matchesSubPanel;
+		private ClubResultsSubPanel resultsSubPanel;
+		private ClubTeamSubPanel teamSubPanel;
+
 		protected override void InitializeOnce()
 		{
 			base.InitializeOnce();
 			panelsContainer = this.panel.visualTree.Q<PanelsContainer>();
 			clubNameLabel = this.Q<Label>("ClubNameLabel");
+			coachNameLabel = this.Q<Label>("CoachNameLabel");
+			coachButton = this.Q<Button>("CoachButton");
 			stadiumNameLabel = this.Q<Label>("StadiumNameLabel");
 			stadiumCapacityLabel = this.Q<Label>("StadiumCapacityLabel");
 			stadiumLocationLabel = this.Q<Label>("StadiumLocationLabel");
 
 			clubLogoImage = this.Q<Image>("ClubLogoImage");
 			editClubButton = this.Q<Button>("EditClubButton");
-
 			backButton = this.Q<Button>("BackButton");
+
+			matchesTabButton = this.Q<Button>("MatchesTabButton");
+			resultsTabButton = this.Q<Button>("ResultsTabButton");
+			teamTabButton = this.Q<Button>("TeamTabButton");
+
+			matchesSubPanel = this.Q<ClubMatchesSubPanel>();
+			resultsSubPanel = this.Q<ClubResultsSubPanel>();
+			teamSubPanel = this.Q<ClubTeamSubPanel>();
 
 			InitializeEvents();
 		}
@@ -56,7 +72,6 @@ namespace UIElements
 			string url = $"https://localhost:7185/goalasso-football/clubs?clubId={clubId}";
 			using (UnityWebRequest request = UnityWebRequest.Get(url))
 			{
-				// Використовуємо твій awaiter для UnityWebRequest
 				await request.SendWebRequest();
 
 				if (request.result == UnityWebRequest.Result.Success)
@@ -64,19 +79,22 @@ namespace UIElements
 					_clubData = JsonConvert.DeserializeObject<ClubDTO>(request.downloadHandler.text);
 					UpdateHeaderUI();
 
-					// Завантажуємо картинку окремим викликом
+					matchesSubPanel?.SetData(_clubData);
+					resultsSubPanel?.SetData(_clubData);
+					teamSubPanel?.SetData(_clubData);
+					GoToPanel<ClubMatchesSubPanel, ClubDTO>(_clubData);
+
 					await LoadClubLogo(_clubData.LogoPhoto);
 				}
 				else
 				{
-					Debug.LogError($"Помилка завантаження даних клубу: {request.error}");
+					Debug.LogError($"РџРѕРјРёР»РєР° Р·Р°РІР°РЅС‚Р°Р¶РµРЅРЅСЏ РґР°РЅРёС… РєР»СѓР±Сѓ: {request.error}");
 				}
 			}
 		}
 
 		private async Task LoadClubLogo(string logoUrl)
 		{
-			// Якщо бекенд повернув null (немає ні фото, ні дефолту)
 			if (string.IsNullOrEmpty(logoUrl))
 			{
 				SetDefaultLogo();
@@ -89,9 +107,7 @@ namespace UIElements
 
 				if (logoRequest.result == UnityWebRequest.Result.Success)
 				{
-					// Отримуємо текстуру та призначаємо її елементу
-					Texture2D texture = DownloadHandlerTexture.GetContent(logoRequest);
-					clubLogoImage.image = texture;
+					clubLogoImage.image = DownloadHandlerTexture.GetContent(logoRequest);
 				}
 				else
 				{
@@ -102,7 +118,10 @@ namespace UIElements
 
 		private void SetDefaultLogo()
 		{
-			clubLogoImage.image = null;
+			if (clubLogoImage != null)
+			{
+				clubLogoImage.image = defaultLogo;
+			}
 		}
 
 		private void UpdateHeaderUI()
@@ -110,6 +129,13 @@ namespace UIElements
 			if (_clubData == null) return;
 
 			clubNameLabel.text = _clubData.ClubName;
+
+			if (coachNameLabel != null)
+			{
+				coachNameLabel.text = string.IsNullOrWhiteSpace(_clubData.CoachName) ? "РќРµ РїСЂРёР·РЅР°С‡РµРЅРѕ" : _clubData.CoachName;
+			}
+			coachButton?.SetEnabled(_clubData.CoachId > 0);
+
 			stadiumNameLabel.text = _clubData.StadiumInfo.StadiumName;
 			stadiumCapacityLabel.text = _clubData.StadiumInfo.Capacity.ToString();
 			stadiumLocationLabel.text = $"{_clubData.StadiumInfo.City}, {_clubData.StadiumInfo.Country}";
@@ -118,33 +144,56 @@ namespace UIElements
 		public override void ClearState()
 		{
 			_clubData = null;
-			if (clubLogoImage != null) clubLogoImage.image = null;
+			SetDefaultLogo();
+
+			if (clubNameLabel != null) clubNameLabel.text = string.Empty;
+			if (coachNameLabel != null) coachNameLabel.text = string.Empty;
+			if (stadiumNameLabel != null) stadiumNameLabel.text = string.Empty;
+			if (stadiumCapacityLabel != null) stadiumCapacityLabel.text = string.Empty;
+			if (stadiumLocationLabel != null) stadiumLocationLabel.text = string.Empty;
+
+			matchesSubPanel?.ClearState();
+			resultsSubPanel?.ClearState();
+			teamSubPanel?.ClearState();
 		}
 
 		protected override void InitializeEvents()
 		{
-			backButton.clicked += () =>
-			{
-				panelsContainer.GoBack();
-			};
+			backButton.clicked += () => panelsContainer.GoBack();
 
-			editClubButton.clicked += () => {
+			editClubButton.clicked += () =>
+			{
+				if (_clubData == null) return;
 				panelsContainer.GoToPanel<UpdateClubPanel>(_clubData.ClubId);
 			};
+
+			if (coachButton != null)
+			{
+				coachButton.clicked += () =>
+				{
+					if (_clubData == null || _clubData.CoachId <= 0) return;
+					panelsContainer.GoToPanel<CoachPanel>(_clubData.CoachId);
+				};
+			}
+
+			if (matchesTabButton != null)
+			{
+				matchesTabButton.clicked += () => GoToPanel<ClubMatchesSubPanel, ClubDTO>(_clubData);
+			}
+			if (resultsTabButton != null)
+			{
+				resultsTabButton.clicked += () => GoToPanel<ClubResultsSubPanel, ClubDTO>(_clubData);
+			}
+			if (teamTabButton != null)
+			{
+				teamTabButton.clicked += () => GoToPanel<ClubTeamSubPanel, ClubDTO>(_clubData);
+			}
 		}
 
 		protected override void InitializeStateChildren()
 		{
 			AccountType accountType = Utils.GetAccountType(PlayerPrefs.GetString("accessToken", string.Empty));
-			Debug.Log(accountType);
-			if (accountType == AccountType.Admin)
-			{
-				editClubButton.Display(true);
-			}
-			else
-			{
-				editClubButton.Display(false);
-			}
+			editClubButton?.Display(accountType == AccountType.Admin);
 		}
 	}
 }

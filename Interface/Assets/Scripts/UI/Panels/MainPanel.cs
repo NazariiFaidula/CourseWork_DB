@@ -1,11 +1,10 @@
 using DTO;
 using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 using OMG.UI.DatePickerUITK;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
-using UIElements;
 using UnityEngine;
 using UnityEngine.Networking;
 using UnityEngine.UIElements;
@@ -38,6 +37,7 @@ namespace UIElements
 		private Button ongoingMatchesButton;
 		private Button endedMatchesButton;
 		private MatchStatus? selectedMatchStatus = null;
+		private bool _filterOngoing = false;
 
 		[UxmlAttribute]
 		public Texture2D DefaultImage { get; set; }
@@ -55,11 +55,10 @@ namespace UIElements
 			ongoingMatchesButton = this.Q<Button>("OngoingMatchesButton");
 			endedMatchesButton = this.Q<Button>("EndedMatchesButton");
 
-			// Налаштування ListView
 			leaguesListView.itemsSource = _allLeaguesData;
 			leaguesListView.makeItem = () =>
 			{
-				VisualElement parent = new VisualElement(); 
+				VisualElement parent = new VisualElement();
 				VisualElement leagueContainerInstance = LeagueContainer.CloneTree();
 				parent.Add(leagueContainerInstance);
 				parent.Add(Utils.CreateGap(GapDirection.Vertical, 25));
@@ -68,7 +67,6 @@ namespace UIElements
 			};
 			leaguesListView.bindItem = BindLeagueItem;
 			leaguesListView.selectionType = SelectionType.None;
-			// ВИПРАВЛЕНО: Dynamic замість DynamicHeight
 			leaguesListView.virtualizationMethod = CollectionVirtualizationMethod.DynamicHeight;
 
 			calendar.ClickAgainToDeselect = false;
@@ -86,14 +84,11 @@ namespace UIElements
 			var leagueData = _allLeaguesData[index];
 			var leagueButton = element.Q<Button>("LeagueButton");
 
-			// Налаштування кнопки
 			leagueButton.clickable = new Clickable(() =>
 				panelsContainer.GoToPanel<LeaguePanel>(leagueData.League.LeagueId));
 
-			// Текстові дані
 			element.Q<Label>("LeagueName").text = leagueData.League.LeagueName;
-			element.Q<Label>("LeagueRound").text = $"Раунд {leagueData.League.Round}";
-			// ----------------------------------
+			element.Q<Label>("LeagueRound").text = $"Р Р°СѓРЅРґ {leagueData.League.Round}";
 
 			VisualElement matchesContainer = element.Q<VisualElement>("MatchesContainer");
 			matchesContainer.Clear();
@@ -121,8 +116,7 @@ namespace UIElements
 
 			instance.Q<Button>("MatchContainer").clicked += () => panelsContainer.GoToPanel<MatchPanel>(matchPreview.MatchId);
 
-			var controller = new MatchItemController(instance, DefaultImage, matchPreview);
-			return controller;
+			return new MatchItemController(instance, DefaultImage, matchPreview);
 		}
 
 		private async void LoadNextPage()
@@ -133,21 +127,30 @@ namespace UIElements
 
 		private async Task FetchData(bool append)
 		{
-			Debug.Log($"[API] Requesting Page: {_currentPage}");
 			loadMoreButton.SetEnabled(false);
 
-			var newData = await LoadMatchPreviews(calendar.value.Value, selectedMatchStatus, _currentPage, PAGE_SIZE);
+			DateTime selectedDate = calendar.value ?? DateTime.Today;
+			List<LeagueMatchPreviewDTO> newData;
+			bool hasMore;
+
+			if (_filterOngoing)
+			{
+				(newData, hasMore) = await LoadOngoingMatchPreviews(selectedDate, _currentPage, PAGE_SIZE);
+			}
+			else
+			{
+				newData = await LoadMatchPreviews(selectedDate, selectedMatchStatus, _currentPage, PAGE_SIZE);
+				hasMore = newData != null && newData.Count >= PAGE_SIZE;
+			}
 
 			if (newData != null && newData.Count > 0)
 			{
-				Debug.Log($"[API] Received {newData.Count} leagues");
 				if (!append) _allLeaguesData.Clear();
 
 				_allLeaguesData.AddRange(newData);
 				leaguesListView.Rebuild();
 
-				// Керування видимістю кнопки "Завантажити ще"
-				loadMoreButton.style.display = newData.Count < PAGE_SIZE ? DisplayStyle.None : DisplayStyle.Flex;
+				loadMoreButton.style.display = hasMore ? DisplayStyle.Flex : DisplayStyle.None;
 			}
 			else
 			{
@@ -162,13 +165,71 @@ namespace UIElements
 			loadMoreButton.SetEnabled(true);
 		}
 
-		// ВИПРАВЛЕНО: Додано значення за замовчуванням, щоб метод працював у RefreshAllData
+		private async Task<(List<LeagueMatchPreviewDTO> Data, bool HasMore)> LoadOngoingMatchPreviews(DateTime date, int page, int pageSize)
+		{
+			var liveStatuses = new[]
+			{
+				MatchStatus.FirstHalf,
+				MatchStatus.HalfTime,
+				MatchStatus.SecondHalf
+			};
+
+			var tasks = liveStatuses.Select(status => LoadMatchPreviews(date, status, page, pageSize)).ToArray();
+			var results = await Task.WhenAll(tasks);
+
+			bool hasMore = results.Any(r => r != null && r.Count >= pageSize);
+			var merged = MergeLeagueMatches(results);
+			return (merged, hasMore);
+		}
+
+		private static List<LeagueMatchPreviewDTO> MergeLeagueMatches(IEnumerable<List<LeagueMatchPreviewDTO>> sources)
+		{
+			var grouped = new Dictionary<(int LeagueId, short Round), LeagueMatchPreviewDTO>();
+
+			foreach (var source in sources)
+			{
+				if (source == null) continue;
+
+				foreach (var item in source)
+				{
+					var key = (item.League.LeagueId, item.League.Round);
+					if (!grouped.TryGetValue(key, out var target))
+					{
+						target = new LeagueMatchPreviewDTO
+						{
+							League = item.League,
+							Matches = new List<MatchPreview>()
+						};
+						grouped[key] = target;
+					}
+
+					foreach (var match in item.Matches)
+					{
+						if (!target.Matches.Any(m => m.MatchId == match.MatchId))
+						{
+							target.Matches.Add(match);
+						}
+					}
+				}
+			}
+
+			foreach (var group in grouped.Values)
+			{
+				group.Matches.Sort((a, b) => a.StartDate.CompareTo(b.StartDate));
+			}
+
+			return grouped.Values
+				.OrderBy(g => g.League.LeagueId)
+				.ThenBy(g => g.League.Round)
+				.ToList();
+		}
+
 		private async Task<List<LeagueMatchPreviewDTO>> LoadMatchPreviews(DateTime date, MatchStatus? matchStatus, int page = 1, int pageSize = 20)
 		{
-			string statusStr = matchStatus.HasValue ? ((int)matchStatus.Value).ToString() : "";
+			string statusStr = matchStatus.HasValue ? ((int)matchStatus.Value).ToString() : string.Empty;
+			string dateParam = date.Date.ToString("yyyy-MM-dd");
 
-			// Додаємо offset у запит
-			string url = $"https://localhost:7185/goalasso-football/matches/match-previews?date={date.Date.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")}&matchStatus={statusStr}&page={page}&pageSize={pageSize}";
+			string url = $"https://localhost:7185/goalasso-football/matches/match-previews?date={dateParam}&matchStatus={statusStr}&page={page}&pageSize={pageSize}";
 
 			using (UnityWebRequest request = UnityWebRequest.Get(url))
 			{
@@ -187,7 +248,6 @@ namespace UIElements
 
 		private async void OnTick()
 		{
-			// Очищуємо список від контролерів, чиї VisualElement вже видалені з ієрархії (скролListView)
 			_activeControllers.RemoveAll(c => c.Root == null || c.Root.panel == null);
 
 			foreach (var controller in _activeControllers)
@@ -200,15 +260,17 @@ namespace UIElements
 
 		private async Task RefreshAllData()
 		{
-			// Обмежуємо частоту запитів, якщо даних дуже багато
 			if (_allLeaguesData.Count == 0) return;
 
+			DateTime selectedDate = calendar.value ?? DateTime.Today;
 			int totalToRefresh = _currentPage * PAGE_SIZE;
-			var freshData = await LoadMatchPreviews(calendar.value.Value, selectedMatchStatus, 1, totalToRefresh);
+
+			List<LeagueMatchPreviewDTO> freshData = _filterOngoing
+				? (await LoadOngoingMatchPreviews(selectedDate, 1, totalToRefresh)).Data
+				: await LoadMatchPreviews(selectedDate, selectedMatchStatus, 1, totalToRefresh);
 
 			if (freshData == null) return;
 
-			// Створюємо карту свіжих даних
 			var freshMatchesMap = new Dictionary<int, MatchPreview>();
 			foreach (var league in freshData)
 			{
@@ -216,7 +278,6 @@ namespace UIElements
 					freshMatchesMap[match.MatchId] = match;
 			}
 
-			// Оновлюємо тільки ті контролери, які зараз "живі" в пам'яті
 			foreach (var controller in _activeControllers)
 			{
 				if (freshMatchesMap.TryGetValue(controller.MatchId, out MatchPreview updatedMatch))
@@ -229,40 +290,36 @@ namespace UIElements
 
 		protected override void InitializeStateChildren()
 		{
-			// Скидаємо візуальний стан кнопок
 			allMatchesButton.SetActive(true);
 			futureMatchesButton.SetActive(false);
 			ongoingMatchesButton.SetActive(false);
 			endedMatchesButton.SetActive(false);
 
-			// Скидаємо фільтри (дата та статус)
 			calendar.value = DateTime.Today;
 			selectedMatchStatus = null;
+			_filterOngoing = false;
+			isCalendarOpened = false;
+			calendar.style.display = DisplayStyle.None;
 			calendarButton.Q<Label>().text = DateTime.Today.ToString("dd.MM.yyyy");
 
-			// Запускаємо повне перезавантаження даних з першої сторінки
 			ResetFilters();
 
-			// Відновлюємо роботу тікера оновлення хвилин
 			_ticker?.Resume();
 		}
 
 		public override void ClearState()
 		{
-			// Зупиняємо оновлення
 			_ticker?.Pause();
 
-			// Очищуємо дані
 			_allLeaguesData.Clear();
 			_activeControllers.Clear();
 			_currentPage = 1;
 
-			// Очищуємо ListView візуально
 			if (leaguesListView != null)
 			{
-				leaguesListView.itemsSource = null; // Тимчасово відв'язуємо
+				leaguesListView.itemsSource = null;
 				leaguesListView.Rebuild();
-				leaguesListView.itemsSource = _allLeaguesData; // Прив'язуємо назад порожній список
+				leaguesListView.itemsSource = _allLeaguesData;
 			}
 
 			if (loadMoreButton != null)
@@ -278,64 +335,40 @@ namespace UIElements
 
 			allMatchesButton.clicked += () =>
 			{
-				if (selectedMatchStatus == null)
-				{
-					return;
-				}
+				if (!_filterOngoing && selectedMatchStatus == null) return;
 
-				allMatchesButton.SetActive(true);
-				futureMatchesButton.SetActive(false);
-				ongoingMatchesButton.SetActive(false);
-				endedMatchesButton.SetActive(false);
-
+				SetFilterButtons(allMatchesButton);
+				_filterOngoing = false;
 				selectedMatchStatus = null;
 				ResetFilters();
 			};
 
 			futureMatchesButton.clicked += () =>
 			{
-				if (selectedMatchStatus == MatchStatus.Scheduled)
-				{
-					return;
-				}
+				if (!_filterOngoing && selectedMatchStatus == MatchStatus.Scheduled) return;
 
-				allMatchesButton.SetActive(false);
-				futureMatchesButton.SetActive(true);
-				ongoingMatchesButton.SetActive(false);
-				endedMatchesButton.SetActive(false);
-
+				SetFilterButtons(futureMatchesButton);
+				_filterOngoing = false;
 				selectedMatchStatus = MatchStatus.Scheduled;
 				ResetFilters();
 			};
 
 			ongoingMatchesButton.clicked += () =>
 			{
-				if (selectedMatchStatus == MatchStatus.Live)
-				{
-					return;
-				}
+				if (_filterOngoing) return;
 
-				allMatchesButton.SetActive(false);
-				futureMatchesButton.SetActive(false);
-				ongoingMatchesButton.SetActive(true);
-				endedMatchesButton.SetActive(false);
-
-				selectedMatchStatus = MatchStatus.Live;
+				SetFilterButtons(ongoingMatchesButton);
+				_filterOngoing = true;
+				selectedMatchStatus = null;
 				ResetFilters();
 			};
 
 			endedMatchesButton.clicked += () =>
 			{
-				if (selectedMatchStatus == MatchStatus.Finished)
-				{
-					return;
-				}
+				if (!_filterOngoing && selectedMatchStatus == MatchStatus.Finished) return;
 
-				allMatchesButton.SetActive(false);
-				futureMatchesButton.SetActive(false);
-				ongoingMatchesButton.SetActive(false);
-				endedMatchesButton.SetActive(true);
-
+				SetFilterButtons(endedMatchesButton);
+				_filterOngoing = false;
 				selectedMatchStatus = MatchStatus.Finished;
 				ResetFilters();
 			};
@@ -343,8 +376,17 @@ namespace UIElements
 			loadMoreButton.clicked += LoadNextPage;
 		}
 
+		private void SetFilterButtons(Button activeButton)
+		{
+			allMatchesButton.SetActive(activeButton == allMatchesButton);
+			futureMatchesButton.SetActive(activeButton == futureMatchesButton);
+			ongoingMatchesButton.SetActive(activeButton == ongoingMatchesButton);
+			endedMatchesButton.SetActive(activeButton == endedMatchesButton);
+		}
+
 		private void SelectDate(ChangeEvent<DateTime?> selected)
 		{
+			if (!selected.newValue.HasValue) return;
 			calendarButton.Q<Label>().text = selected.newValue.Value.ToString("dd.MM.yyyy");
 			calendar.style.display = DisplayStyle.None;
 			isCalendarOpened = false;
@@ -354,49 +396,22 @@ namespace UIElements
 		private void ToggleCalendar(ClickEvent clickEvent)
 		{
 			isCalendarOpened = !isCalendarOpened;
-
 			calendar.style.display = isCalendarOpened ? DisplayStyle.Flex : DisplayStyle.None;
-		}
-
-		private async void LoadLeagueLogo(string url, Image target)
-		{
-			if (string.IsNullOrEmpty(url) || target == null) return;
-
-			using (UnityWebRequest request = UnityWebRequestTexture.GetTexture(url))
-			{
-				var operation = request.SendWebRequest();
-				while (!operation.isDone) await Task.Yield();
-
-				if (request.result == UnityWebRequest.Result.Success)
-				{
-					// Перевірка актуальності через userData
-					if (target.userData != null && target.userData.ToString() == url)
-					{
-						target.image = DownloadHandlerTexture.GetContent(request);
-					}
-					else
-					{
-						target.image = DefaultImage;
-					}
-				}
-			}
 		}
 	}
 }
 
-
 public class MatchItemController
 {
-	private Label _statusLabel;
-	private Label _scoreLabel;
+	private readonly Label _statusLabel;
+	private readonly Label _scoreLabel;
 	private MatchPreview _data;
-	public VisualElement Root { get; private set; } // Додано для перевірки "живучості" елемента
+	public VisualElement Root { get; private set; }
 	public int MatchId => _data.MatchId;
 
-	private Image homeLogoImage;
-	private Image awayLogoImage;
-
-	private Texture2D defaultImage;
+	private readonly Image homeLogoImage;
+	private readonly Image awayLogoImage;
+	private readonly Texture2D defaultImage;
 
 	public MatchItemController(VisualElement root, Texture2D defaultImage, MatchPreview data)
 	{
@@ -409,8 +424,8 @@ public class MatchItemController
 		awayLogoImage = root.Q<Image>("AwayLogoImage");
 		this.defaultImage = defaultImage;
 
-		root.Q<Label>("HomeClubLabel").text = data.HomeClubName ?? "Немає";
-		root.Q<Label>("AwayClubLabel").text = data.AwayClubName ?? "Немає";
+		root.Q<Label>("HomeClubLabel").text = data.HomeClubName ?? "РќРµРјР°С”";
+		root.Q<Label>("AwayClubLabel").text = data.AwayClubName ?? "РќРµРјР°С”";
 		root.Q<Label>("StartDateLabel").text = data.StartDate.ToLocalTime().ToString("HH:mm");
 
 		RefreshLogos();
@@ -427,15 +442,15 @@ public class MatchItemController
 	{
 		if (targetImage == null) return;
 
-		targetImage.image = null; // Скидаємо старе
+		targetImage.image = defaultImage;
 		if (!string.IsNullOrEmpty(url))
 		{
-			targetImage.userData = url; // Мітка для перевірки актуальності запиту
+			targetImage.userData = url;
 			LoadImageAsync(url, targetImage);
 		}
 		else
 		{
-			targetImage.image = defaultImage;
+			targetImage.userData = null;
 		}
 	}
 
@@ -448,15 +463,14 @@ public class MatchItemController
 
 			if (request.result == UnityWebRequest.Result.Success)
 			{
-				// Перевіряємо, чи цей Image все ще чекає цей URL (щоб не було "мерехтіння" при скролі)
 				if (target.userData != null && target.userData.ToString() == url)
 				{
 					target.image = DownloadHandlerTexture.GetContent(request);
 				}
-				else
-				{
-					target.image = defaultImage;
-				}
+			}
+			else
+			{
+				target.image = defaultImage;
 			}
 		}
 	}
@@ -465,6 +479,13 @@ public class MatchItemController
 
 	public void UpdateUI()
 	{
+		bool isLive = _data.MatchStatus == MatchStatus.FirstHalf
+			|| _data.MatchStatus == MatchStatus.HalfTime
+			|| _data.MatchStatus == MatchStatus.SecondHalf;
+
+		_statusLabel.EnableInClassList("match-status-active", isLive);
+		_statusLabel.EnableInClassList("match-status", !isLive);
+
 		if (_data.MatchStatus == MatchStatus.Scheduled)
 		{
 			_statusLabel.text = _data.MatchStatus.GetEnumDescription();
@@ -472,63 +493,25 @@ public class MatchItemController
 			return;
 		}
 
-		_scoreLabel.text = $"{_data.HomeGoalsCount} - {_data.AwayGoalsCount}";
+		_scoreLabel.text = _data.HomeGoalsCount.HasValue && _data.AwayGoalsCount.HasValue
+			? $"{_data.HomeGoalsCount.Value} - {_data.AwayGoalsCount.Value}"
+			: "-";
 
-		if (_data.MatchStatus == MatchStatus.Live)
+		_statusLabel.text = _data.MatchStatus switch
 		{
-			_statusLabel.text = CalculateMinute();
-		}
-		else
-		{
-			_statusLabel.text = _data.MatchStatus.GetEnumDescription();
-		}
+			MatchStatus.FirstHalf => FormatHalfMinute(_data.CurrentStatusChangedAt ?? _data.StartDate, baseMinute: 0, limitMinute: 45),
+			MatchStatus.SecondHalf => FormatHalfMinute(_data.CurrentStatusChangedAt ?? _data.StartDate.AddMinutes(60), baseMinute: 45, limitMinute: 90),
+			_ => _data.MatchStatus.GetEnumDescription()
+		};
 	}
 
-	private string CalculateMinute()
+	private static string FormatHalfMinute(DateTime halfStartTime, int baseMinute, int limitMinute)
 	{
-		DateTime now = DateTime.UtcNow;
+		int elapsed = Math.Max(1, (int)Math.Ceiling((DateTime.UtcNow - halfStartTime.ToUniversalTime()).TotalMinutes));
+		int currentMinute = baseMinute + elapsed;
 
-		DateTime startUtc = _data.StartDate.ToUniversalTime();
-
-		if (!_data.BreakInfo.HasValue)
-		{
-			int totalMinutes = (int)Math.Ceiling((now - startUtc).TotalMinutes);
-			return FormatMatchTime(totalMinutes, 45);
-		}
-
-		var info = _data.BreakInfo.Value;
-		DateTime breakStartUtc = info.BreakStart.Value.ToUniversalTime();
-
-		double minutesSinceBreakStart = (now - breakStartUtc).TotalMinutes;
-
-		if (minutesSinceBreakStart < 15)
-		{
-			return "Перерва";
-		}
-
-		int totalMinutesAfterBreak = (int)Math.Ceiling(minutesSinceBreakStart - 15);
-
-		int baseMinutes = 45 * info.TimeNumber.Value;
-
-		if (totalMinutesAfterBreak <= 45)
-		{
-			return $"{baseMinutes + totalMinutesAfterBreak}'";
-		}
-		else
-		{
-			int fullTime = baseMinutes + 45;
-			int addedMinute = totalMinutesAfterBreak - 45;
-			return $"{fullTime}+{addedMinute}'";
-		}
-	}
-
-	private string FormatMatchTime(int totalMinutes, int limit)
-	{
-		if (totalMinutes <= limit)
-		{
-			return $"{totalMinutes}'";
-		}
-		int added = totalMinutes - limit;
-		return $"{limit}+{added}'";
+		return currentMinute <= limitMinute
+			? $"{currentMinute}'"
+			: $"{limitMinute}+{currentMinute - limitMinute}'";
 	}
 }

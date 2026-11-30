@@ -1,9 +1,5 @@
-﻿using DTO;
+using DTO;
 using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
-using System;
-using System.Collections.Generic;
-using System.IO;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -18,10 +14,9 @@ namespace UIElements
 		private PagesContainer pagesContainer;
 		private PanelsContainer panelsContainer;
 
-		// Поля вводу
 		private TextField leagueNameInput;
+		private TextField leagueLogoInput;
 
-		// Кнопки та сповіщення
 		private Button saveButton;
 		private Button deleteButton;
 		private Button cancelButton;
@@ -34,8 +29,8 @@ namespace UIElements
 			pagesContainer = this.panel.visualTree.Q<PagesContainer>();
 			panelsContainer = this.panel.visualTree.Q<PanelsContainer>();
 
-			// Пошук елементів за іменами з вашої розмітки
 			leagueNameInput = this.Q<TextField>("LeagueNameField");
+			leagueLogoInput = this.Q<TextField>("LeagueLogoInput");
 
 			saveButton = this.Q<Button>("SaveLeagueButton");
 			deleteButton = this.Q<Button>("DeleteLeagueButton");
@@ -47,16 +42,13 @@ namespace UIElements
 		public override async void InitializeEntity(int entityId)
 		{
 			_currentLeagueId = entityId;
-			Debug.Log(_currentLeagueId + " fqfwqfwqfqwfqwfwq");
 			ClearState();
 
-			// Завантажуємо дані тренера
 			await LoadCurrentLeagueData(entityId);
 		}
 
 		private async Task LoadCurrentLeagueData(int id)
 		{
-			// Припускаємо, що ендпоіт такий самий за структурою, як у гравців
 			string url = $"https://localhost:7185/goalasso-football/leagues/full-info?leagueId={id}";
 			using UnityWebRequest request = UnityWebRequest.Get(url);
 
@@ -70,7 +62,18 @@ namespace UIElements
 
 			if (request.result == UnityWebRequest.Result.Success)
 			{
-				string leagueName = (string)JObject.Parse(request.downloadHandler.text)["name"];
+				var data = JsonConvert.DeserializeObject<LeagueGetDTO>(request.downloadHandler.text);
+				if (data != null)
+				{
+					if (leagueNameInput != null)
+					{
+						leagueNameInput.value = data.Name ?? string.Empty;
+					}
+					if (leagueLogoInput != null)
+					{
+						leagueLogoInput.value = data.LogoPhoto ?? string.Empty;
+					}
+				}
 			}
 			else
 			{
@@ -80,26 +83,30 @@ namespace UIElements
 
 		protected override void InitializeEvents()
 		{
-			saveButton.clicked += async () => {
+			saveButton.clicked += async () =>
+			{
 				if (AreFieldsValid()) await UpdateLeague();
 			};
 
-			// Кнопка деактивації
 			deleteButton.clicked += async () => await DeleteLeague();
 
-			// Кнопка скасування (повернення на попередню панель, наприклад, список тренерів або деталі)
-			cancelButton.clicked += () => {
-				panelsContainer.GoBack(); 
-			};
+			cancelButton.clicked += () => panelsContainer.GoBack();
 		}
 
 		private async Task UpdateLeague()
 		{
-			string url = $"https://localhost:7185/goalasso-football/leagues/update";
+			string url = "https://localhost:7185/goalasso-football/leagues/update";
 
-			string updateData = leagueNameInput.value;
+			string logo = string.IsNullOrWhiteSpace(leagueLogoInput?.value) ? null : leagueLogoInput.value.Trim();
 
-			string json = JsonConvert.SerializeObject(new { name = updateData });
+			var updateData = new
+			{
+				LeagueId = _currentLeagueId,
+				Name = leagueNameInput.value.Trim(),
+				Logo = logo
+			};
+
+			string json = JsonConvert.SerializeObject(updateData);
 
 			using (UnityWebRequest request = UnityWebRequest.Put(url, json))
 			{
@@ -109,9 +116,13 @@ namespace UIElements
 				await request.SendWebRequest();
 
 				if (request.result != UnityWebRequest.Result.Success)
+				{
 					pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text) ? request.error : request.downloadHandler.text);
+				}
 				else
+				{
 					pagesContainer.ShowSuccess("Дані ліги оновлено");
+				}
 			}
 		}
 
@@ -124,23 +135,30 @@ namespace UIElements
 				await request.SendWebRequest();
 
 				if (request.result != UnityWebRequest.Result.Success)
+				{
 					pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text) ? request.error : request.downloadHandler.text);
+				}
 				else
-					pagesContainer.ShowSuccess("Лігу деактивовано");
+				{
+					pagesContainer.ShowSuccess("Лігу видалено");
+					panelsContainer.GoBack(true);
+				}
 			}
 		}
 
 		private bool AreFieldsValid()
 		{
-			// Валідація ПІБ
-			if (leagueNameInput.text.Length < 3 || leagueNameInput.text.Length > 50)
+			string trimmedName = leagueNameInput.value?.Trim() ?? string.Empty;
+
+			if (trimmedName.Length < 3 || trimmedName.Length > 50)
 			{
 				pagesContainer.ShowError("Довжина назви ліги має бути від 3 до 50 символів");
 				return false;
 			}
-			if (!Regex.IsMatch(leagueNameInput.text, @"^[А-Яа-яІіЇїЄє '-]+$"))
+
+			if (!Regex.IsMatch(trimmedName, @"^[А-Яа-яІіЇїЄє0-9 '/-]+$"))
 			{
-				pagesContainer.ShowError("Ім'я ліги введено некоректно (дозволено лише кирилицю)");
+				pagesContainer.ShowError("Назву ліги введено некоректно");
 				return false;
 			}
 
@@ -152,6 +170,11 @@ namespace UIElements
 			if (leagueNameInput != null)
 			{
 				leagueNameInput.value = string.Empty;
+			}
+
+			if (leagueLogoInput != null)
+			{
+				leagueLogoInput.value = string.Empty;
 			}
 		}
 

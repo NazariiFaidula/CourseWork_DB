@@ -1,5 +1,5 @@
-﻿using System.Collections.Generic;
 using System;
+using System.Collections.Generic;
 
 namespace DTO
 {
@@ -16,9 +16,8 @@ namespace DTO
 		public MatchClubPreview? AwayClubPreview { get; set; }
 
 		public MatchStatus MatchStatus { get; set; }
-		public MatchType MatchType { get; set; }
 
-		public BreakInfo? BreakInfo { get; set; }
+		public DateTime? CurrentStatusChangedAt { get; set; }
 
 		public string StadiumName { get; set; }
 
@@ -30,6 +29,7 @@ namespace DTO
 		public int ClubId { get; set; }
 
 		public string ClubName { get; set; }
+
 		public string ClubLogo { get; set; }
 
 		public int? GoalsCount { get; set; }
@@ -52,6 +52,8 @@ namespace DTO
 		public string PlayerShirtName { get; set; }
 
 		public int PlayerNumber { get; set; }
+
+		public bool IsCaptain { get; set; }
 
 		public MatchPosition Position { get; set; }
 	}

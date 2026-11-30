@@ -1,13 +1,13 @@
-using System.Collections.Generic;
-using System.Threading.Tasks;
-using UnityEngine;
-using UnityEngine.UIElements;
 using DTO;
 using Newtonsoft.Json;
-using UnityEngine.Networking;
-using System;
-using System.Linq;
 using OMG.UI.DatePickerUITK;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using UnityEngine;
+using UnityEngine.Networking;
+using UnityEngine.UIElements;
 
 namespace UIElements
 {
@@ -47,8 +47,9 @@ namespace UIElements
 		public void SetSchedule(LeagueCreateRequest league)
 		{
 			_league = league;
-			_scheduledMatches = league.ApprovedMatches;
-			_scheduledMatches.Reverse();
+			_scheduledMatches = league.ApprovedMatches != null
+				? league.ApprovedMatches.AsEnumerable().Reverse().ToList()
+				: new List<ProposedMatchDTO>();
 			RefreshUI();
 		}
 
@@ -58,13 +59,11 @@ namespace UIElements
 
 			if (_scheduledMatches.Count == 0) return;
 
-			// Групуємо матчі по датах, щоб візуально відокремити тури (опціонально)
 			for (int i = 0; i < _scheduledMatches.Count; i++)
 			{
 				var match = _scheduledMatches[i];
 				var matchElement = ScheduledMatchContainer.CloneTree();
 
-				// Пошук елементів у шаблоні
 				var roundLabel = matchElement.Q<Label>("RoundLabel");
 				var homeLabel = matchElement.Q<Label>("HomeClubLabel");
 				var awayLabel = matchElement.Q<Label>("AwayClubLabel");
@@ -74,43 +73,61 @@ namespace UIElements
 				var hourField = matchElement.Q<IntegerField>("HourField");
 				var minuteField = matchElement.Q<IntegerField>("MinuteField");
 
-				// Заповнення даних
-				roundLabel.text = $"Тур {match.Round}";
+				roundLabel.text = $"РўСѓСЂ {match.Round}";
 				homeLabel.text = match.HomeClubName;
 				awayLabel.text = match.AwayClubName;
 
-				// Дата та час
-				dateLabel.text = match.MatchDate.ToString("dd.MM.yyyy");
-				hourField.value = match.MatchDate.Hour;
-				minuteField.value = match.MatchDate.Minute;
+				DateTime localDate = match.PlannedDate.ToLocalTime();
 
-				// Події для редагування дати
-				dateButton.clicked += () => {
-					datePicker.style.display = datePicker.style.display == DisplayStyle.Flex ? DisplayStyle.None : DisplayStyle.Flex;
+				dateLabel.text = localDate.ToString("dd.MM.yyyy");
+				datePicker.ClickAgainToDeselect = false;
+				datePicker.value = localDate.Date;
+				hourField.value = localDate.Hour;
+				minuteField.value = localDate.Minute;
+
+				dateButton.clicked += () =>
+				{
+					datePicker.style.display = datePicker.style.display == DisplayStyle.Flex
+						? DisplayStyle.None
+						: DisplayStyle.Flex;
 				};
 
-				datePicker.RegisterValueChangedCallback((newDate) => {
-					match.MatchDate = new DateTime(newDate.newValue.Value.Year, newDate.newValue.Value.Month, newDate.newValue.Value.Day, match.MatchDate.Hour, match.MatchDate.Minute, 0);
-					dateLabel.text = newDate.newValue.Value.ToString("dd.MM.yyyy");
+				datePicker.RegisterValueChangedCallback(newDate =>
+				{
+					if (!newDate.newValue.HasValue) return;
+
+					DateTime currentLocal = match.PlannedDate.ToLocalTime();
+					DateTime picked = newDate.newValue.Value;
+					DateTime updatedLocal = new DateTime(picked.Year, picked.Month, picked.Day, currentLocal.Hour, currentLocal.Minute, 0, DateTimeKind.Local);
+					match.PlannedDate = updatedLocal.ToUniversalTime();
+
+					dateLabel.text = updatedLocal.ToString("dd.MM.yyyy");
 					datePicker.style.display = DisplayStyle.None;
 				});
 
-				// Події для редагування часу
-				hourField.RegisterValueChangedCallback(evt => {
+				hourField.RegisterValueChangedCallback(evt =>
+				{
 					int h = Mathf.Clamp(evt.newValue, 0, 23);
 					hourField.SetValueWithoutNotify(h);
-					match.MatchDate = new DateTime(match.MatchDate.Year, match.MatchDate.Month, match.MatchDate.Day, h, match.MatchDate.Minute, 0);
+
+					DateTime currentLocal = match.PlannedDate.ToLocalTime();
+					DateTime updatedLocal = new DateTime(currentLocal.Year, currentLocal.Month, currentLocal.Day, h, currentLocal.Minute, 0, DateTimeKind.Local);
+					match.PlannedDate = updatedLocal.ToUniversalTime();
 				});
 
-				minuteField.RegisterValueChangedCallback(evt => {
+				minuteField.RegisterValueChangedCallback(evt =>
+				{
 					int m = Mathf.Clamp(evt.newValue, 0, 59);
 					minuteField.SetValueWithoutNotify(m);
-					match.MatchDate = new DateTime(match.MatchDate.Year, match.MatchDate.Month, match.MatchDate.Day, match.MatchDate.Hour, m, 0);
+
+					DateTime currentLocal = match.PlannedDate.ToLocalTime();
+					DateTime updatedLocal = new DateTime(currentLocal.Year, currentLocal.Month, currentLocal.Day, currentLocal.Hour, m, 0, DateTimeKind.Local);
+					match.PlannedDate = updatedLocal.ToUniversalTime();
 				});
 
 				matchesList.Add(matchElement);
 
-				if(i < _scheduledMatches.Count - 1)
+				if (i < _scheduledMatches.Count - 1)
 				{
 					matchesList.Add(Utils.CreateGap(GapDirection.Vertical, 20));
 				}
@@ -119,10 +136,15 @@ namespace UIElements
 
 		private async Task ConfirmSchedule()
 		{
-			// Використовуємо правильний URL для фінального створення ліги з розкладом
-			string url = "https://localhost:7185/goalasso-football/leagues/finalize-create-league";
+			if (_league == null || _league.ApprovedMatches == null || _league.ApprovedMatches.Count == 0)
+			{
+				pagesContainer.ShowError("Р РѕР·РєР»Р°Рґ РЅРµ СЃС„РѕСЂРјРѕРІР°РЅРѕ.");
+				return;
+			}
 
-			// На сервері цей метод очікує LeagueCreateDTO (назва, дати, ID клубів + затверджені матчі)
+			confirmButton.SetEnabled(false);
+
+			string url = "https://localhost:7185/goalasso-football/leagues/finalize-create-league";
 			string jsonData = JsonConvert.SerializeObject(_league);
 
 			using (UnityWebRequest request = new UnityWebRequest(url, "POST"))
@@ -132,7 +154,6 @@ namespace UIElements
 				request.downloadHandler = new DownloadHandlerBuffer();
 				request.SetRequestHeader("Content-Type", "application/json");
 
-				// Додаємо Bearer токен із PlayerPrefs
 				string token = PlayerPrefs.GetString("accessToken");
 				if (!string.IsNullOrEmpty(token))
 				{
@@ -144,30 +165,26 @@ namespace UIElements
 
 				if (request.result == UnityWebRequest.Result.Success)
 				{
-					// Повертаємось на головну сторінку або в список ліг
+					pagesContainer.ShowSuccess("Р›С–РіСѓ С‚Р° СЂРѕР·РєР»Р°Рґ СѓСЃРїС–С€РЅРѕ СЃС‚РІРѕСЂРµРЅРѕ");
 					panelsContainer.GoBack(true);
 				}
 				else
 				{
-					// Виводимо конкретну помилку валідації від сервера
-					pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text) ? request.error : request.downloadHandler.text);
+					pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text)
+						? request.error
+						: request.downloadHandler.text);
 				}
 			}
+
+			confirmButton.SetEnabled(true);
 		}
 
 		protected override void InitializeEvents()
 		{
-			cancelButton.clicked += () =>
-			{
-				panelsContainer.GoBack(false);
-			};
-
+			cancelButton.clicked += () => panelsContainer.GoBack(false);
 			confirmButton.clicked += async () => await ConfirmSchedule();
 		}
 
-		protected override void InitializeStateChildren()
-		{
-			
-		}
+		protected override void InitializeStateChildren() { }
 	}
 }

@@ -11,6 +11,10 @@
     --palette-success: rgb(0, 124, 0);
 }
 
+Label, Button, TextField, IntegerField, DropdownField {
+    --unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&guid=5611ee995e93b3648a168a9ff2ac5efe&type=3#Inter-Medium");
+}
+
 Image.black {
     --unity-image-tint-color: var(--palette-black);
 }
@@ -83,7 +87,7 @@ ScrollView.black, Button.black, .custom-element.black {
 
 VisualElement.dark-black,
 TextField.dark-black,
-ScrollView.dark-black, Button.dark-black, .custom-element.dark-black{
+ScrollView.dark-black, Button.dark-black, .custom-element.dark-black {
     background-color: var(--palette-dark-black);
 }
 
@@ -95,7 +99,7 @@ ScrollView.light-black, Button.light-black, .custom-element.light-black {
 
 VisualElement.yellow,
 TextField.yellow,
-ScrollView.yellow, Button.yellow, .custom-element.yellow{
+ScrollView.yellow, Button.yellow, .custom-element.yellow {
     background-color: var(--palette-yellow);
 }
 
@@ -123,17 +127,72 @@ ScrollView.grey, Button.grey, .custom-element.grey {
     background-color: var(--palette-grey);
 }
 
-Button
-{
+Button {
     border-width: 0px;
 }
+
+/* --- Єдина типографічна шкала --- */
+
+.panel-title {
+    font-size: 38px;
+    color: var(--palette-white);
+    --unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&guid=5611ee995e93b3648a168a9ff2ac5efe&type=3#Inter-Medium");
+    -unity-text-align: middle-left;
+    margin: 0;
+    padding: 0;
+}
+
+.section-title {
+    font-size: 28px;
+    color: var(--palette-white);
+    --unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&guid=5611ee995e93b3648a168a9ff2ac5efe&type=3#Inter-Medium");
+    -unity-text-align: middle-left;
+    margin: 0;
+    padding: 0;
+}
+
+.field-label {
+    font-size: 24px;
+    color: var(--palette-grey);
+    --unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&guid=5611ee995e93b3648a168a9ff2ac5efe&type=3#Inter-Medium");
+    -unity-text-align: middle-left;
+    margin: 0;
+    padding: 0;
+}
+
+.info-label {
+    font-size: 24px;
+    color: var(--palette-grey);
+    --unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&guid=5611ee995e93b3648a168a9ff2ac5efe&type=3#Inter-Medium");
+    -unity-text-align: middle-left;
+    margin: 0;
+    padding: 0;
+}
+
+.info-value {
+    font-size: 24px;
+    color: var(--palette-white);
+    --unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&guid=5611ee995e93b3648a168a9ff2ac5efe&type=3#Inter-Medium");
+    -unity-text-align: middle-left;
+    margin: 0;
+    padding: 0;
+}
+
+.info-card {
+    background-color: var(--palette-black);
+    border-radius: 20px;
+    padding: 20px;
+    flex-shrink: 0;
+}
+
+/* --- Пошук і навігація --- */
 
 .search > #unity-text-input {
     background-color: rgba(0, 0, 0, 0);
     border-width: 0;
     border-radius: 0;
     border-color: rgba(0, 0, 0, 0);
-    font-size: 25px;
+    font-size: 24px;
     color: var(--palette-white);
     padding: 0;
 }
@@ -145,6 +204,11 @@ Button
 .custom-button > Label {
     --unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&guid=5611ee995e93b3648a168a9ff2ac5efe&type=3#Inter-Medium");
     color: var(--palette-white);
+    font-size: 34px;
+    -unity-text-align: middle-left;
+    flex-grow: 1;
+    margin: 0;
+    padding: 0;
 }
 
 .custom-button-active > Image {
@@ -155,14 +219,21 @@ Button
     color: var(--palette-yellow);
     -unity-font-style: bold;
     --unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Bold.ttf?fileID=12800000&guid=956e7e60985b8f846ab4254b4ab4ca2a&type=3#Inter-Bold");
+    font-size: 34px;
+    -unity-text-align: middle-left;
+    flex-grow: 1;
+    margin: 0;
+    padding: 0;
 }
+
+/* --- Вкладки / фільтри --- */
 
 VisualElement.tab {
     margin: 0;
-    padding: 10px 25px 10px 25px;
+    padding: 10px 22px 10px 22px;
     border-radius: 10px;
-    font-size: 30px;
-    -unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&guid=5611ee995e93b3648a168a9ff2ac5efe&type=3#Inter-Medium");
+    font-size: 25px;
+    --unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&guid=5611ee995e93b3648a168a9ff2ac5efe&type=3#Inter-Medium");
     -unity-text-align: middle-left;
     background-color: var(--palette-light-black);
     color: var(--palette-white);
@@ -174,29 +245,46 @@ VisualElement.tab:active {
 
 Button.tab {
     margin: 0;
-    padding: 10px 25px 10px 25px;
+    padding: 10px 22px 10px 22px;
     border-radius: 10px;
-    font-size: 30px;
-    -unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&guid=5611ee995e93b3648a168a9ff2ac5efe&type=3#Inter-Medium");
-    -unity-text-align: middle-left;
+    font-size: 25px;
+    --unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&guid=5611ee995e93b3648a168a9ff2ac5efe&type=3#Inter-Medium");
+    -unity-text-align: middle-center;
     background-color: var(--palette-light-black);
     color: var(--palette-white);
     border-width: 0;
 }
 
-.tab-active
-{
+.tab > Label {
+    color: var(--palette-white);
+    font-size: 25px;
     margin: 0;
-    padding: 10px 25px 10px 25px;
+    padding: 0;
+}
+
+.tab-active {
+    margin: 0;
+    padding: 10px 22px 10px 22px;
     border-radius: 10px;
-    font-size: 30px;
-    -unity-text-align: middle-left;
+    font-size: 25px;
+    -unity-text-align: middle-center;
     background-color: var(--palette-light-black);
     border-width: 0;
     color: var(--palette-yellow);
     -unity-font-style: bold;
     --unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Bold.ttf?fileID=12800000&guid=956e7e60985b8f846ab4254b4ab4ca2a&type=3#Inter-Bold");
 }
+
+.tab-active > Label {
+    color: var(--palette-yellow);
+    font-size: 25px;
+    -unity-font-style: bold;
+    --unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Bold.ttf?fileID=12800000&guid=956e7e60985b8f846ab4254b4ab4ca2a&type=3#Inter-Bold");
+    margin: 0;
+    padding: 0;
+}
+
+/* --- Скролери та таблиці --- */
 
 Scroller > RepeatButton {
     display: none;
@@ -210,71 +298,103 @@ Scroller {
     margin-left: 20px;
 }
 
-MultiColumnListView
-{
+MultiColumnListView {
     background-color: var(--palette-light-black);
     border-radius: 20px;
     color: var(--palette-white);
 }
 
-MultiColumnListView Label
-{
+MultiColumnListView Label {
     flex-grow: 1;
     margin: 0;
     padding: 0;
     -unity-text-align: middle-center;
-    -unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&guid=5611ee995e93b3648a168a9ff2ac5efe&type=3#Inter-Medium");
-    font-size: 20px;
+    --unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&guid=5611ee995e93b3648a168a9ff2ac5efe&type=3#Inter-Medium");
+    font-size: 21px;
 }
 
-MultiColumnListView Label.left
-{
+MultiColumnListView Label.left {
     -unity-text-align: middle-left;
 }
 
-.unity-multi-column-header__column__default-content
-{
+.unity-multi-column-header__column__default-content {
     padding: 0;
 }
 
-.unity-multi-column-header__column, .unity-multi-column-view__header-container
-{
+.unity-multi-column-header__column, .unity-multi-column-view__header-container {
     background-color: transparent;
     border-width: 0;
 }
 
-.unity-multi-column-view__row-container:hover
-{
+.unity-multi-column-view__row-container:hover {
     background-color: transparent;
 }
 
-.nameContainer
-{
+.nameContainer {
     flex-direction: row;
     flex-shrink: 1;
     flex-grow: 1;
 }
 
-.unity-multi-column-header__column__content-container, .unity-multi-column-view__cell
-{
+.unity-multi-column-header__column__content-container, .unity-multi-column-view__cell {
     margin: 0;
     padding: 5px;
 }
 
-.nameContainer > Image
-{
+.nameContainer > Image {
     flex-shrink: 0;
     flex-grow: 0;
 }
 
-.nameContainer > VisualElement
-{
+.nameContainer > VisualElement {
     flex-grow: 0;
     flex-shrink: 0;
     height: 100%;
     width: 5px;
 }
 
+.table-header {
+    flex-direction: row;
+    padding: 12px 10px;
+    background-color: rgba(255, 255, 255, 0.08);
+    border-radius: 10px 10px 0 0;
+    align-items: center;
+    margin: 0;
+}
+
+.table-header Label {
+    font-size: 21px;
+    color: var(--palette-grey);
+    -unity-font-style: bold;
+    margin: 0;
+    padding: 0;
+}
+
+.table-row {
+    flex-direction: row;
+    align-items: center;
+    padding: 12px 10px;
+    border-bottom-width: 1px;
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+    margin: 0;
+}
+
+.table-row Label {
+    font-size: 21px;
+    margin: 0;
+    padding: 0;
+}
+
+.standingRow Label {
+    font-size: 21px;
+}
+
+#FieldPlayersTable Label,
+#GoalkeepersTable Label {
+    font-size: 21px;
+}
+
+/* --- Поля вводу та випадаючі списки --- */
 
 .my-input-field {
     background-color: var(--palette-light-black);
@@ -284,30 +404,100 @@ MultiColumnListView Label.left
     border-radius: 15px;
     padding-left: 15px;
     padding-right: 15px;
-    -unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&guid=5611ee995e93b3648a168a9ff2ac5efe&type=3#Inter-Medium");
+    height: 55px;
+    min-height: 55px;
+    font-size: 24px;
+    justify-content: center;
+    margin: 0;
+    --unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&guid=5611ee995e93b3648a168a9ff2ac5efe&type=3#Inter-Medium");
 }
 
-.my-input-field > .unity-text-field__input, .my-input-field > .unity-integer-field__input {
+.my-input-field > .unity-text-field__input,
+.my-input-field > .unity-integer-field__input {
     background-color: transparent;
     border-width: 0;
     color: var(--palette-white);
+    font-size: 24px;
     padding: 0;
     -unity-text-align: middle-left;
 }
 
-.my-input-field > .unity-popup-field__input {
+.my-input-field > .unity-popup-field__input,
+.my-input-field > .unity-base-popup-field__input {
     background-color: transparent;
     border-width: 0;
     color: var(--palette-white);
+    font-size: 24px;
     padding: 0;
+    align-items: center;
 }
+
+.my-input-field .unity-base-popup-field__text {
+    color: var(--palette-white);
+    font-size: 24px;
+    -unity-text-align: middle-left;
+}
+
+.my-input-field .unity-base-popup-field__arrow {
+    --unity-background-image-tint-color: var(--palette-white);
+    -unity-background-image-tint-color: var(--palette-white);
+}
+
+.compact-input-field {
+    height: 45px;
+    min-height: 45px;
+    font-size: 21px;
+    padding-left: 12px;
+    padding-right: 12px;
+    border-radius: 10px;
+}
+
+.compact-input-field > .unity-text-field__input,
+.compact-input-field > .unity-integer-field__input,
+.compact-input-field > .unity-popup-field__input,
+.compact-input-field > .unity-base-popup-field__input,
+.compact-input-field .unity-base-popup-field__text {
+    font-size: 21px;
+}
+
+.autocomplete-list {
+    display: none;
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: auto;
+    max-height: 220px;
+    background-color: var(--palette-light-black);
+    border-width: 1px;
+    border-color: rgb(70, 70, 70);
+    border-radius: 15px;
+    z-index: 100;
+    overflow: hidden;
+    min-height: auto;
+    -unity-text-align: middle-left;
+}
+
+.autocomplete-list Label {
+    font-size: 22px;
+    color: var(--palette-white);
+    padding-left: 15px;
+    -unity-text-align: middle-left;
+}
+
+/* --- Кнопки --- */
 
 .my-button {
     border-width: 0;
     border-radius: 15px;
-    -unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&guid=5611ee995e93b3648a168a9ff2ac5efe&type=3#Inter-Medium");
+    height: 55px;
+    min-height: 55px;
+    font-size: 24px;
+    padding-left: 25px;
+    padding-right: 25px;
+    --unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&guid=5611ee995e93b3648a168a9ff2ac5efe&type=3#Inter-Medium");
     transition-duration: 0.15s;
     -unity-font-style: bold;
+    margin: 0;
 }
 
 .my-button:hover {
@@ -328,6 +518,66 @@ MultiColumnListView Label.left
     color: var(--palette-white);
 }
 
+.my-button.red,
+.danger-btn {
+    background-color: var(--palette-red);
+    color: var(--palette-white);
+}
+
+.header-action-btn {
+    flex-grow: 0;
+    flex-shrink: 0;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    padding: 10px 22px;
+    min-height: 50px;
+    background-color: var(--palette-light-black);
+    color: var(--palette-white);
+    font-size: 24px;
+    --unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&guid=5611ee995e93b3648a168a9ff2ac5efe&type=3#Inter-Medium");
+    margin: 0;
+}
+
+.header-action-btn > Label {
+    font-size: 24px;
+    color: var(--palette-white);
+    margin: 0;
+    padding: 0;
+}
+
+.header-action-btn:hover {
+    opacity: 0.8;
+}
+
+.date-picker-btn {
+    flex-grow: 0;
+    flex-shrink: 0;
+    flex-direction: row;
+    align-items: center;
+    height: 55px;
+    border-radius: 15px;
+    padding: 0 20px;
+    margin: 0;
+    border-width: 1px;
+    border-color: var(--palette-white);
+    background-color: var(--palette-light-black);
+}
+
+.date-picker-btn > Image {
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+}
+
+.date-picker-btn > Label {
+    font-size: 24px;
+    color: var(--palette-white);
+    padding: 0;
+    margin: 0;
+}
+
 .unity-text-field__input {
     --unity-cursor-color: var(--palette-white);
 }
@@ -336,83 +586,110 @@ MultiColumnListView Label.left
     flex-direction: row;
     align-items: center;
     position: relative;
-    height: 50px;
+    height: 55px;
 }
 
 .eye-button {
     position: absolute;
-    right: 10px;
+    right: 12px;
     width: 30px;
     height: 30px;
     background-color: rgba(0, 0, 0, 0);
     border-width: 0;
     margin: 0;
     padding: 0;
-    background-image: url("project://database/Assets/UI/Images/Eye-Off.png?fileID=2800000&amp;guid=96e78a9de732cee4886f4d94ff1046d1&amp;type=3#Eye-Off");
+    background-image: url("project://database/Assets/UI/Images/Eye-Off.png?fileID=2800000&guid=96e78a9de732cee4886f4d94ff1046d1&type=3#Eye-Off");
 }
 
 .eye-button-active {
     position: absolute;
-    right: 10px;
+    right: 12px;
     width: 30px;
     height: 30px;
     background-color: rgba(0, 0, 0, 0);
     border-width: 0;
     margin: 0;
     padding: 0;
-    background-image: url("project://database/Assets/UI/Images/Eye-On.png?fileID=2800000&amp;guid=285ec1c4041852741a7f36147b12edf2&amp;type=3#Eye-On");
+    background-image: url("project://database/Assets/UI/Images/Eye-On.png?fileID=2800000&guid=285ec1c4041852741a7f36147b12edf2&type=3#Eye-On");
 }
 
 .password-container > .my-input-field > .unity-text-field__input {
-    padding-right: 35px; 
+    padding-right: 40px;
 }
 
-.match-status
-{
+/* --- Статуси матчів та аукціонів --- */
+
+.match-status {
     color: var(--palette-white);
     --unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&guid=5611ee995e93b3648a168a9ff2ac5efe&type=3#Inter-Medium");
 }
 
-.match-status-active
-{
+.match-status-active {
     color: var(--palette-yellow);
     --unity-font-definition: url("project://database/Assets/UI/Fonts/Inter/Inter-Bold.ttf?fileID=12800000&guid=956e7e60985b8f846ab4254b4ab4ca2a&type=3#Inter-Bold");
 }
 
-.home
-{
-    flex-direction: row;
-}
-
-.away
-{
-    flex-direction: row-reverse;
-}
-
-.my-list-view .unity-list-view__item
-{
-    background-color: transparent;
-}
-
-.time-input-field .unity-base-field__input
-{
+.status-badge {
+    font-size: 21px;
+    padding: 4px 12px;
+    border-radius: 8px;
+    background-color: var(--palette-dark-black);
+    -unity-font-style: bold;
     -unity-text-align: middle-center;
 }
 
-.status-container.error
-{
+.status-active {
+    color: var(--palette-yellow);
+}
+
+.status-pending {
+    color: var(--palette-orange);
+}
+
+.status-approved {
+    color: rgb(110, 210, 120);
+}
+
+.status-completed {
+    color: var(--palette-white);
+}
+
+.status-cancelled {
+    color: var(--palette-red);
+}
+
+.home {
+    flex-direction: row;
+}
+
+.away {
+    flex-direction: row-reverse;
+}
+
+.my-list-view .unity-list-view__item {
+    background-color: transparent;
+}
+
+.time-input-field .unity-base-field__input {
+    -unity-text-align: middle-center;
+}
+
+.status-container.error {
     color: var(--palette-white);
     background-color: var(--palette-error);
 }
 
-.status-container.success
-{
+.status-container.success {
     color: var(--palette-white);
     background-color: var(--palette-success);
 }
 
-.my-list #unity-content-container
-{
+.status-container Label {
+    font-size: 24px;
+    color: var(--palette-white);
+}
+
+.my-list #unity-content-container {
     flex-direction: column-reverse;
-    justify-contnt: flex-end;
+    justify-content: flex-end;
 }

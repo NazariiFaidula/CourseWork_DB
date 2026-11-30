@@ -1,0 +1,7 @@
+<ui:UXML xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" noNamespaceSchemaLocation="../../../UIElementsSchema/UIElements.xsd" editor-extension-mode="False">
+    <ui:Button name="ClubPlayerContainer" class="light-black" style="flex-grow: 0; flex-shrink: 0; width: 100%; border-radius: 15px; flex-direction: row; justify-content: space-between; align-items: center; padding: 15px 20px; margin: 0;">
+        <ui:Label text="Іван Іваненко" name="PlayerNameLabel" class="white" style="flex: 3; font-size: 23px; -unity-text-align: middle-left; margin: 0; padding: 0; text-overflow: ellipsis; overflow: hidden;"/>
+        <ui:VisualElement name="Gap" style="width: 15px; flex-shrink: 0;"/>
+        <ui:Label text="Нападник" name="PlayerPositionLabel" class="grey" style="flex: 1.5; font-size: 22px; -unity-text-align: middle-right; margin: 0; padding: 0;"/>
+    </ui:Button>
+</ui:UXML>

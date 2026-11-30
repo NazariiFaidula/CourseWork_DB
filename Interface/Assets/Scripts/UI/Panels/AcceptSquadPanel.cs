@@ -1,6 +1,5 @@
 using DTO;
 using Newtonsoft.Json;
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -18,7 +17,7 @@ namespace UIElements
 		public MatchPosition Position { get; set; }
 		public int MatchId { get; set; }
 		public string MatchName { get; set; }
-		public PlayerStatus PlayerStatus { get; set; }
+		public SquadPlayerStatus PlayerStatus { get; set; }
 	}
 
 	[UxmlElement]
@@ -49,11 +48,9 @@ namespace UIElements
 			ClearState();
 
 			var allRequests = await FetchPendingRequests();
-
 			if (allRequests != null)
 			{
-				// Показуємо тільки ті, що "У розгляді" або "Відхилені"
-				_pendingRequests = allRequests.Where(r => r.PlayerStatus != PlayerStatus.Accepted).ToList();
+				_pendingRequests = allRequests.Where(r => r.PlayerStatus != SquadPlayerStatus.Accepted).ToList();
 				RefreshUI();
 			}
 		}
@@ -62,6 +59,7 @@ namespace UIElements
 		{
 			_pendingRequests?.Clear();
 			pendingPlayersList?.Clear();
+			confirmButton?.SetEnabled(false);
 		}
 
 		private void RefreshUI()
@@ -70,7 +68,15 @@ namespace UIElements
 
 			if (_pendingRequests.Count == 0)
 			{
-				var emptyLabel = new Label("Немає заявок для розгляду.") { style = { fontSize = 20, marginTop = 20, unityTextAlign = TextAnchor.MiddleCenter } };
+				var emptyLabel = new Label("РќРµРјР°С” Р·Р°СЏРІРѕРє РґР»СЏ СЂРѕР·РіР»СЏРґСѓ.")
+				{
+					style =
+					{
+						fontSize = 20,
+						marginTop = 20,
+						unityTextAlign = TextAnchor.MiddleCenter
+					}
+				};
 				emptyLabel.AddToClassList("white");
 				pendingPlayersList.Add(emptyLabel);
 				confirmButton.SetEnabled(false);
@@ -93,30 +99,29 @@ namespace UIElements
 			if (labels.Count >= 3)
 			{
 				labels[0].text = request.PlayerName;
-				labels[1].text = Enums.GetEnumDescription(request.Position); // Або напишіть розширення для перекладу
+				labels[1].text = request.Position.GetEnumDescription();
 				labels[2].text = request.MatchName;
 			}
 
 			var decisionDropdown = row.Q<DropdownField>("DecisionDropdown");
+			if (decisionDropdown == null) return;
 
-			// Початкове значення з enum
-			if (request.PlayerStatus == PlayerStatus.InReview) decisionDropdown.value = "У розгляді";
-			else if (request.PlayerStatus == PlayerStatus.Rejected) decisionDropdown.value = "Не підтверджений";
-			else decisionDropdown.value = "Підтверджений";
+			decisionDropdown.value = request.PlayerStatus switch
+			{
+				SquadPlayerStatus.InReview => "РЈ СЂРѕР·РіР»СЏРґС–",
+				SquadPlayerStatus.Rejected => "РќРµ РїС–РґС‚РІРµСЂРґР¶РµРЅРёР№",
+				_ => "РџС–РґС‚РІРµСЂРґР¶РµРЅРёР№"
+			};
 
-			decisionDropdown.RegisterValueChangedCallback(evt => {
-				switch (evt.newValue)
+			decisionDropdown.RegisterValueChangedCallback(evt =>
+			{
+				request.PlayerStatus = evt.newValue switch
 				{
-					case "У розгляді":
-						request.PlayerStatus = PlayerStatus.InReview;
-						break;
-					case "Підтверджений":
-						request.PlayerStatus = PlayerStatus.Accepted;
-						break;
-					case "Не підтверджений":
-						request.PlayerStatus = PlayerStatus.Rejected;
-						break;
-				}
+					"РЈ СЂРѕР·РіР»СЏРґС–" => SquadPlayerStatus.InReview,
+					"РџС–РґС‚РІРµСЂРґР¶РµРЅРёР№" => SquadPlayerStatus.Accepted,
+					"РќРµ РїС–РґС‚РІРµСЂРґР¶РµРЅРёР№" => SquadPlayerStatus.Rejected,
+					_ => request.PlayerStatus
+				};
 			});
 
 			pendingPlayersList.Add(row);
@@ -124,17 +129,15 @@ namespace UIElements
 
 		private async Task SubmitDecisions()
 		{
-			confirmButton.SetEnabled(false);
-
-			// Для прикладу відправляємо всі, або можна фільтрувати лише змінені
 			if (_pendingRequests.Count == 0) return;
+
+			confirmButton.SetEnabled(false);
 
 			string url = "https://localhost:7185/goalasso-football/matches/review-squads";
 			string jsonData = JsonConvert.SerializeObject(_pendingRequests);
 
 			using (UnityWebRequest request = UnityWebRequest.Post(url, jsonData, "application/json"))
 			{
-				// Додаємо Bearer токен із PlayerPrefs
 				string token = PlayerPrefs.GetString("accessToken");
 				if (!string.IsNullOrEmpty(token))
 				{
@@ -146,12 +149,11 @@ namespace UIElements
 
 				if (request.result == UnityWebRequest.Result.Success)
 				{
+					pagesContainer.ShowSuccess("Р’Р°С€ РІРёР±С–СЂ СѓСЃРїС–С€РЅРѕ РїС–РґС‚РІРµСЂРґР¶РµРЅРѕ");
 					InitializeStateChildren();
-					pagesContainer.ShowSuccess("Ваш вибір успішно підвтерджено");
 				}
 				else
 				{
-					Debug.Log(request.downloadHandler.text);
 					pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text) ? request.error : request.downloadHandler.text);
 					confirmButton.SetEnabled(true);
 				}
@@ -160,11 +162,10 @@ namespace UIElements
 
 		private async Task<List<PendingSquadRequestDTO>> FetchPendingRequests()
 		{
-			string url = $"https://localhost:7185/goalasso-football/matches/pending-squads";
+			string url = "https://localhost:7185/goalasso-football/matches/pending-squads";
 
 			using (UnityWebRequest request = UnityWebRequest.Get(url))
 			{
-				// Додаємо Bearer токен із PlayerPrefs
 				string token = PlayerPrefs.GetString("accessToken");
 				if (!string.IsNullOrEmpty(token))
 				{
@@ -176,11 +177,10 @@ namespace UIElements
 
 				if (request.result == UnityWebRequest.Result.Success)
 				{
-					Debug.Log(request.downloadHandler.text);
 					return JsonConvert.DeserializeObject<List<PendingSquadRequestDTO>>(request.downloadHandler.text);
 				}
 
-				Debug.LogError($"Помилка завантаження заявок: {request.error}");
+				pagesContainer?.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text) ? request.error : request.downloadHandler.text);
 				return new List<PendingSquadRequestDTO>();
 			}
 		}

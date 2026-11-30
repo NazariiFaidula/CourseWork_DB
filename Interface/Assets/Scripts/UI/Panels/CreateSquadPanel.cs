@@ -10,11 +10,11 @@ using UnityEngine.UIElements;
 
 namespace UIElements
 {
-	// Тимчасові DTO для прикладу (замініть на ваші реальні класи)
 	public class PlayerPreviewDTO
 	{
 		public int PlayerId { get; set; }
 		public string PlayerName { get; set; }
+		public PlayerPosition Position { get; set; }
 	}
 
 	public class SquadMemberModel
@@ -25,10 +25,10 @@ namespace UIElements
 		public MatchPosition Position { get; set; }
 		public bool IsStarting { get; set; } = true;
 		public bool IsCaptain { get; set; } = false;
-
-		public PlayerStatus PlayerStatus { get; set; }
+		public SquadPlayerStatus PlayerStatus { get; set; }
 	}
 
+	// Р—Р°Р»РёС€РµРЅРѕ С‚РёРјС‡Р°СЃРѕРІРѕ РґР»СЏ СЃСѓРјС–СЃРЅРѕСЃС‚С– Р· AcceptSquadPanel РґРѕ РЅР°СЃС‚СѓРїРЅРѕРіРѕ РѕРЅРѕРІР»РµРЅРЅСЏ
 	public enum PlayerStatus
 	{
 		InReview,
@@ -42,14 +42,12 @@ namespace UIElements
 		[UxmlAttribute] public VisualTreeAsset SquadRowTemplate { get; set; }
 
 		private TextField playerSearchField;
-		// Змінюємо тип на ListView для ефективної роботи зі списками
 		private ListView playerResultList;
 		private ScrollView squadList;
 		private Button submitSquadButton;
+		private Label captainWarningLabel;
 
-		// Списки даних
 		private List<PlayerPreviewDTO> _allClubPlayers = new List<PlayerPreviewDTO>();
-		// Список для результатів пошуку (те, що бачить ListView)
 		private List<PlayerPreviewDTO> _filteredPlayers = new List<PlayerPreviewDTO>();
 		private List<SquadMemberModel> _currentSquad = new List<SquadMemberModel>();
 
@@ -65,21 +63,20 @@ namespace UIElements
 			base.InitializeOnce();
 
 			panelsContainer = this.panel.visualTree.Q<PanelsContainer>();
-
 			pagesContainer = this.panel.visualTree.Q<PagesContainer>();
 
 			playerSearchField = this.Q<TextField>("PlayerSearchField");
-			playerResultList = this.Q<ListView>("PlayerResultList"); // Має бути ListView в UXML
+			playerResultList = this.Q<ListView>("PlayerResultList");
 			squadList = this.Q<ScrollView>("SquadList");
 			submitSquadButton = this.Q<Button>("SubmitSquadButton");
 			cancelButton = this.Q<Button>("CancelButton");
 
+			CreateCaptainWarningLabel();
+
 			playerResultList.fixedItemHeight = 45;
 
-			// --- НАЛАШТУВАННЯ LISTVIEW (як у CreateClubPanel) ---
-
-			// 1. Створення елемента списку
-			playerResultList.makeItem = () => {
+			playerResultList.makeItem = () =>
+			{
 				var label = new Label();
 				label.style.paddingLeft = 15;
 				label.style.paddingRight = 15;
@@ -90,25 +87,23 @@ namespace UIElements
 				return label;
 			};
 
-			// 2. Прив'язка даних до елемента
-			playerResultList.bindItem = (element, i) => {
+			playerResultList.bindItem = (element, i) =>
+			{
 				if (i < _filteredPlayers.Count)
 				{
 					(element as Label).text = _filteredPlayers[i].PlayerName;
 				}
 			};
 
-			// 3. Джерело даних
 			playerResultList.itemsSource = _filteredPlayers;
 
-			// 4. Логіка вибору гравця
-			playerResultList.selectionChanged += (objects) => {
+			playerResultList.selectionChanged += (objects) =>
+			{
 				var selectedPlayer = objects.FirstOrDefault() as PlayerPreviewDTO;
 				if (selectedPlayer != null)
 				{
 					AddPlayerToSquad(selectedPlayer);
 
-					// Очищаємо пошук після вибору
 					playerSearchField.value = string.Empty;
 					playerResultList.style.display = DisplayStyle.None;
 					playerResultList.ClearSelection();
@@ -118,7 +113,40 @@ namespace UIElements
 			InitializeEvents();
 		}
 
-		// Оновлений метод фільтрації
+		private void CreateCaptainWarningLabel()
+		{
+			captainWarningLabel = new Label("РЈРІР°РіР°: РєР°РїС–С‚Р°РЅР° РЅРµ РІРёР±СЂР°РЅРѕ. РџРѕРєРё РјР°С‚С‡ РЅРµ РїРѕС‡Р°РІСЃСЏ, РІРё С‰Рµ РјРѕР¶РµС‚Рµ РїСЂРёР·РЅР°С‡РёС‚Рё РєР°РїС–С‚Р°РЅР°; С–РЅР°РєС€Рµ РїРµСЂРµРґ СЃС‚Р°СЂС‚РѕРј РіСЂРё Р№РѕРіРѕ Р±СѓРґРµ РѕР±СЂР°РЅРѕ СЂР°РЅРґРѕРјРЅРѕ.");
+			captainWarningLabel.AddToClassList("orange");
+			captainWarningLabel.style.fontSize = 20;
+			captainWarningLabel.style.whiteSpace = WhiteSpace.Normal;
+			captainWarningLabel.style.marginTop = 8;
+			captainWarningLabel.style.marginBottom = 8;
+			captainWarningLabel.style.display = DisplayStyle.None;
+
+			var footer = this.Q<VisualElement>("FooterContainer");
+			if (footer != null)
+			{
+				int footerIndex = this.IndexOf(footer);
+				if (footerIndex >= 0)
+				{
+					// РЈ CreateSquadPanel РІРёРєРѕСЂРёСЃС‚РѕРІСѓС”С‚СЊСЃСЏ flex-direction: column-reverse,
+					// С‚РѕРјСѓ С–РЅРґРµРєСЃ РїС–СЃР»СЏ FooterContainer РІС–Р·СѓР°Р»СЊРЅРѕ СЂРѕР·РјС–С‰СѓС”С‚СЊСЃСЏ РЅР°Рґ РЅРёРј
+					this.Insert(footerIndex + 1, captainWarningLabel);
+					return;
+				}
+			}
+
+			this.Add(captainWarningLabel);
+		}
+
+		private void UpdateCaptainWarning()
+		{
+			if (captainWarningLabel == null) return;
+
+			bool hasCaptain = _currentSquad != null && _currentSquad.Any(m => m.IsStarting && m.IsCaptain);
+			captainWarningLabel.style.display = hasCaptain ? DisplayStyle.None : DisplayStyle.Flex;
+		}
+
 		private void FilterPlayers(string searchTerm)
 		{
 			_filteredPlayers.Clear();
@@ -129,10 +157,9 @@ namespace UIElements
 				return;
 			}
 
-			// Логіка: Фільтруємо за іменем + виключаємо тих, чий Id вже є у _currentSquad
 			var matches = _allClubPlayers
 				.Where(p => p.PlayerName.Contains(searchTerm, StringComparison.OrdinalIgnoreCase))
-				.Where(p => !_currentSquad.Any(s => s.PlayerId == p.PlayerId)) // Ось цей рядок
+				.Where(p => !_currentSquad.Any(s => s.PlayerId == p.PlayerId))
 				.ToList();
 
 			if (matches.Count > 0)
@@ -150,22 +177,28 @@ namespace UIElements
 
 		public override async void InitializeEntity(int entityId)
 		{
-			currentClubId = Utils.CoachStaticDTO.ClubId;
+			if (Utils.CoachStaticDTO == null || !Utils.CoachStaticDTO.ClubId.HasValue)
+			{
+				pagesContainer?.ShowError("РўСЂРµРЅРµСЂ РЅРµ РѕС‡РѕР»СЋС” Р¶РѕРґРЅРѕРіРѕ Р°РєС‚РёРІРЅРѕРіРѕ РєР»СѓР±Сѓ.");
+				panelsContainer?.GoBack();
+				return;
+			}
+
+			currentClubId = Utils.CoachStaticDTO.ClubId.Value;
 			currentMatchId = entityId;
 
 			ClearState();
 
-			// 1. Завантажуємо всіх гравців клубу для пошуку
 			_allClubPlayers = await FetchClubPlayers(currentClubId);
 
-			// 2. Завантажуємо вже існуючу заявку на цей матч (якщо є)
 			var existingSquad = await FetchExistingSquad(currentMatchId);
-
 			if (existingSquad != null && existingSquad.Count > 0)
 			{
 				_currentSquad = existingSquad;
 				RefreshSquadUI();
 			}
+
+			UpdateCaptainWarning();
 		}
 
 		public override void ClearState()
@@ -174,30 +207,44 @@ namespace UIElements
 
 			_filteredPlayers.Clear();
 			playerResultList?.Rebuild();
-			if(playerResultList != null)
+			if (playerResultList != null)
 			{
 				playerResultList.style.display = DisplayStyle.None;
 			}
 
 			squadList?.Clear();
 			_currentSquad?.Clear();
+
+			if (captainWarningLabel != null)
+			{
+				captainWarningLabel.style.display = DisplayStyle.None;
+			}
 		}
 
 		private void AddPlayerToSquad(PlayerPreviewDTO player)
 		{
+			int nextNumber = Enumerable.Range(1, 99)
+				.FirstOrDefault(n => !_currentSquad.Any(m => m.ShirtNumber == n));
+			if (nextNumber == 0) nextNumber = 1;
+
+			MatchPosition defaultPos = player.Position == PlayerPosition.Goalkeeper
+				? MatchPosition.GK
+				: MatchPosition.CM;
+
 			var newMember = new SquadMemberModel
 			{
 				PlayerId = player.PlayerId,
 				PlayerName = player.PlayerName,
-				Position = MatchPosition.CM, // Дефолтна позиція
+				Position = defaultPos,
 				IsStarting = true,
 				IsCaptain = false,
-				ShirtNumber = 1,
-				PlayerStatus = 0 // "В розгляді" за замовчуванням для нових
+				ShirtNumber = nextNumber,
+				PlayerStatus = SquadPlayerStatus.InReview
 			};
 
 			_currentSquad.Add(newMember);
 			RenderSquadRow(newMember);
+			UpdateCaptainWarning();
 		}
 
 		private void RefreshSquadUI()
@@ -207,14 +254,14 @@ namespace UIElements
 			{
 				RenderSquadRow(member);
 			}
+			UpdateCaptainWarning();
 		}
 
 		private void RenderSquadRow(SquadMemberModel member)
 		{
 			var row = SquadRowTemplate.Instantiate();
 
-			// Знаходимо всі UI елементи рядка
-			var nameLabel = row.Q<Label>(null, "white"); // Перший білий Label - ім'я
+			var nameLabel = row.Q<Label>(null, "white");
 			var posDropdown = row.Q<DropdownField>("PosDropdown");
 			var statusDropdown = row.Q<DropdownField>("LineupStatusDropdown");
 			var regStatusLabel = row.Q<Label>("RegistrationStatusLabel");
@@ -222,22 +269,20 @@ namespace UIElements
 			var removeButton = row.Q<Button>("RemovePlayerButton");
 			var shirtNumberField = row.Q<IntegerField>("ShirtNumberField");
 
-			// Заповнення початковими даними
 			nameLabel.text = member.PlayerName;
 			shirtNumberField.value = member.ShirtNumber;
 			posDropdown.index = (int)member.Position;
-			statusDropdown.value = member.IsStarting ? "Старт" : "Запас";
+			statusDropdown.value = member.IsStarting ? "РЎС‚Р°СЂС‚" : "Р—Р°РїР°СЃ";
 			captainToggle.value = member.IsCaptain;
 
-			// Налаштування статусу підтвердження
-			if (member.PlayerStatus == PlayerStatus.InReview)
+			if (member.PlayerStatus == SquadPlayerStatus.InReview)
 			{
-				regStatusLabel.text = "В розгляді";
-				regStatusLabel.style.color = new StyleColor(new Color(1f, 0.65f, 0f)); // Orange
+				regStatusLabel.text = "Р’ СЂРѕР·РіР»СЏРґС–";
+				regStatusLabel.style.color = new StyleColor(new Color(1f, 0.65f, 0f));
 			}
-			else if (member.PlayerStatus == PlayerStatus.Accepted)
+			else if (member.PlayerStatus == SquadPlayerStatus.Accepted)
 			{
-				regStatusLabel.text = "Підтверджений";
+				regStatusLabel.text = "РџС–РґС‚РІРµСЂРґР¶РµРЅРёР№";
 				regStatusLabel.style.color = new StyleColor(Color.green);
 				removeButton.SetEnabled(false);
 				shirtNumberField.SetEnabled(false);
@@ -247,20 +292,17 @@ namespace UIElements
 			}
 			else
 			{
-				regStatusLabel.text = "Відхилений";
+				regStatusLabel.text = "Р’С–РґС…РёР»РµРЅРёР№";
 				regStatusLabel.style.color = new StyleColor(Color.red);
 			}
 
-			// --- ЛОГІКА ПОДІЙ РЯДКА ---
-
 			shirtNumberField.RegisterValueChangedCallback(evt => member.ShirtNumber = shirtNumberField.value);
-
 			posDropdown.RegisterValueChangedCallback(evt => member.Position = (MatchPosition)posDropdown.index);
 
-			statusDropdown.RegisterValueChangedCallback(evt => {
-				member.IsStarting = (evt.newValue == "Старт");
+			statusDropdown.RegisterValueChangedCallback(evt =>
+			{
+				member.IsStarting = (evt.newValue == "РЎС‚Р°СЂС‚");
 
-				// Якщо перевели в запас — знімаємо капітанську пов'язку
 				if (!member.IsStarting)
 				{
 					member.IsCaptain = false;
@@ -271,38 +313,43 @@ namespace UIElements
 				{
 					captainToggle.SetEnabled(true);
 				}
+
+				UpdateCaptainWarning();
 			});
 
-			if (member.PlayerStatus != PlayerStatus.Accepted)
+			if (member.PlayerStatus != SquadPlayerStatus.Accepted)
 			{
 				captainToggle.SetEnabled(member.IsStarting);
 			}
 
-			captainToggle.RegisterValueChangedCallback(evt => {
+			captainToggle.RegisterValueChangedCallback(evt =>
+			{
 				member.IsCaptain = evt.newValue;
 
-				if (evt.newValue) // Якщо цього зробили капітаном
+				if (evt.newValue)
 				{
-					// Очищаємо капітанство у всіх інших в моделі даних
 					foreach (var other in _currentSquad.Where(m => m != member))
 					{
 						other.IsCaptain = false;
 					}
 
-					// Очищаємо візуальні галочки у всіх інших рядках
 					var allToggles = squadList.Query<Toggle>("CaptainToggle").ToList();
 					foreach (var t in allToggles)
 					{
 						if (t != captainToggle) t.SetValueWithoutNotify(false);
 					}
 				}
+
+				UpdateCaptainWarning();
 			});
 
-			removeButton.clicked += () => {
-				if (member.PlayerStatus == PlayerStatus.Accepted) return; // Захист
+			removeButton.clicked += () =>
+			{
+				if (member.PlayerStatus == SquadPlayerStatus.Accepted) return;
 
 				_currentSquad.Remove(member);
-				squadList.Remove(row); // Видаляємо лише конкретний рядок з UI
+				squadList.Remove(row);
+				UpdateCaptainWarning();
 			};
 
 			squadList.Add(row);
@@ -311,67 +358,8 @@ namespace UIElements
 		private async Task<List<PlayerPreviewDTO>> FetchClubPlayers(int clubId)
 		{
 			string url = $"https://localhost:7185/goalasso-football/matches/club-players/{clubId}";
-			Debug.Log("vwqwqfqr");
 			using (UnityWebRequest request = UnityWebRequest.Get(url))
 			{
-				// Якщо є токен, додаємо: request.SetRequestHeader("Authorization", "Bearer " + token);
-				var operation = request.SendWebRequest();
-				
-				while (!operation.isDone) await Task.Yield();
-
-				Debug.Log("vwqwqfqr");
-				if (request.result == UnityWebRequest.Result.Success)
-				{
-					Debug.Log(Utils.CoachStaticDTO.ClubId);
-					Debug.Log(request.downloadHandler.text);
-					return JsonConvert.DeserializeObject<List<PlayerPreviewDTO>>(request.downloadHandler.text);
-				}
-
-				pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text) ? request.error : request.downloadHandler.text);
-				return new List<PlayerPreviewDTO>();
-			}
-		}
-
-		private async Task<List<SquadMemberModel>> FetchExistingSquad(int matchId)
-		{
-			// Додаємо currentClubId, щоб отримати заявку саме нашого клубу на цей матч
-			string url = $"https://localhost:7185/goalasso-football/matches/existing-squad/{matchId}/{currentClubId}";
-
-			using (UnityWebRequest request = UnityWebRequest.Get(url))
-			{
-				var operation = request.SendWebRequest();
-				while (!operation.isDone) await Task.Yield();
-
-				if (request.result == UnityWebRequest.Result.Success)
-				{
-					Debug.Log(request.downloadHandler.text);
-					return JsonConvert.DeserializeObject<List<SquadMemberModel>>(request.downloadHandler.text);
-				}
-
-				pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text) ? request.error : request.downloadHandler.text);
-
-				return new List<SquadMemberModel>();
-			}
-		}
-
-		private async Task SubmitSquad()
-		{
-			// --- Валідація (залишається вашою) ---
-			if (!ValidateSquad()) return;
-
-			string url = $"https://localhost:7185/goalasso-football/matches/submit-squad";
-
-			string jsonData = JsonConvert.SerializeObject(new Temp
-			{
-				ClubId = currentClubId,
-				MatchId = currentMatchId,
-				squad = _currentSquad
-			});
-
-			Debug.Log("Coach: " + currentClubId);
-			using (UnityWebRequest request = UnityWebRequest.Post(url, jsonData, "application/json"))
-			{
-				// Додаємо Bearer токен із PlayerPrefs
 				string token = PlayerPrefs.GetString("accessToken");
 				if (!string.IsNullOrEmpty(token))
 				{
@@ -383,49 +371,120 @@ namespace UIElements
 
 				if (request.result == UnityWebRequest.Result.Success)
 				{
-					Debug.Log("Заявка успішно збережена на сервері!");
-					pagesContainer.ShowSuccess("Заявка успішно збережена на сервері!");
+					return JsonConvert.DeserializeObject<List<PlayerPreviewDTO>>(request.downloadHandler.text);
+				}
+
+				pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text) ? request.error : request.downloadHandler.text);
+				return new List<PlayerPreviewDTO>();
+			}
+		}
+
+		private async Task<List<SquadMemberModel>> FetchExistingSquad(int matchId)
+		{
+			string url = $"https://localhost:7185/goalasso-football/matches/existing-squad/{matchId}/{currentClubId}";
+
+			using (UnityWebRequest request = UnityWebRequest.Get(url))
+			{
+				string token = PlayerPrefs.GetString("accessToken");
+				if (!string.IsNullOrEmpty(token))
+				{
+					request.SetRequestHeader("Authorization", "Bearer " + token);
+				}
+
+				var operation = request.SendWebRequest();
+				while (!operation.isDone) await Task.Yield();
+
+				if (request.result == UnityWebRequest.Result.Success)
+				{
+					return JsonConvert.DeserializeObject<List<SquadMemberModel>>(request.downloadHandler.text);
+				}
+
+				pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text) ? request.error : request.downloadHandler.text);
+				return new List<SquadMemberModel>();
+			}
+		}
+
+		private async Task SubmitSquad()
+		{
+			if (!ValidateSquad()) return;
+
+			bool hasCaptain = _currentSquad.Any(m => m.IsStarting && m.IsCaptain);
+			string url = "https://localhost:7185/goalasso-football/matches/submit-squad";
+
+			string jsonData = JsonConvert.SerializeObject(new SquadRequestBody
+			{
+				ClubId = currentClubId,
+				MatchId = currentMatchId,
+				Squad = _currentSquad
+			});
+
+			submitSquadButton.SetEnabled(false);
+
+			using (UnityWebRequest request = UnityWebRequest.Post(url, jsonData, "application/json"))
+			{
+				string token = PlayerPrefs.GetString("accessToken");
+				if (!string.IsNullOrEmpty(token))
+				{
+					request.SetRequestHeader("Authorization", "Bearer " + token);
+				}
+
+				var operation = request.SendWebRequest();
+				while (!operation.isDone) await Task.Yield();
+
+				if (request.result == UnityWebRequest.Result.Success)
+				{
+					if (!hasCaptain)
+					{
+						pagesContainer.ShowSuccess("Р—Р°СЏРІРєСѓ Р·Р±РµСЂРµР¶РµРЅРѕ. РЈРІР°РіР°: РєР°РїС–С‚Р°РЅР° РЅРµ РѕР±СЂР°РЅРѕ вЂ” РґРѕ РїРѕС‡Р°С‚РєСѓ РјР°С‚С‡Сѓ РІРё С‰Рµ РјРѕР¶РµС‚Рµ Р№РѕРіРѕ РїСЂРёР·РЅР°С‡РёС‚Рё, С–РЅР°РєС€Рµ Р№РѕРіРѕ Р±СѓРґРµ РѕР±СЂР°РЅРѕ РІРёРїР°РґРєРѕРІРѕ РїРµСЂРµРґ СЃС‚Р°СЂС‚РѕРј.");
+					}
+					else
+					{
+						pagesContainer.ShowSuccess("Р—Р°СЏРІРєСѓ СѓСЃРїС–С€РЅРѕ Р·Р±РµСЂРµР¶РµРЅРѕ РЅР° СЃРµСЂРІРµСЂС–!");
+					}
 				}
 				else
 				{
 					pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text) ? request.error : request.downloadHandler.text);
 				}
 			}
+
+			submitSquadButton.SetEnabled(true);
 		}
 
 		private bool ValidateSquad()
 		{
-			int startingCount = _currentSquad.Count(m => m.IsStarting);
-			if (startingCount != 11)
+			if (_currentSquad == null || _currentSquad.Count == 0)
 			{
-				ShowError($"У старті має бути 11 гравців (зараз {startingCount})");
+				ShowError("Р—Р°СЏРІРєР° РЅРµ РјРѕР¶Рµ Р±СѓС‚Рё РїРѕСЂРѕР¶РЅСЊРѕСЋ");
 				return false;
 			}
 
-			if(_currentSquad.Any(m => m.ShirtNumber <= 0 || m.ShirtNumber >= 100))
+			int startingCount = _currentSquad.Count(m => m.IsStarting);
+			if (startingCount != 11)
 			{
-				ShowError($"номери футболок мають бути в межах від 1 до 99");
+				ShowError($"РЈ СЃС‚Р°СЂС‚С– РјР°С” Р±СѓС‚Рё 11 РіСЂР°РІС†С–РІ (Р·Р°СЂР°Р· {startingCount})");
+				return false;
+			}
+
+			if (_currentSquad.Any(m => m.ShirtNumber <= 0 || m.ShirtNumber >= 100))
+			{
+				ShowError("РќРѕРјРµСЂРё С„СѓС‚Р±РѕР»РѕРє РјР°СЋС‚СЊ Р±СѓС‚Рё РІ РјРµР¶Р°С… РІС–Рґ 1 РґРѕ 99");
 				return false;
 			}
 
 			if (_currentSquad.Select(p => p.ShirtNumber).Distinct().Count() != _currentSquad.Count)
 			{
-				ShowError($"Номери футболок мають бути унікальними");
+				ShowError("РќРѕРјРµСЂРё С„СѓС‚Р±РѕР»РѕРє РјР°СЋС‚СЊ Р±СѓС‚Рё СѓРЅС–РєР°Р»СЊРЅРёРјРё");
 				return false;
 			}
 
 			if (!_currentSquad.Any(m => m.IsStarting && m.Position == MatchPosition.GK))
 			{
-				ShowError("Відсутній воротар у старті");
+				ShowError("Р’С–РґСЃСѓС‚РЅС–Р№ РІРѕСЂРѕС‚Р°СЂ Сѓ СЃС‚Р°СЂС‚С–");
 				return false;
 			}
 
-			if (!_currentSquad.Any(m => m.IsStarting && m.IsCaptain))
-			{
-				ShowError("Не обрано капітана");
-				return false;
-			}
-
+			// РљР°РїС–С‚Р°РЅ РјРѕР¶Рµ Р±СѓС‚Рё РЅРµ РѕР±СЂР°РЅРёР№: РїРѕРїРµСЂРµРґР¶РµРЅРЅСЏ РїРѕРєР°Р·Р°РЅРѕ РІ UI, Р° РїРµСЂРµРґ РїРѕС‡Р°С‚РєРѕРј РјР°С‚С‡Сѓ Р№РѕРіРѕ РѕР±РµСЂРµ СЃРµСЂРІРµСЂ СЂР°РЅРґРѕРјРЅРѕ
 			return true;
 		}
 
@@ -436,30 +495,25 @@ namespace UIElements
 
 		protected override void InitializeEvents()
 		{
-			cancelButton.clicked += () =>
-			{
-				cancelButton.clicked += () => panelsContainer.GoBack();
-			};
+			cancelButton.clicked += () => panelsContainer.GoBack();
 
 			playerSearchField.RegisterValueChangedCallback(evt => FilterPlayers(evt.newValue));
 
-			playerSearchField.RegisterCallback<FocusOutEvent>(evt => {
-				// Ховаємо результати з затримкою, щоб встиг спрацювати клік по гравцю
+			playerSearchField.RegisterCallback<FocusOutEvent>(evt =>
+			{
 				playerSearchField.schedule.Execute(() => playerResultList.style.display = DisplayStyle.None).StartingIn(150);
 			});
+
 			submitSquadButton.clicked += async () => await SubmitSquad();
 		}
 
-		protected override void InitializeStateChildren()
-		{
-			
-		}
+		protected override void InitializeStateChildren() { }
 
-		struct Temp
+		private struct SquadRequestBody
 		{
 			public int ClubId;
 			public int MatchId;
-			public List<SquadMemberModel> squad;
+			public List<SquadMemberModel> Squad;
 		}
 	}
 }

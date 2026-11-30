@@ -1,7 +1,8 @@
 <ui:UXML xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" noNamespaceSchemaLocation="../../UIElementsSchema/UIElements.xsd" editor-extension-mode="False">
-    <ui:Button name="SquadPlayerContainer" style="flex-grow: 0; flex-shrink: 0; align-items: center; justify-content: flex-start; background-color: transparent; border-width: 0; ">
-        <ui:Label text="10" name="NumberLabel" class="white" style="-unity-font-definition: url(&quot;project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&amp;guid=5611ee995e93b3648a168a9ff2ac5efe&amp;type=3#Inter-Medium&quot;); margin-top: 0; margin-right: 0; margin-bottom: 0; margin-left: 0; padding-top: 0; padding-right: 0; padding-bottom: 0; padding-left: 0; font-size: 27px; -unity-text-align: middle-left;"/>
-        <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; height: 100%; width: 20px;"/>
-        <ui:Label text="Гравець 1" name="PlayerLabel" class="white" style="margin-top: 0; margin-right: 0; margin-bottom: 0; margin-left: 0; padding-top: 0; padding-right: 0; padding-bottom: 0; padding-left: 0; font-size: 27px; -unity-text-align: middle-left; -unity-font-definition: url(&quot;project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&amp;guid=5611ee995e93b3648a168a9ff2ac5efe&amp;type=3#Inter-Medium&quot;);"/>
+    <ui:Button name="SquadPlayerContainer" style="flex-grow: 0; flex-shrink: 0; align-items: center; justify-content: flex-start; background-color: transparent; border-width: 0; padding: 4px 0; margin: 0;">
+        <ui:Label text="10" name="NumberLabel" class="white" style="margin: 0; padding: 0; font-size: 25px; -unity-text-align: middle-left; min-width: 34px;"/>
+        <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; height: 100%; width: 16px;"/>
+        <ui:Label text="Гравець 1" name="PlayerLabel" class="white" style="margin: 0; padding: 0; font-size: 25px; -unity-text-align: middle-left;"/>
+        <ui:Label text="(К)" name="CaptainBadgeLabel" class="yellow" style="margin: 0 8px 0 8px; padding: 0; font-size: 25px; -unity-font-style: bold; -unity-text-align: middle-left; display: none;"/>
     </ui:Button>
 </ui:UXML>

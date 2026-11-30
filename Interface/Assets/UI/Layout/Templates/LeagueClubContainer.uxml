@@ -1,10 +1,10 @@
 <ui:UXML xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" noNamespaceSchemaLocation="../../UIElementsSchema/UIElements.xsd" editor-extension-mode="False">
-    <ui:Button name="LeagueClubContainer" class="light-black" style="flex-grow: 0; flex-shrink: 0; width: 100%; border-top-left-radius: 20px; border-top-right-radius: 20px; border-bottom-right-radius: 20px; border-bottom-left-radius: 20px; flex-direction: row; justify-content: space-between; padding-top: 20px; padding-right: 20px; padding-bottom: 20px; padding-left: 20px; overflow: hidden;">
-        <ui:VisualElement style="flex-grow: 0; flex-direction: row; flex-shrink: 0;">
-            <ui:Image name="HomeClubImage" source="project://database/Assets/UI/Images/Wireframe.png?fileID=2800000&amp;guid=e7c5a0d313294a040814c8005011eed8&amp;type=3#Wireframe" style="width: 50px; height: 50px;"/>
+    <ui:Button name="LeagueClubContainer" class="light-black" style="flex-grow: 0; flex-shrink: 0; width: 100%; border-radius: 18px; flex-direction: row; justify-content: space-between; align-items: center; padding: 15px 20px; overflow: hidden;">
+        <ui:VisualElement style="flex-grow: 0; flex-direction: row; flex-shrink: 0; align-items: center;">
+            <ui:Image name="HomeClubImage" source="project://database/Assets/UI/Images/Wireframe.png?fileID=2800000&amp;guid=e7c5a0d313294a040814c8005011eed8&amp;type=3#Wireframe" style="width: 48px; height: 48px; flex-shrink: 0;"/>
             <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; height: 100%; width: 15px;"/>
-            <ui:Label text="Завершений" name="ClubNameLabel" class="highlighted white" style="margin-top: 0; margin-right: 0; margin-bottom: 0; margin-left: 0; padding-top: 0; padding-right: 0; padding-bottom: 0; padding-left: 0; -unity-font-definition: url(&quot;project://database/Assets/UI/Fonts/Inter/Inter-Medium.ttf?fileID=12800000&amp;guid=5611ee995e93b3648a168a9ff2ac5efe&amp;type=3#Inter-Medium&quot;); font-size: 25px; -unity-text-align: middle-left;"/>
+            <ui:Label text="Клуб" name="ClubNameLabel" class="highlighted white" style="margin: 0; padding: 0; font-size: 24px; -unity-text-align: middle-left;"/>
         </ui:VisualElement>
-        <ui:Button text="" name="RemoveButton" icon-image="project://database/Assets/UI/Images/Cross.png?fileID=2800000&amp;guid=977457933fb9a6141ae3dd3ca65db351&amp;type=3#Cross" style="margin-top: 0; margin-right: 0; margin-bottom: 0; margin-left: 0; padding-top: 0; padding-right: 0; padding-bottom: 0; padding-left: 0; background-color: rgba(188, 188, 188, 0); border-top-width: 0; border-right-width: 0; border-bottom-width: 0; border-left-width: 0;"/>
+        <ui:Button text="" name="RemoveButton" icon-image="project://database/Assets/UI/Images/Cross.png?fileID=2800000&amp;guid=977457933fb9a6141ae3dd3ca65db351&amp;type=3#Cross" style="width: 32px; height: 32px; margin: 0; padding: 0; background-color: rgba(0, 0, 0, 0); border-width: 0;"/>
     </ui:Button>
 </ui:UXML>

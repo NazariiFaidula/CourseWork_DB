@@ -1,11 +1,14 @@
-﻿using System.Collections.Generic;
-using System;
+using System.Collections.Generic;
 
 namespace DTO
 {
 	public class ClubDTO
 	{
 		public int ClubId { get; set; }
+
+		public int CoachId { get; set; }
+
+		public string CoachName { get; set; }
 
 		public string ClubName { get; set; }
 
@@ -31,6 +34,8 @@ namespace DTO
 
 	public struct StadiumInfo
 	{
+		public int StadiumId { get; set; }
+
 		public string StadiumName { get; set; }
 
 		public int Capacity { get; set; }

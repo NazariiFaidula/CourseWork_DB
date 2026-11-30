@@ -56,7 +56,6 @@ namespace UIElements
 			public long CleanSheets { get; set; }
 		}
 
-		// UI Елементи Фільтрів
 		private Button startDateButton;
 		private Label startDateLabel;
 		private DatePicker startDatePicker;
@@ -67,7 +66,6 @@ namespace UIElements
 
 		private Button runAnalyticsButton;
 
-		// UI Елементи Таблиць та Підсумків
 		private VisualElement fieldPlayersRows;
 		private VisualElement goalkeepersRows;
 
@@ -81,7 +79,7 @@ namespace UIElements
 		private VisualElement analyticsContainer;
 
 		private PagesContainer pagesContainer;
-		// Стан
+
 		private DateTime _currentStartDate = new DateTime(2026, 1, 1);
 		private DateTime _currentEndDate = new DateTime(2026, 1, 31);
 		private ClubAnalyticsDTO _currentAnalytics;
@@ -91,11 +89,9 @@ namespace UIElements
 		{
 			base.InitializeOnce();
 
-			// Прив'язка нових елементів
 			exportButton = this.Q<Button>("ExportButton");
 			pagesContainer = this.panel.visualTree.Q<PagesContainer>();
 
-			// Існуючі прив'язки
 			startDateButton = this.Q<Button>("StartDateButton");
 			startDateLabel = startDateButton.Q<Label>();
 			startDatePicker = this.Q<DatePicker>("StartDatePicker");
@@ -113,6 +109,9 @@ namespace UIElements
 
 			analyticsContainer = this.Q<VisualElement>("AnalyticsContainer");
 
+			startDatePicker.ClickAgainToDeselect = false;
+			endDatePicker.ClickAgainToDeselect = false;
+
 			AssignTabButton("AnalyticsTabButton");
 
 			InitializeEvents();
@@ -121,54 +120,54 @@ namespace UIElements
 
 		public override void ClearState()
 		{
-			if(analyticsContainer != null)
-			{
-				analyticsContainer.Display(false);
-			}
-			if(exportButton != null)
-			{
-				exportButton.Display(false);
-			}
+			analyticsContainer?.Display(false);
+			exportButton?.Display(false);
+
+			if (startDatePicker != null) startDatePicker.style.display = DisplayStyle.None;
+			if (endDatePicker != null) endDatePicker.style.display = DisplayStyle.None;
+
 			_currentAnalytics = null;
 			fieldPlayersRows?.Clear();
 			goalkeepersRows?.Clear();
 
 			if (totalGoalsLabel != null)
 			{
-				totalGoalsLabel.text = "Голи (забиті/пропущені): 0/0";
-				totalAssistsLabel.text = "Асисти: 0";
-				totalCardsLabel.text = "Картки (ж/ч): 0/0";
-				totalSubsOffLabel.text = "Виходи з поля: 0";
-				totalCleanSheetsLabel.text = "Сухі матчі: 0";
+				totalGoalsLabel.text = "Р“РѕР»Рё (Р·Р°Р±РёС‚С–/РїСЂРѕРїСѓС‰РµРЅС–): 0/0";
+				totalAssistsLabel.text = "РђСЃРёСЃС‚Рё: 0";
+				totalCardsLabel.text = "РљР°СЂС‚РєРё (Р¶/С‡): 0/0";
+				totalSubsOffLabel.text = "Р’РёС…РѕРґРё Р· РїРѕР»СЏ: 0";
+				totalCleanSheetsLabel.text = "РЎСѓС…С– РјР°С‚С‡С–: 0";
 			}
 		}
 
 		protected override void InitializeStateChildren()
 		{
-			// Отримуємо ID клубу з вашого статичного контексту або параметрів
-			_currentClubId = Utils.CoachStaticDTO != null ? Utils.CoachStaticDTO.ClubId : 1;
+			_currentClubId = Utils.CoachStaticDTO?.ClubId ?? 0;
 			ClearState();
+			UpdateDateLabels();
 		}
 
 		protected override void InitializeEvents()
 		{
-			// Вибір дат
 			startDateButton.clicked += () => ToggleDatePicker(startDatePicker);
 			endDateButton.clicked += () => ToggleDatePicker(endDatePicker);
 
-			startDatePicker.RegisterValueChangedCallback(evt => {
+			startDatePicker.RegisterValueChangedCallback(evt =>
+			{
+				if (!evt.newValue.HasValue) return;
 				_currentStartDate = evt.newValue.Value;
 				UpdateDateLabels();
 				startDatePicker.style.display = DisplayStyle.None;
 			});
 
-			endDatePicker.RegisterValueChangedCallback(evt => {
+			endDatePicker.RegisterValueChangedCallback(evt =>
+			{
+				if (!evt.newValue.HasValue) return;
 				_currentEndDate = evt.newValue.Value;
 				UpdateDateLabels();
 				endDatePicker.style.display = DisplayStyle.None;
 			});
 
-			// Основна логіка кнопок
 			runAnalyticsButton.clicked += async () => await FetchAnalyticsData();
 			exportButton.clicked += ExportAnalyticsToCSV;
 		}
@@ -176,7 +175,6 @@ namespace UIElements
 		private void ToggleDatePicker(DatePicker picker)
 		{
 			bool isVisible = picker.style.display == DisplayStyle.Flex;
-			// Ховаємо обидва перед тим як відкрити потрібний
 			startDatePicker.style.display = DisplayStyle.None;
 			endDatePicker.style.display = DisplayStyle.None;
 
@@ -185,27 +183,33 @@ namespace UIElements
 
 		private void UpdateDateLabels()
 		{
-			startDateLabel.text = $"Від: {_currentStartDate:dd.MM.yyyy}";
-			endDateLabel.text = $"До: {_currentEndDate:dd.MM.yyyy}";
+			startDateLabel.text = $"Р’С–Рґ: {_currentStartDate:dd.MM.yyyy}";
+			endDateLabel.text = $"Р”Рѕ: {_currentEndDate:dd.MM.yyyy}";
 		}
 
 		private async Task FetchAnalyticsData()
 		{
-			// 1. Валідація дат
-			if (_currentEndDate < _currentStartDate)
+			if (_currentClubId <= 0)
 			{
-				pagesContainer.ShowError("Помилка: Дата 'До' не може бути раніше за 'Від'");
+				pagesContainer.ShowError("РўСЂРµРЅРµСЂ РЅРµ РѕС‡РѕР»СЋС” Р¶РѕРґРЅРѕРіРѕ Р°РєС‚РёРІРЅРѕРіРѕ РєР»СѓР±Сѓ.");
+				return;
+			}
+
+			if (_currentEndDate.Date < _currentStartDate.Date)
+			{
+				pagesContainer.ShowError("РџРѕРјРёР»РєР°: Р”Р°С‚Р° 'Р”Рѕ' РЅРµ РјРѕР¶Рµ Р±СѓС‚Рё СЂР°РЅС–С€Рµ Р·Р° 'Р’С–Рґ'");
 				return;
 			}
 
 			runAnalyticsButton.SetEnabled(false);
-			runAnalyticsButton.text = "Завантаження...";
+			runAnalyticsButton.text = "Р—Р°РІР°РЅС‚Р°Р¶РµРЅРЅСЏ...";
 
-			// Форматування для API
-			string formatStart = _currentStartDate.ToString("yyyy-MM-ddTHH:mm:ssZ");
-			string formatEnd = _currentEndDate.ToString("yyyy-MM-ddTHH:mm:ssZ");
+			DateTime rangeStartUtc = DateTime.SpecifyKind(_currentStartDate.Date, DateTimeKind.Local).ToUniversalTime();
+			DateTime rangeEndUtc = DateTime.SpecifyKind(_currentEndDate.Date.AddDays(1).AddSeconds(-1), DateTimeKind.Local).ToUniversalTime();
 
-			// URL згідно з твоїм StatisticsController
+			string formatStart = rangeStartUtc.ToString("yyyy-MM-ddTHH:mm:ssZ");
+			string formatEnd = rangeEndUtc.ToString("yyyy-MM-ddTHH:mm:ssZ");
+
 			string url = $"https://localhost:7185/goalasso-football/statistics/club-analytics?" +
 						 $"clubId={_currentClubId}&" +
 						 $"dateFrom={UnityWebRequest.EscapeURL(formatStart)}&" +
@@ -213,8 +217,11 @@ namespace UIElements
 
 			using (UnityWebRequest request = UnityWebRequest.Get(url))
 			{
-				// Додай токен, якщо він потрібен (Roles = "Coach")
-				request.SetRequestHeader("Authorization", "Bearer " + PlayerPrefs.GetString("accessToken"));
+				string token = PlayerPrefs.GetString("accessToken");
+				if (!string.IsNullOrEmpty(token))
+				{
+					request.SetRequestHeader("Authorization", "Bearer " + token);
+				}
 
 				var operation = request.SendWebRequest();
 				while (!operation.isDone) await Task.Yield();
@@ -226,36 +233,32 @@ namespace UIElements
 				}
 				else
 				{
-					string errorMsg = request.downloadHandler.text;
 					pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text) ? request.error : request.downloadHandler.text);
-					Debug.LogError($"Статистика Error: {request.error} | {errorMsg}");
 				}
 			}
 
 			runAnalyticsButton.SetEnabled(true);
-			runAnalyticsButton.text = "Провести статистику";
+			runAnalyticsButton.text = "РџСЂРѕРІРµСЃС‚Рё СЃС‚Р°С‚РёСЃС‚РёРєСѓ";
 		}
 
 		private void RefreshUI()
 		{
 			if (_currentAnalytics == null) return;
 
-			if(_currentAnalytics.GoalkeeperStatistics.Count() <= 0 && _currentAnalytics.FieldPlayerStatistics.Count() <= 0)
+			if (!_currentAnalytics.GoalkeeperStatistics.Any() && !_currentAnalytics.FieldPlayerStatistics.Any())
 			{
-				pagesContainer.ShowError("Не знайдено гравців у вибраному діапазоні");
+				analyticsContainer.Display(false);
+				exportButton.Display(false);
+				pagesContainer.ShowError("РќРµ Р·РЅР°Р№РґРµРЅРѕ РіСЂР°РІС†С–РІ Сѓ РІРёР±СЂР°РЅРѕРјСѓ РґС–Р°РїР°Р·РѕРЅС–");
 				return;
 			}
 
 			analyticsContainer.Display(true);
-			if (_currentAnalytics.GoalkeeperStatistics.Count() > 0 || _currentAnalytics.FieldPlayerStatistics.Count() > 0)
-			{
-				exportButton.Display(true);
-			}
+			exportButton.Display(true);
 
 			fieldPlayersRows.Clear();
 			goalkeepersRows.Clear();
 
-			// 1. Польові гравці
 			foreach (var player in _currentAnalytics.FieldPlayerStatistics)
 			{
 				var row = CreateRowContainer();
@@ -269,7 +272,6 @@ namespace UIElements
 				fieldPlayersRows.Add(row);
 			}
 
-			// 2. Воротарі
 			foreach (var gk in _currentAnalytics.GoalkeeperStatistics)
 			{
 				var row = CreateRowContainer();
@@ -280,16 +282,14 @@ namespace UIElements
 				goalkeepersRows.Add(row);
 			}
 
-			// 3. Підсумки
 			var sum = _currentAnalytics.ClubStatistics;
-			totalGoalsLabel.text = $"Голи (забиті/пропущені): {sum.Goals}/{sum.TotalGoalsConceded}";
-			totalAssistsLabel.text = $"Асисти: {sum.Assists}";
-			totalCardsLabel.text = $"Картки (ж/ч): {sum.YellowCards}/{sum.RedCards}";
-			totalSubsOffLabel.text = $"Виходи з поля: {sum.SubsOffCount}";
-			totalCleanSheetsLabel.text = $"Сухі матчі: {sum.CleanSheets}";
+			totalGoalsLabel.text = $"Р“РѕР»Рё (Р·Р°Р±РёС‚С–/РїСЂРѕРїСѓС‰РµРЅС–): {sum.Goals}/{sum.TotalGoalsConceded}";
+			totalAssistsLabel.text = $"РђСЃРёСЃС‚Рё: {sum.Assists}";
+			totalCardsLabel.text = $"РљР°СЂС‚РєРё (Р¶/С‡): {sum.YellowCards}/{sum.RedCards}";
+			totalSubsOffLabel.text = $"Р’РёС…РѕРґРё Р· РїРѕР»СЏ: {sum.SubsOffCount}";
+			totalCleanSheetsLabel.text = $"РЎСѓС…С– РјР°С‚С‡С–: {sum.CleanSheets}";
 		}
 
-		// Хелпери для динамічного створення розмітки
 		private VisualElement CreateRowContainer()
 		{
 			var row = new VisualElement();
@@ -309,47 +309,37 @@ namespace UIElements
 			label.AddToClassList("white");
 			label.style.flexGrow = flexWeight;
 			label.style.flexShrink = 1;
-			// Усуваємо фіксовану ширину, щоб flexGrow працював коректно
 			label.style.width = new StyleLength(StyleKeyword.Auto);
 			label.style.unityTextAlign = align;
 			return label;
 		}
 
-		// ==========================================
-		// МЕТОД ЕКСПОРТУ В CSV
-		// Викличте цей метод з події вашої майбутньої кнопки
-		// ==========================================
 		public void ExportAnalyticsToCSV()
 		{
 			if (_currentAnalytics == null)
 			{
-				Debug.LogWarning("Немає даних для експорту. Спочатку проведіть статистику.");
+				pagesContainer.ShowError("РќРµРјР°С” РґР°РЅРёС… РґР»СЏ РµРєСЃРїРѕСЂС‚Сѓ. РЎРїРѕС‡Р°С‚РєСѓ СЃС„РѕСЂРјСѓР№С‚Рµ СЃС‚Р°С‚РёСЃС‚РёРєСѓ.");
 				return;
 			}
 
 			try
 			{
-				// Використовуємо UTF8 з BOM (Byte Order Mark), щоб Excel правильно розумів кирилицю
 				StringBuilder sb = new StringBuilder();
 
-				// Заголовок
-				sb.AppendLine($"Аналітика команди за період: {_currentStartDate:dd.MM.yyyy} - {_currentEndDate:dd.MM.yyyy}");
+				sb.AppendLine($"РђРЅР°Р»С–С‚РёРєР° РєРѕРјР°РЅРґРё Р·Р° РїРµСЂС–РѕРґ: {_currentStartDate:dd.MM.yyyy} - {_currentEndDate:dd.MM.yyyy}");
 				sb.AppendLine();
 
-				// Польові гравці
-				sb.AppendLine("ПОЛЬОВІ ГРАВЦІ");
-				sb.AppendLine("Гравець,Матчі,Хвилини,Голи,Паси,Жовті Картки,Червоні Картки");
+				sb.AppendLine("РџРћР›Р¬РћР’Р† Р“Р РђР’Р¦Р†");
+				sb.AppendLine("Р“СЂР°РІРµС†СЊ,РњР°С‚С‡С–,РҐРІРёР»РёРЅРё,Р“РѕР»Рё,РџР°СЃРё,Р–РѕРІС‚С– РљР°СЂС‚РєРё,Р§РµСЂРІРѕРЅС– РљР°СЂС‚РєРё");
 				foreach (var p in _currentAnalytics.FieldPlayerStatistics)
 				{
-					// Escape коми у іменах (якщо є)
 					string safeName = p.FullName.Contains(",") ? $"\"{p.FullName}\"" : p.FullName;
 					sb.AppendLine($"{safeName},{p.MatchesPlayed},{p.TotalMinutes},{p.Goals},{p.Assists},{p.YellowCards},{p.RedCards}");
 				}
 				sb.AppendLine();
 
-				// Воротарі
-				sb.AppendLine("ВОРОТАРІ");
-				sb.AppendLine("Воротар,Матчі,Пропущені Голи,Сухі Матчі");
+				sb.AppendLine("Р’РћР РћРўРђР Р†");
+				sb.AppendLine("Р’РѕСЂРѕС‚Р°СЂ,РњР°С‚С‡С–,РџСЂРѕРїСѓС‰РµРЅС– Р“РѕР»Рё,РЎСѓС…С– РњР°С‚С‡С–");
 				foreach (var gk in _currentAnalytics.GoalkeeperStatistics)
 				{
 					string safeName = gk.FullName.Contains(",") ? $"\"{gk.FullName}\"" : gk.FullName;
@@ -357,45 +347,36 @@ namespace UIElements
 				}
 				sb.AppendLine();
 
-				// Загальна статистика
-				sb.AppendLine("ЗАГАЛЬНА СТАТИСТИКА");
+				sb.AppendLine("Р—РђР“РђР›Р¬РќРђ РЎРўРђРўРРЎРўРРљРђ");
 				var sum = _currentAnalytics.ClubStatistics;
-				sb.AppendLine($"Голи забиті,{sum.Goals}");
-				sb.AppendLine($"Голи пропущені,{sum.TotalGoalsConceded}");
-				sb.AppendLine($"Асисти,{sum.Assists}");
-				sb.AppendLine($"Жовті картки,{sum.YellowCards}");
-				sb.AppendLine($"Червоні картки,{sum.RedCards}");
-				sb.AppendLine($"Сухі матчі,{sum.CleanSheets}");
-				sb.AppendLine($"Заміни,{sum.SubsOffCount}");
+				sb.AppendLine($"Р“РѕР»Рё Р·Р°Р±РёС‚С–,{sum.Goals}");
+				sb.AppendLine($"Р“РѕР»Рё РїСЂРѕРїСѓС‰РµРЅС–,{sum.TotalGoalsConceded}");
+				sb.AppendLine($"РђСЃРёСЃС‚Рё,{sum.Assists}");
+				sb.AppendLine($"Р–РѕРІС‚С– РєР°СЂС‚РєРё,{sum.YellowCards}");
+				sb.AppendLine($"Р§РµСЂРІРѕРЅС– РєР°СЂС‚РєРё,{sum.RedCards}");
+				sb.AppendLine($"РЎСѓС…С– РјР°С‚С‡С–,{sum.CleanSheets}");
+				sb.AppendLine($"Р—Р°РјС–РЅРё,{sum.SubsOffCount}");
 
-				// Збереження файлу у стандартну папку (Документи або PersistentDataPath)
 				string documentsPath = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-
-				// 2. Визначаємо назву підпапки (наприклад, назва вашого проекту)
 				string subFolderName = "GoalassoAnalytics";
 				string folderPath = Path.Combine(documentsPath, subFolderName);
 
-				// 3. Створюємо папку, якщо її ще не існує
 				if (!Directory.Exists(folderPath))
 				{
 					Directory.CreateDirectory(folderPath);
 				}
 
-				// 4. Формуємо повний шлях до файлу
 				string fileName = $"ClubAnalytics_{_currentStartDate:yyyyMMdd}_{_currentEndDate:yyyyMMdd}.csv";
 				string fullPath = Path.Combine(folderPath, fileName);
 
-				// 5. Записуємо файл
 				File.WriteAllText(fullPath, sb.ToString(), new UTF8Encoding(true));
 
-				// Виводимо успіх у UI та консоль
-				pagesContainer.ShowSuccess($"Файл збережено в Documents/{subFolderName}");
-				Debug.Log($"Аналітика успішно експортована до: {fullPath}");
-				// Тут можна додати UI повідомлення про успішний експорт
+				pagesContainer.ShowSuccess($"Р¤Р°Р№Р» Р·Р±РµСЂРµР¶РµРЅРѕ РІ Documents/{subFolderName}");
 			}
 			catch (Exception ex)
 			{
-				Debug.LogError($"Помилка при збереженні CSV: {ex.Message}");
+				Debug.LogError($"РџРѕРјРёР»РєР° РїСЂРё Р·Р±РµСЂРµР¶РµРЅРЅС– CSV: {ex.Message}");
+				pagesContainer.ShowError("РќРµ РІРґР°Р»РѕСЃСЏ Р·Р±РµСЂРµРіС‚Рё CSV С„Р°Р№Р»");
 			}
 		}
 	}

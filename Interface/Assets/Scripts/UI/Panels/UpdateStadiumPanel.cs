@@ -1,8 +1,6 @@
-﻿using DTO;
+using DTO;
 using Newtonsoft.Json;
-using System;
-using System.Collections.Generic;
-using System.IO;
+using Newtonsoft.Json.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -15,20 +13,16 @@ namespace UIElements
 	public partial class UpdateStadiumPanel : EntityPanel
 	{
 		private PanelsContainer panelsContainer;
+		private PagesContainer pagesContainer;
 
-		// Поля вводу
 		private TextField stadiumNameInput;
-
 		private IntegerField capacityInput;
 
-		// Кнопки та сповіщення
 		private Button saveButton;
 		private Button deleteButton;
 		private Button cancelButton;
 
 		private int _currentStadiumId;
-
-		private PagesContainer pagesContainer;
 
 		protected override void InitializeOnce()
 		{
@@ -36,10 +30,8 @@ namespace UIElements
 			pagesContainer = this.panel.visualTree.Q<PagesContainer>();
 			panelsContainer = this.panel.visualTree.Q<PanelsContainer>();
 
-			// Пошук елементів за іменами з вашої розмітки
-			stadiumNameInput = this.Q<TextField>("StadiumNameInput");
-
-			capacityInput = this.Q<IntegerField>("CapacityInput");
+			stadiumNameInput = this.Q<TextField>("StadiumNameField");
+			capacityInput = this.Q<IntegerField>("StadiumCapacityField");
 
 			saveButton = this.Q<Button>("SaveStadiumButton");
 			deleteButton = this.Q<Button>("DeleteStadiumButton");
@@ -53,13 +45,11 @@ namespace UIElements
 			_currentStadiumId = entityId;
 			ClearState();
 
-			// Завантажуємо дані тренера
 			await LoadCurrentStadiumData(entityId);
 		}
 
 		private async Task LoadCurrentStadiumData(int id)
 		{
-			// Припускаємо, що ендпоіт такий самий за структурою, як у гравців
 			string url = $"https://localhost:7185/goalasso-football/stadiums/full-info?stadiumId={id}";
 			using UnityWebRequest request = UnityWebRequest.Get(url);
 
@@ -74,9 +64,10 @@ namespace UIElements
 			if (request.result == UnityWebRequest.Result.Success)
 			{
 				var data = JsonConvert.DeserializeObject<StadiumGetDTO>(request.downloadHandler.text);
+				if (data == null) return;
 
-				stadiumNameInput.value = data.Name;
-				capacityInput.value = data.Capacity;
+				if (stadiumNameInput != null) stadiumNameInput.value = data.Name ?? string.Empty;
+				if (capacityInput != null) capacityInput.value = data.Capacity;
 			}
 			else
 			{
@@ -86,32 +77,28 @@ namespace UIElements
 
 		protected override void InitializeEvents()
 		{
-			saveButton.clicked += async () => {
+			saveButton.clicked += async () =>
+			{
 				if (AreFieldsValid()) await UpdateStadium();
 			};
 
-			// Кнопка деактивації
 			deleteButton.clicked += async () => await DeleteStadium();
-
-			// Кнопка скасування (повернення на попередню панель, наприклад, список тренерів або деталі)
-			cancelButton.clicked += () => {
-				panelsContainer.GoBack();
-			};
+			cancelButton.clicked += () => panelsContainer.GoBack();
 		}
 
 		private async Task UpdateStadium()
 		{
-			string url = $"https://localhost:7185/goalasso-football/stadiums/update";
+			string url = $"https://localhost:7185/goalasso-football/stadiums/update/{_currentStadiumId}";
 
-			// Використовуємо Dictionary або DTO для JSON
 			var updateData = new StadiumGetDTO
 			{
 				StadiumId = _currentStadiumId,
-				Name = stadiumNameInput.text,
+				Name = stadiumNameInput.value.Trim(),
 				Capacity = capacityInput.value
 			};
 
 			string json = JsonConvert.SerializeObject(updateData);
+			saveButton.SetEnabled(false);
 
 			using (UnityWebRequest request = UnityWebRequest.Put(url, json))
 			{
@@ -125,34 +112,62 @@ namespace UIElements
 				else
 					pagesContainer.ShowSuccess("Дані стадіону оновлено");
 			}
+
+			saveButton.SetEnabled(true);
 		}
 
 		private async Task DeleteStadium()
 		{
-			string url = $"https://localhost:7185/goalasso-football/stadiums/deactivate/{_currentStadiumId}";
+			string url = $"https://localhost:7185/goalasso-football/stadiums/delete/{_currentStadiumId}";
+			deleteButton.SetEnabled(false);
+
 			using (UnityWebRequest request = UnityWebRequest.Delete(url))
 			{
+				request.downloadHandler = new DownloadHandlerBuffer();
 				request.SetRequestHeader("Authorization", "Bearer " + PlayerPrefs.GetString("accessToken"));
 				await request.SendWebRequest();
 
 				if (request.result != UnityWebRequest.Result.Success)
+				{
 					pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text) ? request.error : request.downloadHandler.text);
+					deleteButton.SetEnabled(true);
+				}
 				else
-					pagesContainer.ShowSuccess("Стадіон деактивовано");
+				{
+					string successMsg = ExtractMessage(request.downloadHandler?.text, "Стадіон успішно видалено/деактивовано");
+					pagesContainer.ShowSuccess(successMsg);
+					panelsContainer.GoBack(true);
+				}
+			}
+		}
+
+		private static string ExtractMessage(string responseText, string fallback)
+		{
+			if (string.IsNullOrWhiteSpace(responseText)) return fallback;
+			try
+			{
+				var obj = JObject.Parse(responseText);
+				string msg = (string)obj["message"];
+				return string.IsNullOrWhiteSpace(msg) ? fallback : msg;
+			}
+			catch
+			{
+				return responseText;
 			}
 		}
 
 		private bool AreFieldsValid()
 		{
-			// Валідація ПІБ
-			if (stadiumNameInput.text.Length < 3 || stadiumNameInput.text.Length > 30)
+			string stadiumName = stadiumNameInput.value?.Trim() ?? string.Empty;
+
+			if (stadiumName.Length < 3 || stadiumName.Length > 50)
 			{
-				pagesContainer.ShowError("Довжина назви стадіону має бути від 3 до 30 символів");
+				pagesContainer.ShowError("Довжина назви стадіону має бути від 3 до 50 символів");
 				return false;
 			}
-			if (!Regex.IsMatch(stadiumNameInput.text, @"^[А-Яа-яІіЇїЄє '-]+$"))
+			if (!Regex.IsMatch(stadiumName, @"^[А-Яа-яІіЇїЄє0-9 '/-]+$"))
 			{
-				pagesContainer.ShowError("Ім'я стадіону введено некоректно (дозволено лише кирилицю)");
+				pagesContainer.ShowError("Назву стадіону введено некоректно");
 				return false;
 			}
 
@@ -167,14 +182,10 @@ namespace UIElements
 
 		public override void ClearState()
 		{
-			if (stadiumNameInput != null)
-			{
-				stadiumNameInput.value = string.Empty;
-			}
-			if (capacityInput != null)
-			{
-				capacityInput.value = 0;
-			}
+			if (stadiumNameInput != null) stadiumNameInput.value = string.Empty;
+			if (capacityInput != null) capacityInput.value = 0;
+			if (saveButton != null) saveButton.SetEnabled(true);
+			if (deleteButton != null) deleteButton.SetEnabled(true);
 		}
 
 		protected override void InitializeStateChildren() { }

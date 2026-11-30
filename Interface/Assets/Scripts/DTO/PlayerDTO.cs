@@ -1,4 +1,3 @@
-﻿using System.Collections.Generic;
 using System;
 
 namespace DTO
@@ -18,9 +17,9 @@ namespace DTO
 		public DateTime BirthDate { get; set; }
 
 		public int? Cost { get; set; }
+
 		public DateTime? ContractEndDate { get; set; }
 
-		public List<MatchPreview> MatchPreviewsPlayed { get; set; }
 		public string Photo { get; set; }
 	}
 

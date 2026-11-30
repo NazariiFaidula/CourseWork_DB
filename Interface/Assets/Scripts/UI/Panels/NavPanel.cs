@@ -1,9 +1,5 @@
-﻿using DTO;
-using Newtonsoft.Json;
-using System;
-using System.Collections.Generic;
+using DTO;
 using UnityEngine;
-using UnityEngine.Networking;
 using UnityEngine.UIElements;
 
 namespace UIElements
@@ -15,6 +11,7 @@ namespace UIElements
 		private PanelsContainer panelsContainer;
 
 		private Button homeTabButton;
+		private Button transfersTabButton;
 
 		private Button analyticsTabButton;
 		private Button squadTabButton;
@@ -29,6 +26,7 @@ namespace UIElements
 		private Button searchButton;
 		private TextField searchField;
 
+		private VisualElement coachAdminPanel;
 		private VisualElement coachPanel;
 		private VisualElement adminPanel;
 		private Label accountTypeLabel;
@@ -36,6 +34,7 @@ namespace UIElements
 		protected override void InitializeOnce()
 		{
 			homeTabButton = this.Q<Button>("HomeTabButton");
+			transfersTabButton = this.Q<Button>("TransfersTabButton");
 			analyticsTabButton = this.Q<Button>("AnalyticsTabButton");
 			squadTabButton = this.Q<Button>("SquadTabButton");
 			clubTabButton = this.Q<Button>("ClubTabButton");
@@ -49,6 +48,7 @@ namespace UIElements
 			searchButton = this.Q<Button>("SearchButton");
 			searchField = this.Q<TextField>("SearchField");
 
+			coachAdminPanel = this.Q<VisualElement>("CoachAdminPanel");
 			coachPanel = this.Q<VisualElement>("CoachPanel");
 			adminPanel = this.Q<VisualElement>("AdminPanel");
 			accountTypeLabel = this.Q<Label>("AccountTypeLabel");
@@ -70,11 +70,16 @@ namespace UIElements
 
 			AccountType accountType = Utils.GetAccountType(PlayerPrefs.GetString("accessToken", string.Empty));
 
-			if(accountType == AccountType.Admin)
+			if (accountType == AccountType.Admin || accountType == AccountType.Coach)
+			{
+				coachAdminPanel.Display(true);
+			}
+
+			if (accountType == AccountType.Admin)
 			{
 				adminPanel.Display(true);
 			}
-			else if(accountType == AccountType.Coach)
+			else if (accountType == AccountType.Coach)
 			{
 				coachPanel.Display(true);
 			}
@@ -84,12 +89,17 @@ namespace UIElements
 
 		public override void ClearState()
 		{
-			if(coachPanel != null)
+			if (coachAdminPanel != null)
+			{
+				coachAdminPanel.Display(false);
+			}
+
+			if (coachPanel != null)
 			{
 				coachPanel.Display(false);
 			}
 
-			if(adminPanel != null)
+			if (adminPanel != null)
 			{
 				adminPanel.Display(false);
 			}
@@ -101,6 +111,11 @@ namespace UIElements
 			{
 				panelsContainer.ClearBreadcrumbs();
 				panelsContainer.GoToPanel<MainPanel>();
+			};
+			transfersTabButton.clicked += () =>
+			{
+				panelsContainer.ClearBreadcrumbs();
+				panelsContainer.GoToPanel<TransferWindowsPanel>();
 			};
 			analyticsTabButton.clicked += () =>
 			{

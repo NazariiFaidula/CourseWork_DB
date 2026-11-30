@@ -1,6 +1,5 @@
 using DTO;
 using Newtonsoft.Json;
-using System;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -18,7 +17,6 @@ namespace UIElements
 		private Label endDateLabel;
 		private Label winnerLabel;
 
-		// Новий елемент для логотипа
 		private Image leagueLogoImage;
 
 		private VisualElement winnerContainer;
@@ -26,10 +24,8 @@ namespace UIElements
 		private LeagueDTO _leagueData;
 
 		private Button backButton;
-
 		private Button matchesTabButton;
 		private Button standingsTabButton;
-
 		private Button updateLeagueButton;
 
 		protected override void InitializeOnce()
@@ -43,7 +39,6 @@ namespace UIElements
 			endDateLabel = this.Q<Label>("EndDateLabel");
 			winnerLabel = this.Q<Label>("WinnerLabel");
 
-			// Прив'язка логотипа (переконайся, що в UXML є Image з таким іменем)
 			leagueLogoImage = this.Q<Image>("LeagueLogoImage");
 
 			winnerContainer = this.Q<VisualElement>("WinnerContainer");
@@ -52,7 +47,7 @@ namespace UIElements
 			matchesTabButton = this.Q<Button>("MatchesTabButton");
 			standingsTabButton = this.Q<Button>("TableTabButton");
 
-			updateLeagueButton = this.Q<Button>("EditClubButton");
+			updateLeagueButton = this.Q<Button>("EditLeagueButton");
 
 			InitializeEvents();
 		}
@@ -65,7 +60,6 @@ namespace UIElements
 
 		private async Task LoadLeagueDetails(int leagueId)
 		{
-			// Додаємо scheme та host, якщо твій API очікує їх для формування URL
 			string url = $"https://localhost:7185/goalasso-football/leagues?leagueId={leagueId}";
 
 			using (UnityWebRequest request = UnityWebRequest.Get(url))
@@ -75,12 +69,10 @@ namespace UIElements
 
 				if (request.result == UnityWebRequest.Result.Success)
 				{
-					Debug.Log(request.downloadHandler.text);
 					_leagueData = JsonConvert.DeserializeObject<LeagueDTO>(request.downloadHandler.text);
 
 					UpdateHeaderUI();
 
-					// Завантажуємо логотип, якщо URL прийшов з сервера
 					if (_leagueData != null && !string.IsNullOrEmpty(_leagueData.LogoPhoto))
 					{
 						await LoadLeagueLogo(_leagueData.LogoPhoto);
@@ -139,17 +131,22 @@ namespace UIElements
 		public override void ClearState()
 		{
 			_leagueData = null;
-			if (leagueLogoImage != null)
-			{
-				leagueLogoImage.image = null;
-			}
+			if (leagueLogoImage != null) leagueLogoImage.image = null;
+			if (winnerContainer != null) winnerContainer.style.display = DisplayStyle.None;
+			if (leagueNameLabel != null) leagueNameLabel.text = string.Empty;
+			if (startDateLabel != null) startDateLabel.text = string.Empty;
+			if (endDateLabel != null) endDateLabel.text = string.Empty;
+			if (winnerLabel != null) winnerLabel.text = string.Empty;
 		}
 
 		protected override void InitializeEvents()
 		{
 			updateLeagueButton.clicked += () =>
 			{
-				panelsContainer.GoToPanel<UpdateLeaguePanel>();
+				if (_leagueData != null)
+				{
+					panelsContainer.GoToPanel<UpdateLeaguePanel>(_leagueData.LeagueId);
+				}
 			};
 
 			backButton.clicked += () =>
@@ -159,15 +156,25 @@ namespace UIElements
 
 			matchesTabButton.clicked += () =>
 			{
-				GoToPanel<LeagueMatchesSubPanel, LeagueDTO>(_leagueData);
+				if (_leagueData != null)
+				{
+					GoToPanel<LeagueMatchesSubPanel, LeagueDTO>(_leagueData);
+				}
 			};
 
 			standingsTabButton.clicked += () =>
 			{
-				GoToPanel<LeagueStandingsSubPanel, LeagueDTO>(_leagueData);
+				if (_leagueData != null)
+				{
+					GoToPanel<LeagueStandingsSubPanel, LeagueDTO>(_leagueData);
+				}
 			};
 		}
 
-		protected override void InitializeStateChildren() { }
+		protected override void InitializeStateChildren()
+		{
+			AccountType accountType = Utils.GetAccountType(PlayerPrefs.GetString("accessToken", string.Empty));
+			updateLeagueButton?.Display(accountType == AccountType.Admin);
+		}
 	}
 }

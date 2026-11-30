@@ -1,12 +1,12 @@
-﻿using System.Collections.Generic;
 using System;
+using System.Collections.Generic;
 
 namespace DTO
 {
 	public class LeagueMatchPreviewDTO
 	{
 		public LeaguePreview League { get; set; }
-		public List<MatchPreview> Matches { get; set; }
+		public List<MatchPreview> Matches { get; set; } = new List<MatchPreview>();
 	}
 
 	public struct MatchPreview
@@ -24,12 +24,12 @@ namespace DTO
 		public string AwayClubLogo { get; set; }
 
 		public string HomeClubLogo { get; set; }
+
 		public string HomeClubName { get; set; }
 
 		public MatchStatus MatchStatus { get; set; }
-		public MatchType MatchType { get; set; }
 
-		public BreakInfo? BreakInfo { get; set; }
+		public DateTime? CurrentStatusChangedAt { get; set; }
 	}
 
 	public struct LeaguePreview
@@ -38,12 +38,5 @@ namespace DTO
 		public string LeagueName { get; set; }
 		public string LogoPhoto { get; set; }
 		public short Round { get; set; }
-	}
-
-	public struct BreakInfo
-	{
-		public DateTime? BreakStart { get; set; }
-
-		public short? TimeNumber { get; set; }
 	}
 }

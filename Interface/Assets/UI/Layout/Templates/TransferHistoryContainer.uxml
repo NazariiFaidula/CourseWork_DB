@@ -1,0 +1,13 @@
+<ui:UXML xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" noNamespaceSchemaLocation="../../../UIElementsSchema/UIElements.xsd" editor-extension-mode="False">
+    <ui:VisualElement name="TransferHistoryContainer" class="table-row" style="flex-direction: row; align-items: center;">
+        <ui:Label text="26.11.2026" name="ContractSignedAtLabel" class="grey" style="flex: 1.5; font-size: 21px; -unity-text-align: middle-left; margin: 0; padding: 0;"/>
+        <ui:VisualElement name="Gap" style="width: 10px; flex-shrink: 0;"/>
+        <ui:Label text="Вільний агент" name="FromClubLabel" class="white" style="flex: 2.5; font-size: 21px; -unity-text-align: middle-left; margin: 0; padding: 0; text-overflow: ellipsis; overflow: hidden;"/>
+        <ui:VisualElement name="Gap" style="width: 10px; flex-shrink: 0;"/>
+        <ui:Label text="Динамо" name="ToClubLabel" class="white" style="flex: 2.5; font-size: 21px; -unity-text-align: middle-left; margin: 0; padding: 0; text-overflow: ellipsis; overflow: hidden;"/>
+        <ui:VisualElement name="Gap" style="width: 10px; flex-shrink: 0;"/>
+        <ui:Label text="500 000 $" name="TransferFeeLabel" class="yellow" style="flex: 1.8; font-size: 21px; -unity-font-style: bold; -unity-text-align: middle-center; margin: 0; padding: 0;"/>
+        <ui:VisualElement name="Gap" style="width: 10px; flex-shrink: 0;"/>
+        <ui:Label text="Аукціон" name="TransferTypeLabel" class="grey" style="flex: 1.5; font-size: 21px; -unity-text-align: middle-right; margin: 0; padding: 0;"/>
+    </ui:VisualElement>
+</ui:UXML>

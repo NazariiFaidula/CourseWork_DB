@@ -1,14 +1,14 @@
+using DTO;
 using Newtonsoft.Json;
+using OMG.UI.DatePickerUITK;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Networking;
 using UnityEngine.UIElements;
-using DTO;
-using OMG.UI.DatePickerUITK;
-using System.Threading.Tasks;
 
 namespace UIElements
 {
@@ -18,6 +18,7 @@ namespace UIElements
 		private PanelsContainer panelsContainer;
 
 		private TextField leagueNameField;
+		private TextField leagueLogoInput;
 
 		private Button startDateButton;
 		private DatePicker startDateCalendar;
@@ -39,7 +40,6 @@ namespace UIElements
 		public VisualTreeAsset LeagueClubPreviewContainer { get; set; }
 
 		private Button createButton;
-
 		private PagesContainer pagesContainer;
 
 		protected override void InitializeOnce()
@@ -48,6 +48,7 @@ namespace UIElements
 			panelsContainer = this.panel.visualTree.Q<PanelsContainer>();
 
 			leagueNameField = this.Q<TextField>("LeagueNameField");
+			leagueLogoInput = this.Q<TextField>("LeagueLogoInput");
 
 			clubSearchInput = this.Q<TextField>("ClubSearchInput");
 			clubResultList = this.Q<ListView>("ClubResultList");
@@ -59,13 +60,13 @@ namespace UIElements
 			endDateCalendar = this.Q<DatePicker>("EndDateCalendar");
 
 			clubsContainer = this.Q<VisualElement>("ClubsContainer");
-
 			createButton = this.Q<Button>("CreateButton");
 
 			startDateCalendar.ClickAgainToDeselect = false;
 			endDateCalendar.ClickAgainToDeselect = false;
 
-			clubResultList.makeItem = () => {
+			clubResultList.makeItem = () =>
+			{
 				var label = new Label();
 				label.style.paddingLeft = 15;
 				label.style.paddingRight = 15;
@@ -76,7 +77,8 @@ namespace UIElements
 				return label;
 			};
 
-			clubResultList.bindItem = (element, i) => {
+			clubResultList.bindItem = (element, i) =>
+			{
 				if (i < _filteredClubData.Count)
 				{
 					(element as Label).text = _filteredClubData[i].ClubName;
@@ -87,7 +89,8 @@ namespace UIElements
 
 			clubSearchInput.RegisterValueChangedCallback(evt => FilterClubData(evt.newValue));
 
-			clubResultList.selectionChanged += (objects) => {
+			clubResultList.selectionChanged += (objects) =>
+			{
 				var selectedClub = objects.FirstOrDefault() as LeagueClubPreviewDTO;
 				if (selectedClub != null)
 				{
@@ -112,7 +115,8 @@ namespace UIElements
 				}
 			};
 
-			clubSearchInput.RegisterCallback<FocusOutEvent>(evt => {
+			clubSearchInput.RegisterCallback<FocusOutEvent>(evt =>
+			{
 				clubSearchInput.schedule.Execute(() => clubResultList.style.display = DisplayStyle.None).StartingIn(150);
 			});
 
@@ -135,7 +139,6 @@ namespace UIElements
 				clubResultList.style.display = DisplayStyle.None;
 				return;
 			}
-
 
 			_filteredClubData.Clear();
 			var matches = _allClubData
@@ -167,15 +170,33 @@ namespace UIElements
 			{
 				leagueNameField.value = string.Empty;
 			}
+
+			if (leagueLogoInput != null)
+			{
+				leagueLogoInput.value = string.Empty;
+			}
+
+			DateTime defaultDate = DateTime.Today.AddDays(1);
+
 			if (startDateButton != null && startDateCalendar != null)
 			{
-				startDateCalendar.CurrentDate = DateTime.Today;
-				startDateCalendar.value = DateTime.Today;
+				startDateCalendar.CurrentDate = defaultDate;
+				startDateCalendar.value = defaultDate;
+				startDateCalendar.style.display = DisplayStyle.None;
+				isStartDateCalendarOpened = false;
+				var startLabel = startDateButton.Q<Label>();
+				if (startLabel != null) startLabel.text = defaultDate.ToString("dd.MM.yyyy");
 			}
+
 			if (endDateButton != null && endDateCalendar != null)
 			{
-				endDateCalendar.CurrentDate = DateTime.Today;
-				endDateCalendar.value = DateTime.Today;
+				DateTime defaultEndDate = defaultDate.AddMonths(1);
+				endDateCalendar.CurrentDate = defaultEndDate;
+				endDateCalendar.value = defaultEndDate;
+				endDateCalendar.style.display = DisplayStyle.None;
+				isEndDateCalendarOpened = false;
+				var endLabel = endDateButton.Q<Label>();
+				if (endLabel != null) endLabel.text = defaultEndDate.ToString("dd.MM.yyyy");
 			}
 		}
 
@@ -193,18 +214,25 @@ namespace UIElements
 				endDateCalendar.style.display = isEndDateCalendarOpened ? DisplayStyle.Flex : DisplayStyle.None;
 			};
 
-			startDateCalendar.RegisterValueChangedCallback((selected) => SelectDate(selected, startDateCalendar, startDateButton));
-			endDateCalendar.RegisterValueChangedCallback((selected) => SelectDate(selected, endDateCalendar, endDateButton));
+			startDateCalendar.RegisterValueChangedCallback(selected =>
+			{
+				SelectDate(selected, startDateCalendar, startDateButton);
+				isStartDateCalendarOpened = false;
+			});
+
+			endDateCalendar.RegisterValueChangedCallback(selected =>
+			{
+				SelectDate(selected, endDateCalendar, endDateButton);
+				isEndDateCalendarOpened = false;
+			});
 
 			createButton.clicked += async () =>
 			{
-				if (!AreFieldsValid())
-				{
-					return;
-				}
-				await CreateLeague
-				(
-					leagueNameField.text,
+				if (!AreFieldsValid()) return;
+
+				await CreateLeague(
+					leagueNameField.value.Trim(),
+					string.IsNullOrWhiteSpace(leagueLogoInput?.value) ? null : leagueLogoInput.value.Trim(),
 					startDateCalendar.value.Value,
 					endDateCalendar.value.Value,
 					_selectedClubData.Select(c => c.ClubId).ToList()
@@ -214,38 +242,59 @@ namespace UIElements
 
 		private void SelectDate(ChangeEvent<DateTime?> selected, DatePicker calendar, Button button)
 		{
+			if (!selected.newValue.HasValue) return;
 			button.Q<Label>().text = selected.newValue.Value.ToString("dd.MM.yyyy");
 			calendar.style.display = DisplayStyle.None;
 		}
 
 		private bool AreFieldsValid()
 		{
-			if (leagueNameField.text.Length < 3 || leagueNameField.text.Length > 30)
+			string trimmedName = leagueNameField.value?.Trim() ?? string.Empty;
+
+			if (trimmedName.Length < 3 || trimmedName.Length > 50)
 			{
-				pagesContainer.ShowError("Довжина назви ліги має бути від 3 до 30 символів");
+				pagesContainer.ShowError("Р”РѕРІР¶РёРЅР° РЅР°Р·РІРё Р»С–РіРё РјР°С” Р±СѓС‚Рё РІС–Рґ 3 РґРѕ 50 СЃРёРјРІРѕР»С–РІ");
 				return false;
 			}
 
-			if (!Regex.IsMatch(leagueNameField.text, @"^[А-Яа-яІіЇїЄє0-9 '-]+$"))
+			if (!Regex.IsMatch(trimmedName, @"^[Рђ-РЇР°-СЏР†С–Р‡С—Р„С”0-9 '/-]+$"))
 			{
-				pagesContainer.ShowError("Ім'я ліги введено некоректно");
+				pagesContainer.ShowError("РќР°Р·РІСѓ Р»С–РіРё РІРІРµРґРµРЅРѕ РЅРµРєРѕСЂРµРєС‚РЅРѕ");
 				return false;
 			}
 
-			if(_selectedClubData == null || _selectedClubData.Count < 10)
+			if (!startDateCalendar.value.HasValue || !endDateCalendar.value.HasValue)
 			{
-				pagesContainer.ShowError("Кільксть клубів має бути не менше 10");
+				pagesContainer.ShowError("РћР±РµСЂС–С‚СЊ РґР°С‚Рё РїРѕС‡Р°С‚РєСѓ С‚Р° Р·Р°РІРµСЂС€РµРЅРЅСЏ Р»С–РіРё");
+				return false;
+			}
+
+			if (startDateCalendar.value.Value.Date <= DateTime.Today)
+			{
+				pagesContainer.ShowError("Р”Р°С‚Р° РїРѕС‡Р°С‚РєСѓ Р»С–РіРё РїРѕРІРёРЅРЅР° Р±СѓС‚Рё Сѓ РјР°Р№Р±СѓС‚РЅСЊРѕРјСѓ");
+				return false;
+			}
+
+			if (endDateCalendar.value.Value.Date <= startDateCalendar.value.Value.Date)
+			{
+				pagesContainer.ShowError("Р”Р°С‚Р° Р·Р°РІРµСЂС€РµРЅРЅСЏ Р»С–РіРё РјР°С” Р±СѓС‚Рё РїС–Р·РЅС–С€РѕСЋ Р·Р° РґР°С‚Сѓ РїРѕС‡Р°С‚РєСѓ");
+				return false;
+			}
+
+			if (_selectedClubData == null || _selectedClubData.Count < 10)
+			{
+				pagesContainer.ShowError("РљС–Р»СЊРєС–СЃС‚СЊ РєР»СѓР±С–РІ РјР°С” Р±СѓС‚Рё РЅРµ РјРµРЅС€Рµ 10");
 				return false;
 			}
 
 			return true;
 		}
 
-		private async Task CreateLeague(string leagueName, DateTime startDate, DateTime endDate, List<int> leagueClubs)
+		private async Task CreateLeague(string leagueName, string logoPhoto, DateTime startDate, DateTime endDate, List<int> leagueClubs)
 		{
 			string url = "https://localhost:7185/goalasso-football/leagues/generate-draft-schedule";
 
-			Temp temp = new Temp()
+			var temp = new LeagueGeneratePayload
 			{
 				leagueName = leagueName,
 				startDate = startDate.ToString("yyyy-MM-dd"),
@@ -255,9 +304,10 @@ namespace UIElements
 
 			string serializedData = JsonConvert.SerializeObject(temp);
 
+			createButton.SetEnabled(false);
+
 			using (UnityWebRequest request = UnityWebRequest.Post(url, serializedData, "application/json"))
 			{
-				// Додаємо Bearer токен із PlayerPrefs
 				string token = PlayerPrefs.GetString("accessToken");
 				if (!string.IsNullOrEmpty(token))
 				{
@@ -265,7 +315,6 @@ namespace UIElements
 				}
 
 				UnityWebRequestAsyncOperation operation = request.SendWebRequest();
-
 				while (!operation.isDone)
 				{
 					await Task.Yield();
@@ -273,54 +322,54 @@ namespace UIElements
 
 				if (request.result == UnityWebRequest.Result.Success)
 				{
-					// 1. Отримуємо дані з відповіді сервера
 					var generatedMatches = JsonConvert.DeserializeObject<List<ProposedMatchDTO>>(request.downloadHandler.text);
 
 					foreach (var match in generatedMatches)
 					{
-						// Переконуємось, що час переведено в UTC перед відправкою
-						match.MatchDate = match.MatchDate.ToUniversalTime();
+						match.PlannedDate = match.PlannedDate.Kind == DateTimeKind.Utc
+							? match.PlannedDate
+							: match.PlannedDate.ToUniversalTime();
 					}
 
-					LeagueCreateRequest leagueCreateRequest = new LeagueCreateRequest()
+					var leagueCreateRequest = new LeagueCreateRequest
 					{
 						LeagueName = leagueName,
-						StartDate = startDate,
-						EndDate = endDate,
+						LogoPhoto = logoPhoto,
+						StartDate = startDate.Date,
+						EndDate = endDate.Date,
 						ClubIds = leagueClubs,
 						ApprovedMatches = generatedMatches
 					};
-					var schedulePanel = panelsContainer.Q<MatchSchedulePanel>();
-					if (schedulePanel != null)
-					{
-						schedulePanel.SetSchedule(leagueCreateRequest);
-					}
-					panelsContainer.GoToPanel<MatchSchedulePanel>();
 
-					// 4. ПЕРЕДАЄМО ДАНІ після переходу, щоб вони не затерлися
+					var schedulePanel = panelsContainer.Q<MatchSchedulePanel>();
+					panelsContainer.GoToPanel<MatchSchedulePanel>();
+					schedulePanel?.SetSchedule(leagueCreateRequest);
 				}
 				else
 				{
 					Debug.Log(request.downloadHandler.text);
-					pagesContainer.ShowError($"Помилка при створенні ліги: {request.downloadHandler.text}");
+					pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text)
+						? request.error
+						: request.downloadHandler.text);
 				}
 			}
+
+			createButton.SetEnabled(true);
 		}
 
-		struct Temp
+		private struct LeagueGeneratePayload
 		{
 			public string leagueName;
 			public string startDate;
 			public string endDate;
 			public List<int> clubIds;
 		}
-
-		
 	}
 
 	public class LeagueCreateRequest
 	{
 		public string LeagueName { get; set; }
+		public string LogoPhoto { get; set; }
 		public DateTime StartDate { get; set; }
 		public DateTime EndDate { get; set; }
 		public List<int> ClubIds { get; set; }

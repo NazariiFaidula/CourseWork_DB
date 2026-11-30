@@ -1,8 +1,6 @@
 using DTO;
-using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
-using UnityEngine.SocialPlatforms;
 using UnityEngine.UIElements;
 
 namespace UIElements
@@ -52,40 +50,34 @@ namespace UIElements
 		{
 			allEventsContainer.Clear();
 
-			if(data.HomeClubPreview == null || data.AwayClubPreview == null)
+			if (data?.HomeClubPreview == null || data.AwayClubPreview == null)
 			{
 				return;
 			}
 
-			if(data.HomeClubPreview.Value.Events.Count() <= 0 && data.AwayClubPreview.Value.Events.Count() <= 0)
-			{
-				return;
-			}
+			var homeEvents = data.HomeClubPreview.Value.Events ?? Enumerable.Empty<DTO.Event>();
+			var awayEvents = data.AwayClubPreview.Value.Events ?? Enumerable.Empty<DTO.Event>();
 
-			var groupedEvents = data.HomeClubPreview.Value.Events
+			var combined = homeEvents
 				.Select(e => new { Event = e, IsHome = true })
-				.Concat(data.AwayClubPreview.Value.Events.Select(e => new { Event = e, IsHome = false }))
-				.GroupBy(x => {
-					int min = x.Event.Minute;
-					if (min <= 45) return "1-èé òàéì";
-					if (min <= 90) return "2-èé òàéì";
-					if (min <= 105) return "3-³é òàéì";
-					return "4-èé òàéì";
-				})
-				.OrderBy(g => g.Key switch
-				{
-					"1-èé òàéì" => 1,
-					"2-èé òàéì" => 2,
-					"3-³é òàéì" => 3,
-					"4-èé òàéì" => 4,
-					_ => 5
-				});
+				.Concat(awayEvents.Select(e => new { Event = e, IsHome = false }))
+				.OrderBy(x => x.Event.Minute)
+				.ThenBy(x => x.Event.AddedMinute ?? 0)
+				.ToList();
 
-			int totalGroups = groupedEvents.Count();
-			int groupIndex = 0;
-
-			foreach (var timeGroup in groupedEvents)
+			if (combined.Count == 0)
 			{
+				return;
+			}
+
+			var groupedEvents = combined
+				.GroupBy(x => x.Event.Minute <= 45 ? "1-Ð¸Ð¹ Ñ‚Ð°Ð¹Ð¼" : "2-Ð¸Ð¹ Ñ‚Ð°Ð¹Ð¼")
+				.OrderBy(g => g.Key == "1-Ð¸Ð¹ Ñ‚Ð°Ð¹Ð¼" ? 1 : 2)
+				.ToList();
+
+			for (int g = 0; g < groupedEvents.Count; g++)
+			{
+				var timeGroup = groupedEvents[g];
 				VisualElement timeContainerInstance = TimeContainer.CloneTree();
 				allEventsContainer.Add(timeContainerInstance);
 				timeContainerInstance.Q<Label>("TimeNumberLabel").text = timeGroup.Key;
@@ -98,37 +90,23 @@ namespace UIElements
 					var item = eventsInGroup[j];
 					VisualElement eventContainerInstance = EventContainer.CloneTree();
 
-					eventContainerInstance.Q<Label>("MinuteLabel").text = item.Event.AddedMinute == null ? $"{item.Event.Minute}'" : $"{item.Event.Minute}+{item.Event.AddedMinute}'";
+					eventContainerInstance.Q<Label>("MinuteLabel").text = item.Event.AddedMinute == null
+						? $"{item.Event.Minute}'"
+						: $"{item.Event.Minute}+{item.Event.AddedMinute}'";
 					eventContainerInstance.Q<Button>("PlayerButton").text = item.Event.PlayerName;
-					eventContainerInstance.Q<Label>("TooltipLabel").text = item.Event.Tooltip;
-					if(item.Event.EventType == DTO.EventType.Goal)
+					eventContainerInstance.Q<Label>("TooltipLabel").text = item.Event.Tooltip ?? string.Empty;
+
+					eventContainerInstance.Q<Image>("EventImage").image = item.Event.EventType switch
 					{
-						eventContainerInstance.Q<Image>("EventImage").image = GoalImage;
-					}
-					else if (item.Event.EventType == DTO.EventType.Penalty)
-					{
-						eventContainerInstance.Q<Image>("EventImage").image = PenaltyImage;
-					}
-					else if (item.Event.EventType == DTO.EventType.Autogoal)
-					{
-						eventContainerInstance.Q<Image>("EventImage").image = AutogoalImage;
-					}
-					else if (item.Event.EventType == DTO.EventType.Yellow)
-					{
-						eventContainerInstance.Q<Image>("EventImage").image = YellowImage;
-					}
-					else if (item.Event.EventType == DTO.EventType.Red)
-					{
-						eventContainerInstance.Q<Image>("EventImage").image = RedImage;
-					}
-					else if (item.Event.EventType == DTO.EventType.SecondYellow)
-					{
-						eventContainerInstance.Q<Image>("EventImage").image = SecondYellowImage;
-					}
-					else if (item.Event.EventType == DTO.EventType.Substitution)
-					{
-						eventContainerInstance.Q<Image>("EventImage").image = SubstitutionImage;
-					}
+						DTO.EventType.Goal => GoalImage,
+						DTO.EventType.Penalty => PenaltyImage,
+						DTO.EventType.Autogoal => AutogoalImage,
+						DTO.EventType.Yellow => YellowImage,
+						DTO.EventType.Red => RedImage,
+						DTO.EventType.SecondYellow => SecondYellowImage,
+						DTO.EventType.Substitution => SubstitutionImage,
+						_ => GoalImage
+					};
 
 					eventContainerInstance.Q<VisualElement>("EventContainer").AddToClassList(item.IsHome ? "home" : "away");
 					eventContainerInstance.Q<Button>("PlayerButton").clicked += () => panelsContainer.GoToPanel<PlayerPanel>(item.Event.PlayerId);
@@ -141,12 +119,10 @@ namespace UIElements
 					}
 				}
 
-				if (groupIndex < totalGroups - 1)
+				if (g < groupedEvents.Count - 1)
 				{
 					allEventsContainer.Add(Utils.CreateGap(GapDirection.Vertical, 25));
 				}
-
-				groupIndex++;
 			}
 		}
 
