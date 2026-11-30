@@ -1,5 +1,5 @@
-﻿using ADO.Models;
 using ADO.DTO;
+using ADO.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace ADO.Repositories
@@ -16,111 +16,40 @@ namespace ADO.Repositories
 		public async Task<List<PlayerPreviewDTO>> GetClubPlayers(int clubId)
 		{
 			return await _context.Players
+				.AsNoTracking()
 				.Where(p => p.ClubId == clubId && p.DeletedAt == null)
 				.Select(p => new PlayerPreviewDTO
 				{
 					PlayerId = p.PlayerId,
 					PlayerName = p.FullName,
-					Position = p.Position.ToString()
+					Position = p.Position
 				})
 				.ToListAsync();
 		}
 
-		public async Task<Result<PlayerDTO>> GetPlayerById(int playerId, string scheme, string host)
+		public async Task<List<Player>> GetActivePlayersByClubId(int clubId)
 		{
-			try
-			{
-				var player = await _context.Players
-					.AsNoTracking()
-					.Include(p => p.Club)
-					.FirstOrDefaultAsync(p => p.PlayerId == playerId && p.DeletedAt == null);
-
-				if (player == null) return Result<PlayerDTO>.Error("Гравця не знайдено");
-
-				string webRootPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
-				string playerImagesPath = Path.Combine("images", "players");
-				string defaultFileName = "default_player.png";
-				string? resultFileName = null;
-
-				if (!string.IsNullOrEmpty(player.Photo))
-				{
-					string physicalPath = Path.Combine(webRootPath, playerImagesPath, player.Photo);
-					if (System.IO.File.Exists(physicalPath)) resultFileName = player.Photo;
-				}
-
-				if (resultFileName == null)
-				{
-					string defaultPath = Path.Combine(webRootPath, playerImagesPath, defaultFileName);
-					if (System.IO.File.Exists(defaultPath)) resultFileName = defaultFileName;
-				}
-
-				string? fullPhotoUrl = resultFileName != null
-					? $"{scheme}://{host}/images/players/{resultFileName}"
-					: null;
-
-				return Result<PlayerDTO>.Ok(new PlayerDTO
-				{
-					PlayerId = player.PlayerId,
-					FullName = player.FullName,
-					Photo = fullPhotoUrl,
-					ClubInfo = player.ClubId == null ? null : new ClubShortInfo { ClubId = player.ClubId.Value, ClubName = player.Club!.Name },
-					Country = player.Country,
-					BirthDate = player.BirthDate,
-					Cost = player.Cost,
-					Position = player.Position,
-					ContractEndDate = player.ContractEndDate
-				});
-			}
-			catch (Exception) { return Result<PlayerDTO>.Error("Помилка при пошуку гравця"); }
+			return await _context.Players
+				.AsNoTracking()
+				.Where(p => p.ClubId == clubId && p.DeletedAt == null)
+				.ToListAsync();
 		}
 
-		public async Task<Result<PlayerUpdateDTO>> GetFullPlayerById(int playerId, string scheme, string host)
+		public async Task<Player?> GetById(int playerId, bool activeOnly = true)
 		{
-			try
-			{
-				var player = await _context.Players
-					.AsNoTracking()
-					.Include(p => p.Club)
-					.FirstOrDefaultAsync(p => p.PlayerId == playerId && p.DeletedAt == null);
+			return await _context.Players
+				.FirstOrDefaultAsync(p => p.PlayerId == playerId && (!activeOnly || p.DeletedAt == null));
+		}
 
-				if (player == null) return Result<PlayerUpdateDTO>.Error("Гравця не знайдено");
+		public async Task<Dictionary<int, Player>> GetByIds(IEnumerable<int> playerIds, bool activeOnly = false)
+		{
+			var ids = playerIds.Distinct().ToList();
+			if (ids.Count == 0) return new Dictionary<int, Player>();
 
-				string webRootPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
-				string playerImagesPath = Path.Combine("images", "players");
-				string defaultFileName = "default_player.png";
-				string? resultFileName = null;
-
-				if (!string.IsNullOrEmpty(player.Photo))
-				{
-					string physicalPath = Path.Combine(webRootPath, playerImagesPath, player.Photo);
-					if (System.IO.File.Exists(physicalPath)) resultFileName = player.Photo;
-				}
-
-				if (resultFileName == null)
-				{
-					string defaultPath = Path.Combine(webRootPath, playerImagesPath, defaultFileName);
-					if (System.IO.File.Exists(defaultPath)) resultFileName = defaultFileName;
-				}
-
-				string? fullPhotoUrl = resultFileName != null
-					? $"{scheme}://{host}/images/players/{resultFileName}"
-					: null;
-
-				return Result<PlayerUpdateDTO>.Ok(new PlayerUpdateDTO
-				{
-					PlayerId = player.PlayerId,
-					FullName = player.FullName,
-					ShirtName = player.ShirtName,
-					BirthDate = player.BirthDate,
-					Country = player.Country,
-					Position = player.Position,
-					ClubId = player.ClubId,
-					MarketValue = player.Cost,
-					ContractEndDate = player.ContractEndDate,
-					Photo = fullPhotoUrl
-				});
-			}
-			catch (Exception) { return Result<PlayerUpdateDTO>.Error("Помилка при пошуку гравця"); }
+			return await _context.Players
+				.AsNoTracking()
+				.Where(p => ids.Contains(p.PlayerId) && (!activeOnly || p.DeletedAt == null))
+				.ToDictionaryAsync(p => p.PlayerId);
 		}
 
 		public async Task<Result<Player>> CreatePlayer(PlayerCreateDTO dto)
@@ -128,44 +57,35 @@ namespace ADO.Repositories
 			if (!ValidateClubContractConsistency(dto.ClubId, dto.MarketValue, dto.ContractEndDate))
 				return Result<Player>.Error("Для гравця в клубі обов'язково мають бути вказані вартість та контракт");
 
-			try
+			Player newPlayer = new Player
 			{
-				Player newPlayer = new Player
-				{
-					FullName = dto.FullName,
-					ShirtName = dto.ShirtName,
-					BirthDate = dto.BirthDate,
-					Country = dto.Country,
-					Position = dto.Position,
-					ClubId = dto.ClubId,
-					Cost = dto.MarketValue,
-					ContractEndDate = dto.ContractEndDate,
-					Photo = dto.Photo
-				};
+				FullName = dto.FullName,
+				ShirtName = dto.ShirtName,
+				BirthDate = dto.BirthDate,
+				Country = dto.Country,
+				Position = dto.Position,
+				ClubId = dto.ClubId,
+				Cost = dto.MarketValue,
+				ContractEndDate = dto.ContractEndDate,
+				Photo = dto.Photo
+			};
 
-				await _context.Players.AddAsync(newPlayer);
-				await _context.SaveChangesAsync();
-				return Result<Player>.Ok(newPlayer);
-			}
-			catch (Exception ex) { return Result<Player>.Error($"Помилка створення: {ex.Message}"); }
+			await _context.Players.AddAsync(newPlayer);
+			await _context.SaveChangesAsync();
+			return Result<Player>.Ok(newPlayer);
 		}
 
-		public async Task<Result<Player>> UpdatePlayer(int playerId, PlayerUpdateDTO dto)
+		public async Task<Result<Player>> UpdatePlayer(Player player, PlayerUpdateDTO dto)
 		{
-			var player = await _context.Players.FirstOrDefaultAsync(p => p.PlayerId == playerId && p.DeletedAt == null);
-			if (player == null) return Result<Player>.Error("Гравця не знайдено");
-
-			if (player.ClubId != dto.ClubId)
-			{
-				var lockCheck = await IsPlayerLockedInMatches(playerId);
-				if (!lockCheck.Entity) return Result<Player>.Error(lockCheck.ErrorMessage!);
-			}
-
 			if (!ValidateClubContractConsistency(dto.ClubId, dto.MarketValue, dto.ContractEndDate))
 				return Result<Player>.Error("Порушено цілісність даних: клуб, ціна та контракт мають бути заповнені одночасно");
 
 			player.FullName = dto.FullName;
 			player.ShirtName = dto.ShirtName;
+			if (dto.BirthDate != default)
+			{
+				player.BirthDate = dto.BirthDate;
+			}
 			player.Country = dto.Country;
 			player.Position = dto.Position;
 			player.ClubId = dto.ClubId;
@@ -181,58 +101,50 @@ namespace ADO.Repositories
 			return Result<Player>.Ok(player);
 		}
 
-		public async Task<Result<bool>> DeletePlayer(int playerId)
+		public async Task<Result<Player>> UpdateAfterTransfer(Player player, int toClubId, DateOnly contractEndDate, int newCost)
 		{
-			try
+			player.ClubId = toClubId;
+			player.ContractEndDate = contractEndDate;
+			player.Cost = newCost;
+
+			await _context.SaveChangesAsync();
+			return Result<Player>.Ok(player);
+		}
+
+		public async Task ReleasePlayersFromClub(int clubId)
+		{
+			var clubPlayers = await _context.Players
+				.Where(p => p.ClubId == clubId)
+				.ToListAsync();
+
+			foreach (var player in clubPlayers)
 			{
-				var player = await _context.Players
-					.FirstOrDefaultAsync(p => p.PlayerId == playerId && p.DeletedAt == null);
-
-				if (player == null) return Result<bool>.Error("Гравця не знайдено");
-
-				if (player.ClubId != null)
-					return Result<bool>.Error("Неможливо видалити гравця, який перебуває у складі клубу. Спочатку розірвіть контракт.");
-
-				var lockCheck = await IsPlayerLockedInMatches(playerId);
-				if (!lockCheck.Entity)
-					return Result<bool>.Error(lockCheck.ErrorMessage ?? "Гравець заблокований у активних матчах");
-
-				bool hasAnyMatchHistory = await _context.SquadPlayers.AnyAsync(sp => sp.PlayerId == playerId);
-
-				if (!hasAnyMatchHistory)
-				{
-					_context.Players.Remove(player);
-				}
-				else
-				{
-					player.DeletedAt = DateTime.UtcNow;
-				}
-
-				await _context.SaveChangesAsync();
-				return Result<bool>.Ok(true);
+				player.ClubId = null;
+				player.Cost = null;
+				player.ContractEndDate = null;
 			}
-			catch (Exception ex)
+
+			if (clubPlayers.Count > 0)
 			{
-				return Result<bool>.Error($"Помилка при видаленні: {ex.Message}");
+				await _context.SaveChangesAsync();
 			}
 		}
 
-		private async Task<Result<bool>> IsPlayerLockedInMatches(int playerId)
+		public async Task<Result<bool>> RemovePlayer(Player player)
 		{
-			var activeParticipation = await _context.SquadPlayers
-				.Include(sp => sp.Match)
-				.AnyAsync(sp => sp.PlayerId == playerId && (
-					sp.Match.MatchStatus == MatchStatus.Live ||
-					(sp.Match.MatchStatus == MatchStatus.Scheduled && (sp.PlayerStatus == SquadPlayerStatus.Accepted || sp.PlayerStatus == SquadPlayerStatus.InReview))
-				));
-
-			if (activeParticipation)
-				return Result<bool>.Error("Дія неможлива: гравець зараз бере участь у матчі або підтверджений на майбутню гру");
-
+			_context.Players.Remove(player);
+			await _context.SaveChangesAsync();
 			return Result<bool>.Ok(true);
 		}
 
-		private bool ValidateClubContractConsistency(int? clubId, int? cost, DateOnly? contractEnd)
+		public async Task<Result<bool>> SoftDeletePlayer(Player player)
+		{
+			player.DeletedAt = DateTime.UtcNow;
+			await _context.SaveChangesAsync();
+			return Result<bool>.Ok(true);
+		}
+
+		private static bool ValidateClubContractConsistency(int? clubId, int? cost, DateOnly? contractEnd)
 		{
 			bool allPresent = clubId.HasValue && cost.HasValue && contractEnd.HasValue;
 			bool allNull = !clubId.HasValue && !cost.HasValue && !contractEnd.HasValue;

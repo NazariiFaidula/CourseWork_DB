@@ -1,5 +1,5 @@
-﻿using ADO.Models;
 using ADO.DTO;
+using ADO.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace ADO.Repositories
@@ -17,23 +17,23 @@ namespace ADO.Repositories
 		{
 			try
 			{
-				// 1. Отримуємо сирі дані з View з фільтрацією
 				var fieldRaw = await _context.FieldPlayerStatistics
-					.Where(s => s.CurrentClubId == clubId && s.StartDate >= dateFrom && s.StartDate <= dateTo)
+					.AsNoTracking()
+					.Where(s => s.MatchClubId == clubId && s.PlannedDate >= dateFrom && s.PlannedDate <= dateTo)
 					.ToListAsync();
 
 				var gkRaw = await _context.GoalkeeperStatistics
-					.Where(s => s.CurrentClubId == clubId && s.StartDate >= dateFrom && s.StartDate <= dateTo)
+					.AsNoTracking()
+					.Where(s => s.MatchClubId == clubId && s.PlannedDate >= dateFrom && s.PlannedDate <= dateTo)
 					.ToListAsync();
 
-				// 2. Агрегуємо статистику польових гравців
 				var fieldStats = fieldRaw
 					.GroupBy(p => new { p.PlayerId, p.FullName })
 					.Select(g => new AggregatedFieldPlayerDTO
 					{
 						PlayerId = g.Key.PlayerId ?? 0,
-						FullName = g.Key.FullName,
-						MatchesPlayed = g.Count(),
+						FullName = g.Key.FullName ?? string.Empty,
+						MatchesPlayed = g.Sum(x => x.PlayedInMatch ?? 0),
 						TotalMinutes = g.Sum(x => x.MinutesInMatch ?? 0),
 						Goals = g.Sum(x => x.Goals ?? 0),
 						Assists = g.Sum(x => x.Assists ?? 0),
@@ -41,20 +41,18 @@ namespace ADO.Repositories
 						RedCards = g.Sum(x => x.RedCards ?? 0)
 					}).ToList();
 
-				// 3. Агрегуємо статистику воротарів
 				var gkStats = gkRaw
 					.GroupBy(p => new { p.PlayerId, p.FullName })
 					.Select(g => new AggregatedGoalkeeperDTO
 					{
 						PlayerId = g.Key.PlayerId ?? 0,
-						FullName = g.Key.FullName,
-						MatchesPlayed = g.Count(),
+						FullName = g.Key.FullName ?? string.Empty,
+						MatchesPlayed = g.Sum(x => x.PlayedInMatch ?? 0),
 						TotalMinutes = g.Sum(x => x.MinutesPlayed ?? 0),
 						GoalsConceded = g.Sum(x => x.GoalsConceded ?? 0),
 						CleanSheets = g.Sum(x => x.IsCleanSheet ?? 0)
 					}).ToList();
 
-				// 4. Загальна статистика клубу
 				var summary = new ClubTotalSummary
 				{
 					Goals = fieldStats.Sum(x => x.Goals),

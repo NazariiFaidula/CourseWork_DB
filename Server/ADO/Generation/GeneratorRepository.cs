@@ -1,4 +1,4 @@
-﻿using ADO.Models;
+using ADO.Models;
 using Microsoft.EntityFrameworkCore;
 using Newtonsoft.Json.Linq;
 using System.Security.Cryptography;
@@ -187,7 +187,7 @@ namespace ADO.Repositories
 				Name = $"Україна Прем'єр-Ліга {finishedStart.Year}/{finishedStart.AddMonths(8).Year}",
 				DateStart = finishedStart,
 				DateEnd = finishedStart.AddMonths(8),
-				LogoPhoto = "league_default.png"
+				LogoPhoto = null
 			});
 
 			for (int i = 0; i < 3; i++)
@@ -203,7 +203,7 @@ namespace ADO.Repositories
 					Name = $"{country} Ліга {activeStart.Year}/{activeEnd.Year}",
 					DateStart = activeStart,
 					DateEnd = activeEnd,
-					LogoPhoto = "league_default.png"
+					LogoPhoto = null
 				});
 			}
 
@@ -213,7 +213,7 @@ namespace ADO.Repositories
 				Name = $"Польща Екстракласа {upcomingStart.Year}/{upcomingStart.AddMonths(8).Year}",
 				DateStart = upcomingStart,
 				DateEnd = upcomingStart.AddMonths(8),
-				LogoPhoto = "league_default.png"
+				LogoPhoto = null
 			});
 
 			_context.Leagues.AddRange(leagues);

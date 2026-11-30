@@ -1,4 +1,5 @@
-﻿using ADO.Models;
+using ADO.DTO;
+using ADO.Models;
 using ADO.Repositories;
 using Microsoft.AspNetCore.Mvc;
 
@@ -17,7 +18,7 @@ namespace ASP.Controllers
 
 
 		[HttpGet]
-		public async Task<IActionResult> SearchEntities([FromQuery] string searchName, [FromQuery] int page = 1,[FromQuery] int pageSize = 20)
+		public async Task<IActionResult> SearchEntities([FromQuery] string? searchName = null, [FromQuery] int page = 1,[FromQuery] int pageSize = 20)
 		{
 			// Базова валідація параметрів пагінації
 			if (page < 1) page = 1;

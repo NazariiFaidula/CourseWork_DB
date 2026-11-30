@@ -1,4 +1,4 @@
-﻿using ADO.Models;
+using ADO.Models;
 using ADO.DTO;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Cryptography;

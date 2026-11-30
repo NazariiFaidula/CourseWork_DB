@@ -1,5 +1,4 @@
 ﻿using ADO.Models;
-using ADO.DTO;
 using Microsoft.EntityFrameworkCore;
 
 namespace ADO.Repositories
@@ -13,108 +12,87 @@ namespace ADO.Repositories
 			_context = context;
 		}
 
-		public async Task<List<SquadMemberModel>> GetExistingSquad(int matchId, int clubId)
+		public async Task<SquadPlayer?> GetById(int squadPlayerId)
 		{
+			return await _context.SquadPlayers.FirstOrDefaultAsync(sp => sp.SquadPlayerId == squadPlayerId);
+		}
+
+		public async Task<List<SquadPlayer>> GetByIds(IEnumerable<int> squadPlayerIds)
+		{
+			var ids = squadPlayerIds.Distinct().ToList();
+			if (ids.Count == 0) return new List<SquadPlayer>();
+
 			return await _context.SquadPlayers
-				.Where(sp => sp.MatchId == matchId && sp.ClubId == clubId)
-				.Include(sp => sp.Player)
-				.Select(sp => new SquadMemberModel
-				{
-					PlayerId = sp.PlayerId,
-					PlayerName = sp.Player.FullName,
-					Position = sp.MatchPosition,
-					ShirtNumber = sp.ShirtNumber,
-					IsStarting = sp.MatchPlayerType == MatchPlayerType.Starting,
-					IsCaptain = sp.IsCaptain, // Додайте поле в БД, якщо потрібно зберігати капітанство
-					PlayerStatus = sp.PlayerStatus  // Логіка підтвердження залежить від ваших бізнес-правил
-				})
+				.Where(sp => ids.Contains(sp.SquadPlayerId))
 				.ToListAsync();
 		}
 
-		// 3. Зберегти/Оновити заявку (Синхронізація)
-		public async Task<Result<bool>> SaveSquad(int matchId, int clubId, List<SquadMemberModel> members)
+		public async Task<List<SquadPlayer>> GetByMatchId(int matchId)
 		{
-			using var transaction = await _context.Database.BeginTransactionAsync();
-			try
-			{
-				// 1. ПЕРЕВІРКА: Чи існує матч і чи грає в ньому цей клуб
-				var match = await _context.Matches
-					.FirstOrDefaultAsync(m => m.MatchId == matchId);
-
-				if (match == null || (match.HomeClubId != clubId && match.AwayClubId != clubId))
-				{
-					return Result<bool>.Error("Клуб не бере участі в цьому матчі або матч не знайдено.");
-				}
-
-				// 2. ОТРИМАННЯ ПОТОЧНИХ ГРАВЦІВ З БАЗИ
-				var existingDbPlayers = await _context.SquadPlayers
-					.Where(sp => sp.MatchId == matchId && sp.ClubId == clubId)
-					.ToListAsync();
-
-				// Створюємо HashSet з ID гравців, які прийшли зі списку для швидкого пошуку
-				var incomingPlayerIds = members.Select(m => m.PlayerId).ToHashSet();
-
-				// --- ЛОГІКА ВИДАЛЕННЯ ---
-				// Якщо гравець є в БД, але його немає у вхідному списку - видаляємо
-				var playersToRemove = existingDbPlayers
-					.Where(db => !incomingPlayerIds.Contains(db.PlayerId))
-					.ToList();
-
-				if (playersToRemove.Any())
-				{
-					_context.SquadPlayers.RemoveRange(playersToRemove);
-				}
-
-				// --- ЛОГІКА ОНОВЛЕННЯ ТА ДОДАВАННЯ ---
-				foreach (var m in members)
-				{
-					if(m.PlayerStatus == SquadPlayerStatus.Accepted)
-					{
-						continue;
-					}
-
-					var squadPlayer = existingDbPlayers.FirstOrDefault(db => db.PlayerId == m.PlayerId);
-
-					if (squadPlayer != null)
-					{
-						// ОНОВЛЕННЯ існуючого запису
-						MapModelToEntity(squadPlayer, m);
-					}
-					else
-					{
-						// ДОДАВАННЯ нового запису
-						var newSquadPlayer = new SquadPlayer
-						{
-							MatchId = matchId,
-							ClubId = clubId,
-							PlayerId = m.PlayerId
-						};
-						newSquadPlayer.PlayerStatus = SquadPlayerStatus.InReview;
-						MapModelToEntity(newSquadPlayer, m);
-						_context.SquadPlayers.Add(newSquadPlayer);
-					}
-				}
-
-				await _context.SaveChangesAsync();
-				await transaction.CommitAsync();
-				return Result<bool>.Ok(true);
-			}
-			catch (Exception ex)
-			{
-				await transaction.RollbackAsync();
-				return Result<bool>.Error("Сталася помилка створення складу");
-			}
+			return await _context.SquadPlayers
+				.Where(sp => sp.MatchId == matchId)
+				.ToListAsync();
 		}
 
-		// Допоміжний метод для мапінгу даних з DTO/Model в Entity
-		private void MapModelToEntity(SquadPlayer entity, SquadMemberModel model)
+		public async Task<List<SquadPlayer>> GetByMatchAndClub(int matchId, int clubId)
 		{
-			entity.MatchPlayerType = model.IsStarting ? MatchPlayerType.Starting : MatchPlayerType.Substitute;
-			entity.ShirtNumber = (short)model.ShirtNumber;
-			entity.IsCaptain = model.IsCaptain;
-			entity.MatchPosition = model.Position;
+			return await _context.SquadPlayers
+				.Where(sp => sp.MatchId == matchId && sp.ClubId == clubId)
+				.ToListAsync();
+		}
 
-			entity.PlayerStatus = SquadPlayerStatus.InReview;
+		public async Task<List<SquadPlayer>> GetAcceptedByMatch(int matchId)
+		{
+			return await _context.SquadPlayers
+				.AsNoTracking()
+				.Where(sp => sp.MatchId == matchId && sp.PlayerStatus == SquadPlayerStatus.Accepted)
+				.ToListAsync();
+		}
+
+		public async Task<List<SquadPlayer>> GetAcceptedByMatchAndClub(int matchId, int clubId)
+		{
+			return await _context.SquadPlayers
+				.AsNoTracking()
+				.Where(sp => sp.MatchId == matchId && sp.ClubId == clubId && sp.PlayerStatus == SquadPlayerStatus.Accepted)
+				.ToListAsync();
+		}
+
+		public async Task<List<SquadPlayer>> GetByPlayerIdAndStatuses(int playerId, params SquadPlayerStatus[] statuses)
+		{
+			return await _context.SquadPlayers
+				.AsNoTracking()
+				.Where(sp => sp.PlayerId == playerId && statuses.Contains(sp.PlayerStatus))
+				.ToListAsync();
+		}
+
+		public async Task<List<SquadPlayer>> GetNonAccepted()
+		{
+			return await _context.SquadPlayers
+				.AsNoTracking()
+				.Where(sp => sp.PlayerStatus != SquadPlayerStatus.Accepted)
+				.ToListAsync();
+		}
+
+		public async Task<bool> HasAnyForPlayer(int playerId)
+		{
+			return await _context.SquadPlayers.AnyAsync(sp => sp.PlayerId == playerId);
+		}
+
+		public async Task AddRange(IEnumerable<SquadPlayer> entities)
+		{
+			await _context.SquadPlayers.AddRangeAsync(entities);
+			await _context.SaveChangesAsync();
+		}
+
+		public async Task RemoveRange(IEnumerable<SquadPlayer> entities)
+		{
+			_context.SquadPlayers.RemoveRange(entities);
+			await _context.SaveChangesAsync();
+		}
+
+		public async Task SaveChangesAsync()
+		{
+			await _context.SaveChangesAsync();
 		}
 	}
 }

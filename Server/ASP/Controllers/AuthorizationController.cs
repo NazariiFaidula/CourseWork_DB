@@ -1,11 +1,7 @@
 ﻿using ADO.Models;
 using ADO.Repositories;
 using ASP.Utilities;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
 
 namespace ASP.Controllers
 {
@@ -14,10 +10,12 @@ namespace ASP.Controllers
 	public class AuthorizationController : Controller
 	{
 		private readonly AccountsRepository _accountsRepository;
+		private readonly CoachesRepository _coachesRepository;
 
-		public AuthorizationController(AccountsRepository accountsRepository)
+		public AuthorizationController(AccountsRepository accountsRepository, CoachesRepository coachesRepository)
 		{
 			_accountsRepository = accountsRepository;
+			_coachesRepository = coachesRepository;
 		}
 
 		public record AuthRequest(string email, string password);
@@ -25,7 +23,6 @@ namespace ASP.Controllers
 		[HttpPost("register")]
 		public async Task<IActionResult> Register([FromBody] AuthRequest request)
 		{
-			// Контролер просто викликає метод репозиторію
 			var result = await _accountsRepository.CreateAccount(request.email, request.password, AccountType.User);
 
 			if (result.ErrorMessage != null)
@@ -33,7 +30,7 @@ namespace ASP.Controllers
 				return Conflict(result.ErrorMessage);
 			}
 
-			string token = JWTManager.GenerateToken(result.Entity!.Email, result.Entity!.AccountType.ToString());
+			string token = JWTManager.GenerateToken(result.Entity!.Email, result.Entity.AccountType.ToString());
 			int? coachId = result.Entity.AccountType == AccountType.Coach ? result.Entity.AccountId : null;
 			return Ok(new { AccessToken = token, CoachId = coachId });
 		}
@@ -41,7 +38,6 @@ namespace ASP.Controllers
 		[HttpPost("login")]
 		public async Task<IActionResult> Login([FromBody] AuthRequest request)
 		{
-			// Репозиторій сам захешує пароль перед порівнянням
 			var result = await _accountsRepository.GetAccount(request.email, request.password);
 
 			if (result.ErrorMessage != null)
@@ -49,8 +45,19 @@ namespace ASP.Controllers
 				return Conflict(result.ErrorMessage);
 			}
 
-			string token = JWTManager.GenerateToken(result.Entity!.Email, result.Entity!.AccountType.ToString());
-			int? coachId = result.Entity.AccountType == AccountType.Coach ? result.Entity.AccountId : null;
+			var account = result.Entity!;
+
+			if (account.AccountType == AccountType.Coach)
+			{
+				var coach = await _coachesRepository.GetByAccountId(account.AccountId, activeOnly: false);
+				if (coach != null && coach.DeletedAt != null)
+				{
+					return Conflict("Акаунт тренера видалено");
+				}
+			}
+
+			string token = JWTManager.GenerateToken(account.Email, account.AccountType.ToString());
+			int? coachId = account.AccountType == AccountType.Coach ? account.AccountId : null;
 			return Ok(new { AccessToken = token, CoachId = coachId });
 		}
 

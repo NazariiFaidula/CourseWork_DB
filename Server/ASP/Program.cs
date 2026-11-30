@@ -10,14 +10,16 @@ using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
 string envPath = Path.Combine(Directory.GetCurrentDirectory(), ".env");
 if (File.Exists(envPath))
 {
 	foreach (var line in File.ReadAllLines(envPath))
 	{
 		string[] parts = line.Split('=', 2);
-		Environment.SetEnvironmentVariable(parts[0].Trim(), parts[1].Trim());
+		if (parts.Length == 2)
+		{
+			Environment.SetEnvironmentVariable(parts[0].Trim(), parts[1].Trim());
+		}
 	}
 }
 
@@ -28,32 +30,44 @@ string? dbPassword = Environment.GetEnvironmentVariable("DB_PASSWORD");
 
 NpgsqlDataSourceBuilder dataSourceBuilder = new NpgsqlDataSourceBuilder($"Host={dbHost};Database={dbName};Username={dbUser};Password={dbPassword}");
 
-dataSourceBuilder.MapEnum<AccountType>("account_type_enum");
-dataSourceBuilder.MapEnum<CardType>("card_type_enum");
-dataSourceBuilder.MapEnum<GoalType>("goal_type_enum");
-dataSourceBuilder.MapEnum<LeagueType>("league_type_enum");
-dataSourceBuilder.MapEnum<MatchPlayerType>("match_player_type_enum");
-dataSourceBuilder.MapEnum<MatchPosition>("match_position_enum");
-dataSourceBuilder.MapEnum<MatchStatus>("match_status_enum");
-dataSourceBuilder.MapEnum<SquadPlayerStatus>("squad_player_status_enum");
-dataSourceBuilder.MapEnum<ADO.Models.MatchType>("match_type_enum");
-dataSourceBuilder.MapEnum<PlayerPosition>("position_enum");
+dataSourceBuilder.MapEnum<AccountType>("account_type");
+dataSourceBuilder.MapEnum<CardType>("card_type");
+dataSourceBuilder.MapEnum<GoalType>("goal_type");
+dataSourceBuilder.MapEnum<MatchPlayerType>("match_player_type");
+dataSourceBuilder.MapEnum<MatchPosition>("match_position");
+dataSourceBuilder.MapEnum<MatchStatus>("match_status");
+dataSourceBuilder.MapEnum<PlayerPosition>("player_position");
+dataSourceBuilder.MapEnum<SquadPlayerStatus>("squad_player_status");
+dataSourceBuilder.MapEnum<TransferWindowStatus>("transfer_window_status");
+dataSourceBuilder.MapEnum<TransferAuctionStatus>("transfer_auction_status");
 
 NpgsqlDataSource dataSource = dataSourceBuilder.Build();
 builder.Services.AddDbContext<PostgresContext>(options => options.UseNpgsql(dataSource));
 
 builder.Services.AddScoped<AccountsRepository>();
-builder.Services.AddScoped<MatchesRepository>();
-builder.Services.AddScoped<PlayersRepository>();
-builder.Services.AddScoped<ClubsRepository>();
-builder.Services.AddScoped<LeaguesRepository>();
-builder.Services.AddScoped<SearchRepository>();
 builder.Services.AddScoped<CoachesRepository>();
 builder.Services.AddScoped<StadiumsRepository>();
-builder.Services.AddScoped<GeneratorRepository>();
+builder.Services.AddScoped<ClubsRepository>();
+builder.Services.AddScoped<PlayersRepository>();
+builder.Services.AddScoped<LeaguesRepository>();
+builder.Services.AddScoped<LeagueClubsRepository>();
+builder.Services.AddScoped<StandingsRepository>();
+builder.Services.AddScoped<MatchesRepository>();
+builder.Services.AddScoped<MatchStatusHistoriesRepository>();
 builder.Services.AddScoped<SquadsRepository>();
+builder.Services.AddScoped<SquadPlayerStatusHistoriesRepository>();
+builder.Services.AddScoped<GoalsRepository>();
+builder.Services.AddScoped<CardsRepository>();
+builder.Services.AddScoped<SubstitutionsRepository>();
 builder.Services.AddScoped<PlayerStatisticsRepository>();
-builder.Services.AddScoped<EventsRepository>();
+builder.Services.AddScoped<SearchRepository>();
+builder.Services.AddScoped<TransferWindowsRepository>();
+builder.Services.AddScoped<TransferAuctionsRepository>();
+builder.Services.AddScoped<TransferAuctionStatusHistoriesRepository>();
+builder.Services.AddScoped<TransferBidsRepository>();
+builder.Services.AddScoped<TransferHistoriesRepository>();
+builder.Services.AddScoped<GeneratorRepository>();
+builder.Services.AddScoped<DomainHelper>();
 
 JWTManager.InitializeEnvironmentFile();
 
@@ -80,7 +94,6 @@ builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
 	app.UseSwagger();
