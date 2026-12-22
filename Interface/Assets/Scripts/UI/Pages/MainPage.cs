@@ -21,7 +21,7 @@ namespace UIElements
 			panelsContainer.InitializeState();
 		}
 
-		public override void ClearState()
+		protected override void ClearStateChildren()
 		{
 
 		}

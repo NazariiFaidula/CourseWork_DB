@@ -1,4 +1,4 @@
-﻿using ADO.Models;
+using ADO.Models;
 
 namespace ADO.DTO
 {
@@ -18,9 +18,15 @@ namespace ADO.DTO
 
 		public DateTime? CurrentStatusChangedAt { get; set; }
 
+		public int StadiumId { get; set; }
+
 		public string StadiumName { get; set; } = null!;
 
+		public int RefereeId { get; set; }
+
 		public string RefereeName { get; set; } = null!;
+
+		public string RefereeCountry { get; set; } = null!;
 	}
 
 	public struct MatchClubPreview
@@ -31,6 +37,8 @@ namespace ADO.DTO
 		public string? ClubLogo { get; set; }
 
 		public int? GoalsCount { get; set; }
+
+		public int CoachId { get; set; }
 
 		public string CoachName { get; set; }
 
@@ -58,6 +66,8 @@ namespace ADO.DTO
 
 	public struct Event
 	{
+		public int EventId { get; set; }
+
 		public int PlayerId { get; set; }
 
 		public string PlayerName { get; set; }
@@ -65,6 +75,8 @@ namespace ADO.DTO
 		public int PlayerNumber { get; set; }
 
 		public EventType EventType { get; set; }
+
+		public bool IsCancelled { get; set; }
 
 		public string? Tooltip { get; set; }
 

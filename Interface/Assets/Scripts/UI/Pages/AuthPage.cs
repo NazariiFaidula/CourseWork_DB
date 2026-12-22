@@ -1,6 +1,5 @@
 using DTO;
 using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -11,7 +10,7 @@ namespace UIElements
 	[UxmlElement]
 	public partial class AuthPage : Page
 	{
-		PagesContainer pagesContainer;
+		private PagesContainer pagesContainer;
 
 		protected override void InitializeOnce()
 		{
@@ -24,49 +23,49 @@ namespace UIElements
 			if (PlayerPrefs.HasKey("accessToken"))
 			{
 				string token = PlayerPrefs.GetString("accessToken");
-				bool isTokenValid = await CheckToken(token);
-
-				if (isTokenValid)
+				if (!string.IsNullOrEmpty(token))
 				{
-					pagesContainer.GoToPage<MainPage>();
-					return;
+					bool isTokenValid = await CheckToken(token);
+					if (isTokenValid)
+					{
+						pagesContainer.GoToPage<MainPage>();
+						return;
+					}
 				}
 			}
 
+			Utils.CoachStaticDTO = null;
 			GoToPanel<RegistrationPanel>();
 		}
 
 		private async Task<bool> CheckToken(string token)
 		{
 			string url = "https://localhost:7185/goalasso-football/auth/check-token";
-
-			Temp temp = new Temp() { token = token };
-
-			string serializedData = JsonConvert.SerializeObject(temp);
+			string serializedData = JsonConvert.SerializeObject(new TokenPayload { token = token });
 
 			using (UnityWebRequest request = UnityWebRequest.Post(url, serializedData, "application/json"))
 			{
-				UnityWebRequestAsyncOperation operation = request.SendWebRequest();
-
-				while (!operation.isDone)
-				{
-					await Task.Yield();
-				}
+				var operation = request.SendWebRequest();
+				while (!operation.isDone) await Task.Yield();
 
 				if (request.result != UnityWebRequest.Result.Success)
 				{
+					Utils.CoachStaticDTO = null;
+					if (request.result == UnityWebRequest.Result.ProtocolError)
+					{
+						PlayerPrefs.DeleteKey("accessToken");
+					}
 					return false;
 				}
-				else
+
+				Utils.CoachStaticDTO = null;
+				string responseText = request.downloadHandler?.text?.Trim();
+				if (int.TryParse(responseText, out int accountId))
 				{
-					Debug.Log(request.downloadHandler.text);
-					if(!string.IsNullOrEmpty(request.downloadHandler.text))
-					{
-						int accountId = int.Parse(request.downloadHandler.text);
-						await GetCoachInfo(accountId);
-					}
-					return true;
+					await GetCoachInfo(accountId);
 				}
+
+				return true;
 			}
 		}
 
@@ -76,33 +75,26 @@ namespace UIElements
 
 			using (UnityWebRequest request = UnityWebRequest.Get(url))
 			{
-				UnityWebRequestAsyncOperation operation = request.SendWebRequest();
-
-				while (!operation.isDone)
-				{
-					await Task.Yield();
-				}
+				Utils.AttachBearerToken(request);
+				var operation = request.SendWebRequest();
+				while (!operation.isDone) await Task.Yield();
 
 				if (request.result != UnityWebRequest.Result.Success)
 				{
+					Utils.CoachStaticDTO = null;
 					return false;
 				}
-				else
-				{
-					Utils.CoachStaticDTO = JsonConvert.DeserializeObject<CoachStaticDTO>(request.downloadHandler.text);
-					return true;
-				}
+
+				Utils.CoachStaticDTO = JsonConvert.DeserializeObject<CoachStaticDTO>(request.downloadHandler.text);
+				return true;
 			}
 		}
 
-		struct Temp
+		private struct TokenPayload
 		{
 			public string token;
 		}
 
-		public override void ClearState()
-		{
-			
-		}
+		protected override void ClearStateChildren() { }
 	}
 }

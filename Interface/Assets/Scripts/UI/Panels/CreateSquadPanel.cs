@@ -26,14 +26,7 @@ namespace UIElements
 		public bool IsStarting { get; set; } = true;
 		public bool IsCaptain { get; set; } = false;
 		public SquadPlayerStatus PlayerStatus { get; set; }
-	}
-
-	// Залишено тимчасово для сумісності з AcceptSquadPanel до наступного оновлення
-	public enum PlayerStatus
-	{
-		InReview,
-		Rejected,
-		Accepted
+		[JsonIgnore] public bool IsSubmitted { get; set; } = true;
 	}
 
 	[UxmlElement]
@@ -43,6 +36,7 @@ namespace UIElements
 
 		private TextField playerSearchField;
 		private ListView playerResultList;
+		private VisualElement squadTableHeader;
 		private ScrollView squadList;
 		private Button submitSquadButton;
 		private Label captainWarningLabel;
@@ -67,7 +61,10 @@ namespace UIElements
 
 			playerSearchField = this.Q<TextField>("PlayerSearchField");
 			playerResultList = this.Q<ListView>("PlayerResultList");
+			squadTableHeader = this.Q<VisualElement>("SquadTableHeader");
 			squadList = this.Q<ScrollView>("SquadList");
+			squadList?.contentViewport?.RegisterCallback<GeometryChangedEvent>(_ => SyncHeaderRightPadding());
+			squadList?.verticalScroller?.RegisterCallback<GeometryChangedEvent>(_ => SyncHeaderRightPadding());
 			submitSquadButton = this.Q<Button>("SubmitSquadButton");
 			cancelButton = this.Q<Button>("CancelButton");
 
@@ -129,8 +126,6 @@ namespace UIElements
 				int footerIndex = this.IndexOf(footer);
 				if (footerIndex >= 0)
 				{
-					// У CreateSquadPanel використовується flex-direction: column-reverse,
-					// тому індекс після FooterContainer візуально розміщується над ним
 					this.Insert(footerIndex + 1, captainWarningLabel);
 					return;
 				}
@@ -139,12 +134,21 @@ namespace UIElements
 			this.Add(captainWarningLabel);
 		}
 
+		private bool HasApprovedCaptain()
+		{
+			return _currentSquad != null && _currentSquad.Any(m =>
+				m.IsSubmitted &&
+				m.PlayerStatus == SquadPlayerStatus.Accepted &&
+				m.IsCaptain);
+		}
+
 		private void UpdateCaptainWarning()
 		{
 			if (captainWarningLabel == null) return;
 
+			int startingCount = _currentSquad?.Count(m => m.IsStarting) ?? 0;
 			bool hasCaptain = _currentSquad != null && _currentSquad.Any(m => m.IsStarting && m.IsCaptain);
-			captainWarningLabel.style.display = hasCaptain ? DisplayStyle.None : DisplayStyle.Flex;
+			captainWarningLabel.style.display = (startingCount == 11 && !hasCaptain) ? DisplayStyle.Flex : DisplayStyle.None;
 		}
 
 		private void FilterPlayers(string searchTerm)
@@ -187,7 +191,7 @@ namespace UIElements
 			currentClubId = Utils.CoachStaticDTO.ClubId.Value;
 			currentMatchId = entityId;
 
-			ClearState();
+			ClearStateChildren();
 
 			_allClubPlayers = await FetchClubPlayers(currentClubId);
 
@@ -201,7 +205,7 @@ namespace UIElements
 			UpdateCaptainWarning();
 		}
 
-		public override void ClearState()
+		protected override void ClearStateChildren()
 		{
 			if (playerSearchField != null) playerSearchField.value = string.Empty;
 
@@ -239,12 +243,29 @@ namespace UIElements
 				IsStarting = true,
 				IsCaptain = false,
 				ShirtNumber = nextNumber,
-				PlayerStatus = SquadPlayerStatus.InReview
+				PlayerStatus = SquadPlayerStatus.InReview,
+				IsSubmitted = false
 			};
 
-			_currentSquad.Add(newMember);
-			RenderSquadRow(newMember);
+			_currentSquad.Insert(0, newMember);
+			RenderSquadRow(newMember, insertAtTop: true);
+			if (squadList != null)
+			{
+				squadList.scrollOffset = Vector2.zero;
+			}
 			UpdateCaptainWarning();
+		}
+
+		private void SyncHeaderRightPadding()
+		{
+			if (squadTableHeader == null || squadList?.contentViewport == null) return;
+
+			float listWidth = squadList.resolvedStyle.width;
+			float viewportWidth = squadList.contentViewport.resolvedStyle.width;
+			if (float.IsNaN(listWidth) || float.IsNaN(viewportWidth) || listWidth <= 0f) return;
+
+			float scrollerOffset = Mathf.Max(0f, listWidth - viewportWidth);
+			squadTableHeader.style.paddingRight = 10f + scrollerOffset;
 		}
 
 		private void RefreshSquadUI()
@@ -252,12 +273,12 @@ namespace UIElements
 			squadList.Clear();
 			foreach (var member in _currentSquad)
 			{
-				RenderSquadRow(member);
+				RenderSquadRow(member, insertAtTop: false);
 			}
 			UpdateCaptainWarning();
 		}
 
-		private void RenderSquadRow(SquadMemberModel member)
+		private void RenderSquadRow(SquadMemberModel member, bool insertAtTop = false)
 		{
 			var row = SquadRowTemplate.Instantiate();
 
@@ -275,12 +296,19 @@ namespace UIElements
 			statusDropdown.value = member.IsStarting ? "Старт" : "Запас";
 			captainToggle.value = member.IsCaptain;
 
-			if (member.PlayerStatus == SquadPlayerStatus.InReview)
+			bool isAccepted = member.IsSubmitted && member.PlayerStatus == SquadPlayerStatus.Accepted;
+
+			if (!member.IsSubmitted)
+			{
+				regStatusLabel.text = "Не подано";
+				regStatusLabel.style.color = new StyleColor(new Color(0.635f, 0.635f, 0.635f));
+			}
+			else if (member.PlayerStatus == SquadPlayerStatus.InReview)
 			{
 				regStatusLabel.text = "В розгляді";
 				regStatusLabel.style.color = new StyleColor(new Color(1f, 0.65f, 0f));
 			}
-			else if (member.PlayerStatus == SquadPlayerStatus.Accepted)
+			else if (isAccepted)
 			{
 				regStatusLabel.text = "Підтверджений";
 				regStatusLabel.style.color = new StyleColor(Color.green);
@@ -311,24 +339,30 @@ namespace UIElements
 				}
 				else
 				{
-					captainToggle.SetEnabled(true);
+					captainToggle.SetEnabled(!HasApprovedCaptain());
 				}
 
 				UpdateCaptainWarning();
 			});
 
-			if (member.PlayerStatus != SquadPlayerStatus.Accepted)
+			if (!isAccepted)
 			{
-				captainToggle.SetEnabled(member.IsStarting);
+				captainToggle.SetEnabled(member.IsStarting && !HasApprovedCaptain());
 			}
 
 			captainToggle.RegisterValueChangedCallback(evt =>
 			{
+				if (isAccepted || (evt.newValue && HasApprovedCaptain()))
+				{
+					captainToggle.SetValueWithoutNotify(member.IsCaptain);
+					return;
+				}
+
 				member.IsCaptain = evt.newValue;
 
 				if (evt.newValue)
 				{
-					foreach (var other in _currentSquad.Where(m => m != member))
+					foreach (var other in _currentSquad.Where(m => m != member && !(m.IsSubmitted && m.PlayerStatus == SquadPlayerStatus.Accepted)))
 					{
 						other.IsCaptain = false;
 					}
@@ -345,14 +379,21 @@ namespace UIElements
 
 			removeButton.clicked += () =>
 			{
-				if (member.PlayerStatus == SquadPlayerStatus.Accepted) return;
+				if (isAccepted) return;
 
 				_currentSquad.Remove(member);
 				squadList.Remove(row);
 				UpdateCaptainWarning();
 			};
 
-			squadList.Add(row);
+			if (insertAtTop)
+			{
+				squadList.Insert(0, row);
+			}
+			else
+			{
+				squadList.Add(row);
+			}
 		}
 
 		private async Task<List<PlayerPreviewDTO>> FetchClubPlayers(int clubId)
@@ -374,7 +415,7 @@ namespace UIElements
 					return JsonConvert.DeserializeObject<List<PlayerPreviewDTO>>(request.downloadHandler.text);
 				}
 
-				pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text) ? request.error : request.downloadHandler.text);
+				pagesContainer.ShowError(Utils.ExtractErrorMessage(request));
 				return new List<PlayerPreviewDTO>();
 			}
 		}
@@ -399,7 +440,7 @@ namespace UIElements
 					return JsonConvert.DeserializeObject<List<SquadMemberModel>>(request.downloadHandler.text);
 				}
 
-				pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text) ? request.error : request.downloadHandler.text);
+				pagesContainer.ShowError(Utils.ExtractErrorMessage(request));
 				return new List<SquadMemberModel>();
 			}
 		}
@@ -408,6 +449,7 @@ namespace UIElements
 		{
 			if (!ValidateSquad()) return;
 
+			int startingCount = _currentSquad.Count(m => m.IsStarting);
 			bool hasCaptain = _currentSquad.Any(m => m.IsStarting && m.IsCaptain);
 			string url = "https://localhost:7185/goalasso-football/matches/submit-squad";
 
@@ -433,9 +475,20 @@ namespace UIElements
 
 				if (request.result == UnityWebRequest.Result.Success)
 				{
-					if (!hasCaptain)
+					foreach (var member in _currentSquad)
 					{
-						pagesContainer.ShowSuccess("Заявку збережено. Увага: капітана не обрано — до початку матчу ви ще можете його призначити, інакше його буде обрано випадково перед стартом.");
+						if (!(member.IsSubmitted && member.PlayerStatus == SquadPlayerStatus.Accepted))
+						{
+							member.IsSubmitted = true;
+							member.PlayerStatus = SquadPlayerStatus.InReview;
+						}
+					}
+
+					RefreshSquadUI();
+
+					if (startingCount == 11 && !hasCaptain)
+					{
+						pagesContainer.ShowSuccess("Заявку збережено. Увага: капітана не обрано – до початку матчу ви ще можете його призначити, інакше його буде обрано випадково перед стартом.");
 					}
 					else
 					{
@@ -444,7 +497,7 @@ namespace UIElements
 				}
 				else
 				{
-					pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text) ? request.error : request.downloadHandler.text);
+					pagesContainer.ShowError(Utils.ExtractErrorMessage(request));
 				}
 			}
 
@@ -460,9 +513,9 @@ namespace UIElements
 			}
 
 			int startingCount = _currentSquad.Count(m => m.IsStarting);
-			if (startingCount != 11)
+			if (startingCount > 11)
 			{
-				ShowError($"У старті має бути 11 гравців (зараз {startingCount})");
+				ShowError($"У старті не може бути більше 11 гравців (зараз {startingCount})");
 				return false;
 			}
 
@@ -478,13 +531,31 @@ namespace UIElements
 				return false;
 			}
 
-			if (!_currentSquad.Any(m => m.IsStarting && m.Position == MatchPosition.GK))
+			int startingGkCount = _currentSquad.Count(m => m.IsStarting && m.Position == MatchPosition.GK);
+			if (startingGkCount > 1)
+			{
+				ShowError($"У старті може бути лише один воротар (зараз {startingGkCount})");
+				return false;
+			}
+
+			if (startingCount == 11 && startingGkCount == 0)
 			{
 				ShowError("Відсутній воротар у старті");
 				return false;
 			}
 
-			// Капітан може бути не обраний: попередження показано в UI, а перед початком матчу його обере сервер рандомно
+			if (_currentSquad.Any(m => m.IsCaptain && !m.IsStarting))
+			{
+				ShowError("Капітаном може бути лише гравець стартового складу");
+				return false;
+			}
+
+			if (_currentSquad.Count(m => m.IsCaptain) > 1)
+			{
+				ShowError("У команді може бути лише один капітан");
+				return false;
+			}
+
 			return true;
 		}
 

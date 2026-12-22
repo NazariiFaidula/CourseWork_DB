@@ -13,6 +13,8 @@ namespace UIElements
 	{
 		private PanelsContainer panelsContainer;
 		private Label playerNameLabel;
+		private Label clubTitleLabel;
+		private Button clubButton;
 		private Label clubLabel;
 		private Label positionLabel;
 		private Label countryLabel;
@@ -39,6 +41,8 @@ namespace UIElements
 			base.InitializeOnce();
 			panelsContainer = this.panel.visualTree.Q<PanelsContainer>();
 			playerNameLabel = this.Q<Label>("PlayerNameLabel");
+			clubTitleLabel = this.Q<Label>("ClubTitleLabel") ?? this.Q<VisualElement>("ClubContainer")?.Q<Label>(null, "info-label");
+			clubButton = this.Q<Button>("ClubButton");
 			clubLabel = this.Q<Label>("ClubLabel");
 			positionLabel = this.Q<Label>("PositionLabel");
 			countryLabel = this.Q<Label>("CountryLabel");
@@ -50,6 +54,10 @@ namespace UIElements
 			contractEndContainer = this.Q<VisualElement>("ContractEndContainer");
 
 			playerPhotoImage = this.Q<Image>("PlayerPhotoImage");
+			if (defaultPhoto == null && playerPhotoImage != null)
+			{
+				defaultPhoto = playerPhotoImage.image as Texture2D;
+			}
 			editPlayerButton = this.Q<Button>("EditPlayerButton");
 			backButton = this.Q<Button>("BackButton");
 
@@ -61,7 +69,7 @@ namespace UIElements
 
 		public override async void InitializeEntity(int entityId)
 		{
-			ClearState();
+			ClearStateChildren();
 			await LoadPlayerDetails(entityId);
 		}
 
@@ -76,8 +84,10 @@ namespace UIElements
 					_playerData = JsonConvert.DeserializeObject<PlayerDTO>(request.downloadHandler.text);
 					UpdateHeaderUI();
 
-					transfersSubPanel?.SetData(_playerData.PlayerId);
-					GoToPanel<PlayerTransfersSubPanel, int>(_playerData.PlayerId);
+					SelectDefaultSubPanel(
+						allowEmptyVisibleFallback: true,
+						(transfersTabButton, true, () => GoToPanel<PlayerTransfersSubPanel, int>(_playerData.PlayerId))
+					);
 
 					await LoadPlayerPhoto(_playerData.Photo);
 				}
@@ -123,30 +133,48 @@ namespace UIElements
 		{
 			if (_playerData == null) return;
 
-			bool hasClub = _playerData.ClubInfo.HasValue;
+			bool isAdmin = Utils.GetAccountType(PlayerPrefs.GetString("accessToken", string.Empty)) == AccountType.Admin;
 
-			if (hasClub && _playerData.Cost.HasValue)
-			{
-				costContainer.Display(true);
-				costLabel.text = $"{_playerData.Cost.Value:N0} $";
-			}
-			else
+			if (_playerData.IsDeactivated)
 			{
 				costContainer.Display(false);
-			}
-
-			if (hasClub && _playerData.ContractEndDate.HasValue)
-			{
-				contractEndContainer.Display(true);
-				contractEndLabel.text = _playerData.ContractEndDate.Value.ToString("dd.MM.yyyy");
+				contractEndContainer.Display(false);
+				if (clubTitleLabel != null) clubTitleLabel.text = "Статус:";
+				clubLabel.text = "Завершив кар'єру";
+				Utils.SetAdminLinkInteractive(clubButton, false);
+				editPlayerButton?.Display(false);
 			}
 			else
 			{
-				contractEndContainer.Display(false);
+				bool hasClub = _playerData.ClubInfo.HasValue;
+
+				if (hasClub && _playerData.Cost.HasValue)
+				{
+					costContainer.Display(true);
+					costLabel.text = $"{_playerData.Cost.Value:N0} $";
+				}
+				else
+				{
+					costContainer.Display(false);
+				}
+
+				if (hasClub && _playerData.ContractEndDate.HasValue)
+				{
+					contractEndContainer.Display(true);
+					contractEndLabel.text = _playerData.ContractEndDate.Value.ToString("dd.MM.yyyy");
+				}
+				else
+				{
+					contractEndContainer.Display(false);
+				}
+
+				if (clubTitleLabel != null) clubTitleLabel.text = "Клуб:";
+				clubLabel.text = !hasClub ? "Вільний агент" : _playerData.ClubInfo.Value.ClubName;
+				Utils.SetAdminLinkInteractive(clubButton, hasClub && _playerData.ClubInfo.Value.ClubId > 0);
+				editPlayerButton?.Display(isAdmin);
 			}
 
 			playerNameLabel.text = _playerData.FullName;
-			clubLabel.text = !hasClub ? "Вільний агент" : _playerData.ClubInfo.Value.ClubName;
 			positionLabel.text = _playerData.Position.GetEnumDescription();
 			countryLabel.text = _playerData.Country;
 
@@ -158,19 +186,23 @@ namespace UIElements
 			ageLabel.text = $"{age} ({_playerData.BirthDate:dd.MM.yyyy})";
 		}
 
-		public override void ClearState()
+		protected override void ClearStateChildren()
 		{
 			_playerData = null;
 			SetDefaultLogo();
 
 			if (playerNameLabel != null) playerNameLabel.text = string.Empty;
+			if (clubTitleLabel != null) clubTitleLabel.text = "Клуб:";
 			if (clubLabel != null) clubLabel.text = string.Empty;
+			Utils.SetAdminLinkInteractive(clubButton, false);
+			editPlayerButton?.Display(false);
 			if (positionLabel != null) positionLabel.text = string.Empty;
 			if (countryLabel != null) countryLabel.text = string.Empty;
 			if (ageLabel != null) ageLabel.text = string.Empty;
 			if (costLabel != null) costLabel.text = string.Empty;
 			if (contractEndLabel != null) contractEndLabel.text = string.Empty;
 
+			HideAllSubPanels();
 			transfersSubPanel?.ClearState();
 		}
 
@@ -178,9 +210,18 @@ namespace UIElements
 		{
 			backButton.clicked += () => panelsContainer.GoBack();
 
+			if (clubButton != null)
+			{
+				clubButton.clicked += () =>
+				{
+					if (_playerData?.ClubInfo == null || _playerData.ClubInfo.Value.ClubId <= 0) return;
+					panelsContainer?.GoToPanel<ClubPanel>(_playerData.ClubInfo.Value.ClubId);
+				};
+			}
+
 			editPlayerButton.clicked += () =>
 			{
-				if (_playerData == null) return;
+				if (_playerData == null || _playerData.IsDeactivated) return;
 				panelsContainer.GoToPanel<UpdatePlayerPanel>(_playerData.PlayerId);
 			};
 
@@ -196,8 +237,7 @@ namespace UIElements
 
 		protected override void InitializeStateChildren()
 		{
-			AccountType accountType = Utils.GetAccountType(PlayerPrefs.GetString("accessToken", string.Empty));
-			editPlayerButton?.Display(accountType == AccountType.Admin);
+			editPlayerButton?.Display(false);
 		}
 	}
 }

@@ -1,13 +1,9 @@
-using DTO;
 using Newtonsoft.Json;
-using OMG.UI.DatePickerUITK;
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
-using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.Networking;
 using UnityEngine.UIElements;
@@ -19,7 +15,6 @@ namespace UIElements
 	{
 		private PagesContainer pagesContainer;
 		private TextField stadiumNameField;
-
 		private IntegerField capacityField;
 
 		private TextField countrySearchInput;
@@ -40,8 +35,8 @@ namespace UIElements
 		{
 			pagesContainer = this.panel.visualTree.Q<PagesContainer>();
 			stadiumNameField = this.Q<TextField>("StadiumNameField");
-
 			capacityField = this.Q<IntegerField>("CapacityField");
+			Utils.ConfigureDigitsOnly(capacityField);
 
 			countrySearchInput = this.Q<TextField>("CountrySearchInput");
 			countryResultList = this.Q<ListView>("CountryResultList");
@@ -54,7 +49,8 @@ namespace UIElements
 			List<string> countries = GeographicData.CountryCities.Keys.ToList();
 			if (countries != null) _allCountryData = countries;
 
-			countryResultList.makeItem = () => {
+			countryResultList.makeItem = () =>
+			{
 				var label = new Label();
 				label.style.paddingLeft = 15;
 				label.style.paddingRight = 15;
@@ -65,7 +61,8 @@ namespace UIElements
 				return label;
 			};
 
-			countryResultList.bindItem = (element, i) => {
+			countryResultList.bindItem = (element, i) =>
+			{
 				if (i < _filteredCountryData.Count)
 				{
 					(element as Label).text = _filteredCountryData[i];
@@ -76,7 +73,8 @@ namespace UIElements
 
 			countrySearchInput.RegisterValueChangedCallback(evt => FilterCountryData(evt.newValue));
 
-			countryResultList.selectionChanged += (objects) => {
+			countryResultList.selectionChanged += (objects) =>
+			{
 				var selectedCountry = objects.FirstOrDefault() as string;
 				if (selectedCountry != null)
 				{
@@ -89,11 +87,13 @@ namespace UIElements
 				}
 			};
 
-			countrySearchInput.RegisterCallback<FocusOutEvent>(evt => {
+			countrySearchInput.RegisterCallback<FocusOutEvent>(evt =>
+			{
 				countrySearchInput.schedule.Execute(() => countryResultList.style.display = DisplayStyle.None).StartingIn(150);
 			});
 
-			cityResultList.makeItem = () => {
+			cityResultList.makeItem = () =>
+			{
 				var label = new Label();
 				label.style.paddingLeft = 15;
 				label.style.paddingRight = 15;
@@ -104,7 +104,8 @@ namespace UIElements
 				return label;
 			};
 
-			cityResultList.bindItem = (element, i) => {
+			cityResultList.bindItem = (element, i) =>
+			{
 				if (i < _filteredCityData.Count)
 				{
 					(element as Label).text = _filteredCityData[i];
@@ -115,7 +116,8 @@ namespace UIElements
 
 			citySearchInput.RegisterValueChangedCallback(evt => FilterCityData(evt.newValue));
 
-			cityResultList.selectionChanged += (objects) => {
+			cityResultList.selectionChanged += (objects) =>
+			{
 				var selectedCity = objects.FirstOrDefault() as string;
 				if (selectedCity != null)
 				{
@@ -125,7 +127,8 @@ namespace UIElements
 				}
 			};
 
-			citySearchInput.RegisterCallback<FocusOutEvent>(evt => {
+			citySearchInput.RegisterCallback<FocusOutEvent>(evt =>
+			{
 				citySearchInput.schedule.Execute(() => cityResultList.style.display = DisplayStyle.None).StartingIn(150);
 			});
 
@@ -135,15 +138,16 @@ namespace UIElements
 
 		protected override void InitializeStateChildren()
 		{
-			ClearFields();
+			ClearStateChildren();
 		}
 
 		private void FilterCountryData(string searchTerm)
 		{
 			citySearchInput.SetEnabled(false);
-			citySearchInput.value = string.Empty;
+			citySearchInput.SetValueWithoutNotify(string.Empty);
 			selectedCountryName = null;
 			selectedCityName = null;
+
 			if (string.IsNullOrWhiteSpace(searchTerm) || searchTerm.Length < 1)
 			{
 				countryResultList.style.display = DisplayStyle.None;
@@ -185,15 +189,24 @@ namespace UIElements
 			cityResultList.ClearSelection();
 		}
 
-		public override void ClearState()
+		protected override void ClearStateChildren()
 		{
 			selectedCountryName = null;
 			selectedCityName = null;
 			_filteredCountryData?.Clear();
 			_allCityData?.Clear();
 			_filteredCityData?.Clear();
-			countryResultList?.ClearSelection();
-			cityResultList?.ClearSelection();
+
+			if (countryResultList != null)
+			{
+				countryResultList.ClearSelection();
+				countryResultList.style.display = DisplayStyle.None;
+			}
+			if (cityResultList != null)
+			{
+				cityResultList.ClearSelection();
+				cityResultList.style.display = DisplayStyle.None;
+			}
 
 			ClearFields();
 		}
@@ -205,17 +218,21 @@ namespace UIElements
 			{
 				stadiumNameField.value = string.Empty;
 			}
-			if(capacityField != null)
+			if (capacityField != null)
 			{
 				capacityField.value = 0;
 			}
 			if (countrySearchInput != null)
 			{
-				countrySearchInput.value = string.Empty;
+				countrySearchInput.SetValueWithoutNotify(string.Empty);
 			}
 			if (citySearchInput != null)
 			{
-				citySearchInput.value = string.Empty;
+				citySearchInput.SetValueWithoutNotify(string.Empty);
+			}
+			if (createButton != null)
+			{
+				createButton.SetEnabled(true);
 			}
 		}
 
@@ -229,7 +246,7 @@ namespace UIElements
 				}
 				await CreateStadium
 				(
-					stadiumNameField.text,
+					stadiumNameField.text.Trim(),
 					capacityField.value,
 					selectedCountryName,
 					selectedCityName
@@ -239,33 +256,26 @@ namespace UIElements
 
 		private bool AreFieldsValid()
 		{
-			if (stadiumNameField.text.Length < 3 || stadiumNameField.text.Length > 30)
+			if (!Utils.ValidateStadiumName(stadiumNameField.value, pagesContainer))
 			{
-				pagesContainer.ShowError("Довжина назви стадіону має бути від 3 до 30 символів");
-				return false;
-			}
-
-			if (!Regex.IsMatch(stadiumNameField.text, @"^[А-Яа-яІіЇїЄє '-]+$"))
-			{
-				pagesContainer.ShowError("Назву стадіону введено некоректно");
 				return false;
 			}
 
 			if (capacityField.value <= 0)
 			{
-				pagesContainer.ShowError("Вмістимість стадіону має бути більше 0");
+				pagesContainer.ShowError("РњС–СЃС‚РєС–СЃС‚СЊ СЃС‚Р°РґС–РѕРЅСѓ РјР°С” Р±СѓС‚Рё Р±С–Р»СЊС€Рµ 0");
 				return false;
 			}
 
 			if (selectedCountryName == null)
 			{
-				pagesContainer.ShowError("Виберіть країну");
+				pagesContainer.ShowError("РћР±РµСЂС–С‚СЊ РєСЂР°С—РЅСѓ");
 				return false;
 			}
 
 			if (selectedCityName == null)
 			{
-				pagesContainer.ShowError("Виберіть місто");
+				pagesContainer.ShowError("РћР±РµСЂС–С‚СЊ РјС–СЃС‚Рѕ");
 				return false;
 			}
 
@@ -276,49 +286,41 @@ namespace UIElements
 		{
 			string url = "https://localhost:7185/goalasso-football/stadiums/create-stadium";
 
-			Temp temp = new Temp()
+			var payload = new
 			{
-				stadiumName = stadiumName,
-				capacity = capacity,
-				country = country,
-				city = city
+				stadiumName,
+				capacity,
+				country,
+				city
 			};
 
-			string serializedData = JsonConvert.SerializeObject(temp);
+			string serializedData = JsonConvert.SerializeObject(payload);
+			createButton.SetEnabled(false);
 
 			using (UnityWebRequest request = UnityWebRequest.Post(url, serializedData, "application/json"))
 			{
-				// Додаємо Bearer токен із PlayerPrefs
 				string token = PlayerPrefs.GetString("accessToken");
 				if (!string.IsNullOrEmpty(token))
 				{
 					request.SetRequestHeader("Authorization", "Bearer " + token);
 				}
 
-				UnityWebRequestAsyncOperation operation = request.SendWebRequest();
-
-				while (!operation.isDone)
-				{
-					await Task.Yield();
-				}
+				await request.SendWebRequest();
 
 				if (request.result != UnityWebRequest.Result.Success)
 				{
-					pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text) ? request.error : request.downloadHandler.text);
+					pagesContainer.ShowError(Utils.ExtractErrorMessage(request));
 				}
 				else
 				{
-					pagesContainer.ShowSuccess("Стадіон створено успішно");
+					string successMsg = Utils.ExtractMessage(request.downloadHandler?.text, "РЎС‚Р°РґС–РѕРЅ СЃС‚РІРѕСЂРµРЅРѕ СѓСЃРїС–С€РЅРѕ");
+					pagesContainer.ShowSuccess(successMsg);
+					ClearStateChildren();
 				}
 			}
+
+			createButton.SetEnabled(true);
 		}
 
-		struct Temp
-		{
-			public string stadiumName;
-			public int capacity;
-			public string country;
-			public string city;
-		}
 	}
 }

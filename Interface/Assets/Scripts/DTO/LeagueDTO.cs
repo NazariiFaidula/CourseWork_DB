@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -15,11 +15,19 @@ namespace DTO
 
 		public DateTime EndDate { get; set; }
 
+		public int? WinnerClubId { get; set; }
+
 		public string Winner { get; set; }
 
 		public List<StandingDTO> Standings { get; set; }
 
-		public List<MatchPreview> MatchPreviews { get; set; }
+		public List<RoundMatchPreviewDTO> MatchPreviews { get; set; }
+	}
+
+	public class RoundMatchPreviewDTO
+	{
+		public short Round { get; set; }
+		public List<MatchPreview> Matches { get; set; } = new List<MatchPreview>();
 	}
 
 	public class StandingDTO

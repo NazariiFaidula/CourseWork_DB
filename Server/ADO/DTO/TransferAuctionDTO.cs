@@ -1,4 +1,4 @@
-﻿using ADO.Models;
+using ADO.Models;
 
 namespace ADO.DTO
 {
@@ -18,6 +18,13 @@ namespace ADO.DTO
 		public int? CurrentHighestBid { get; set; }
 		public TransferAuctionStatus Status { get; set; }
 		public DateTime CreatedAt { get; set; }
+		public List<TransferAuctionStatusHistoryDTO> StatusHistory { get; set; } = new();
 		public List<TransferBidDTO> Bids { get; set; } = new();
+	}
+
+	public class TransferAuctionStatusHistoryDTO
+	{
+		public TransferAuctionStatus Status { get; set; }
+		public DateTime ChangedAt { get; set; }
 	}
 }

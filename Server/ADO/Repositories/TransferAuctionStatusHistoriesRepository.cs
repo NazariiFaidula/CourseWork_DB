@@ -12,6 +12,16 @@ namespace ADO.Repositories
 			_context = context;
 		}
 
+		public async Task<List<TransferAuctionStatusHistory>> GetByAuctionId(int transferAuctionId)
+		{
+			return await _context.TransferAuctionStatusHistories
+				.AsNoTracking()
+				.Where(h => h.TransferAuctionId == transferAuctionId)
+				.OrderBy(h => h.ChangedAt)
+				.ThenBy(h => h.TransferAuctionStatusHistoryId)
+				.ToListAsync();
+		}
+
 		public async Task Add(int transferAuctionId, TransferAuctionStatus status, DateTime changedAt)
 		{
 			await _context.TransferAuctionStatusHistories.AddAsync(new TransferAuctionStatusHistory
@@ -21,15 +31,6 @@ namespace ADO.Repositories
 				ChangedAt = changedAt
 			});
 			await _context.SaveChangesAsync();
-		}
-
-		public async Task<List<TransferAuctionStatusHistory>> GetByAuctionId(int transferAuctionId)
-		{
-			return await _context.TransferAuctionStatusHistories
-				.AsNoTracking()
-				.Where(h => h.TransferAuctionId == transferAuctionId)
-				.OrderBy(h => h.ChangedAt)
-				.ToListAsync();
 		}
 	}
 }

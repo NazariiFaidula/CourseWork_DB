@@ -19,6 +19,7 @@ namespace ADO.DTO
 		public int? Cost { get; set; }
 		public DateOnly? ContractEndDate { get; set; }
 		public string? Photo { get; set; }
+		public bool IsDeactivated { get; set; }
 	}
 
 	public struct ClubShortInfo

@@ -1,6 +1,5 @@
 using DTO;
 using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 using SimpleFileBrowser;
 using System;
 using System.Collections.Generic;
@@ -44,6 +43,9 @@ namespace UIElements
 
 		private int _currentClubId;
 
+		[UxmlAttribute]
+		public Texture2D defaultLogo;
+
 		protected override void InitializeOnce()
 		{
 			base.InitializeOnce();
@@ -68,7 +70,7 @@ namespace UIElements
 		public override async void InitializeEntity(int entityId)
 		{
 			_currentClubId = entityId;
-			ClearState();
+			ClearStateChildren();
 
 			var coaches = await Utils.LoadPreviewData<CoachPreviewDTO>("coaches");
 			if (coaches != null) _allCoaches = coaches;
@@ -91,20 +93,22 @@ namespace UIElements
 				if (data == null) return;
 
 				clubNameInput.value = data.ClubName ?? string.Empty;
-				selectedCoachId = data.CoachId;
-				selectedStadiumId = data.StadiumInfo?.StadiumId;
+				selectedCoachId = data.CoachId > 0 ? data.CoachId : null;
+				selectedStadiumId = data.StadiumInfo != null && data.StadiumInfo.StadiumId > 0
+					? data.StadiumInfo.StadiumId
+					: null;
 
 				coachSearchInput.SetValueWithoutNotify(data.CoachName ?? string.Empty);
 				stadiumSearchInput.SetValueWithoutNotify(data.StadiumInfo?.StadiumName ?? string.Empty);
 
-				if (!string.IsNullOrEmpty(data.LogoPhoto))
+				if (logoPreview != null)
 				{
-					await LoadImageToElement(data.LogoPhoto, logoPreview);
+					Utils.LoadImageAsync(logoPreview, data.LogoPhoto, defaultLogo);
 				}
 			}
 			else
 			{
-				pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text) ? request.error : request.downloadHandler.text);
+				pagesContainer.ShowError(Utils.ExtractErrorMessage(request));
 			}
 		}
 
@@ -140,8 +144,8 @@ namespace UIElements
 			{
 				new MultipartFormDataSection("ClubId", _currentClubId.ToString()),
 				new MultipartFormDataSection("Name", clubNameInput.value.Trim()),
-				new MultipartFormDataSection("CoachId", selectedCoachId.ToString()),
-				new MultipartFormDataSection("StadiumId", selectedStadiumId.ToString())
+				new MultipartFormDataSection("CoachId", selectedCoachId.Value.ToString()),
+				new MultipartFormDataSection("StadiumId", selectedStadiumId.Value.ToString())
 			};
 
 			if (selectedImageBytes != null)
@@ -161,11 +165,12 @@ namespace UIElements
 
 				if (request.result != UnityWebRequest.Result.Success)
 				{
-					pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text) ? request.error : request.downloadHandler.text);
+					pagesContainer.ShowError(Utils.ExtractErrorMessage(request));
 				}
 				else
 				{
-					pagesContainer.ShowSuccess("Дані клубу успішно оновлено");
+					string successMsg = Utils.ExtractMessage(request.downloadHandler?.text, "Дані клубу успішно оновлено");
+					pagesContainer.ShowSuccess(successMsg);
 				}
 			}
 
@@ -186,30 +191,17 @@ namespace UIElements
 
 				if (request.result != UnityWebRequest.Result.Success)
 				{
-					pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text) ? request.error : request.downloadHandler.text);
+					pagesContainer.ShowError(Utils.ExtractErrorMessage(request));
 					deleteButton.SetEnabled(true);
 				}
 				else
 				{
-					string successMsg = ExtractMessage(request.downloadHandler?.text, "Клуб успішно деактивовано");
+					string responseText = request.downloadHandler?.text;
+					bool wasDeleted = Utils.WasEntityDeleted(responseText);
+					string successMsg = Utils.ExtractMessage(responseText, wasDeleted ? "Клуб успішно видалено" : "Клуб успішно деактивовано");
 					pagesContainer.ShowSuccess(successMsg);
-					panelsContainer.GoBack(true);
+					panelsContainer.GoBackAfterDelete<ClubPanel>(_currentClubId, wasDeleted);
 				}
-			}
-		}
-
-		private static string ExtractMessage(string responseText, string fallback)
-		{
-			if (string.IsNullOrWhiteSpace(responseText)) return fallback;
-			try
-			{
-				var obj = JObject.Parse(responseText);
-				string msg = (string)obj["message"];
-				return string.IsNullOrWhiteSpace(msg) ? fallback : msg;
-			}
-			catch
-			{
-				return responseText;
 			}
 		}
 
@@ -243,26 +235,20 @@ namespace UIElements
 			};
 		}
 
-		private async Task LoadImageToElement(string url, Image element)
-		{
-			using (UnityWebRequest req = UnityWebRequestTexture.GetTexture(url))
-			{
-				await req.SendWebRequest();
-				if (req.result == UnityWebRequest.Result.Success)
-					element.image = DownloadHandlerTexture.GetContent(req);
-			}
-		}
-
 		private bool AreFieldsValid()
 		{
-			string clubName = clubNameInput.value?.Trim() ?? string.Empty;
-			if (clubName.Length < 3 || clubName.Length > 50)
+			if (!Utils.ValidateClubName(clubNameInput.value, pagesContainer))
 			{
-				pagesContainer.ShowError("Довжина назви клубу має бути від 3 до 50 символів");
 				return false;
 			}
 			if (selectedCoachId == null) { pagesContainer.ShowError("Оберіть тренера"); return false; }
 			if (selectedStadiumId == null) { pagesContainer.ShowError("Оберіть стадіон"); return false; }
+
+			if (selectedImageBytes != null && selectedImageBytes.Length > Utils.MAX_IMAGE_SIZE)
+			{
+				pagesContainer.ShowError("Файл занадто великий! Максимальний розмір – 2 МБ");
+				return false;
+			}
 
 			return true;
 		}
@@ -305,25 +291,28 @@ namespace UIElements
 
 		private void OpenFileBrowser()
 		{
-			FileBrowser.SetFilters(true, new FileBrowser.Filter("Images", ".png", ".jpg", ".jpeg"));
+			FileBrowser.SetFilters(true, new FileBrowser.Filter("PNG Images", ".png"));
 			FileBrowser.SetDefaultFilter(".png");
 
 			FileBrowser.ShowLoadDialog((paths) =>
 			{
-				selectedImagePath = paths[0];
-				selectedImageBytes = File.ReadAllBytes(selectedImagePath);
+				if (paths == null || paths.Length == 0) return;
 
-				Texture2D tex = new Texture2D(2, 2);
-				if (tex.LoadImage(selectedImageBytes))
+				if (Utils.TryLoadPngImage(paths[0], pagesContainer, out byte[] bytes, out Texture2D tex))
 				{
-					logoPreview.image = tex;
+					selectedImagePath = paths[0];
+					selectedImageBytes = bytes;
+					if (logoPreview != null)
+					{
+						logoPreview.image = tex;
+					}
 				}
 			},
 			null,
 			FileBrowser.PickMode.Files, false, null, null, "Виберіть логотип", "Завантажити");
 		}
 
-		public override void ClearState()
+		protected override void ClearStateChildren()
 		{
 			selectedImageBytes = null;
 			selectedImagePath = null;
@@ -334,6 +323,8 @@ namespace UIElements
 			if (clubNameInput != null) clubNameInput.value = string.Empty;
 			if (coachSearchInput != null) coachSearchInput.SetValueWithoutNotify(string.Empty);
 			if (stadiumSearchInput != null) stadiumSearchInput.SetValueWithoutNotify(string.Empty);
+			if (coachResultList != null) coachResultList.style.display = DisplayStyle.None;
+			if (stadiumResultList != null) stadiumResultList.style.display = DisplayStyle.None;
 			if (deleteButton != null) deleteButton.SetEnabled(true);
 			if (updateButton != null) updateButton.SetEnabled(true);
 		}

@@ -16,6 +16,7 @@ namespace UIElements
 	{
 		private PanelsContainer panelsContainer;
 		private ListView leaguesListView;
+		private Label emptyMatchesLabel;
 		private Button loadMoreButton;
 
 		private List<LeagueMatchPreviewDTO> _allLeaguesData = new List<LeagueMatchPreviewDTO>();
@@ -46,6 +47,7 @@ namespace UIElements
 		{
 			panelsContainer = this.panel.visualTree.Q<PanelsContainer>("PanelsContainer");
 			leaguesListView = this.Q<ListView>("LeaguesListView");
+			emptyMatchesLabel = this.Q<Label>("EmptyMatchesLabel");
 			loadMoreButton = this.Q<Button>("LoadMoreButton");
 			calendar = this.Q<DatePicker>("Calendar");
 			calendarButton = this.Q<Button>("CalendarButton");
@@ -86,6 +88,13 @@ namespace UIElements
 
 			leagueButton.clickable = new Clickable(() =>
 				panelsContainer.GoToPanel<LeaguePanel>(leagueData.League.LeagueId));
+
+			var leagueLogoImage = leagueButton.Q<Image>("LeagueLogoImage");
+			if (leagueLogoImage != null)
+			{
+				leagueLogoImage.style.display = DisplayStyle.Flex;
+				Utils.LoadImageAsync(leagueLogoImage, leagueData.League.LogoPhoto, DefaultImage);
+			}
 
 			element.Q<Label>("LeagueName").text = leagueData.League.LeagueName;
 			element.Q<Label>("LeagueRound").text = $"Раунд {leagueData.League.Round}";
@@ -162,6 +171,13 @@ namespace UIElements
 				loadMoreButton.style.display = DisplayStyle.None;
 			}
 
+			bool hasMatches = _allLeaguesData.Count > 0;
+			leaguesListView.style.display = hasMatches ? DisplayStyle.Flex : DisplayStyle.None;
+			if (emptyMatchesLabel != null)
+			{
+				emptyMatchesLabel.style.display = hasMatches ? DisplayStyle.None : DisplayStyle.Flex;
+			}
+
 			loadMoreButton.SetEnabled(true);
 		}
 
@@ -229,7 +245,10 @@ namespace UIElements
 			string statusStr = matchStatus.HasValue ? ((int)matchStatus.Value).ToString() : string.Empty;
 			string dateParam = date.Date.ToString("yyyy-MM-dd");
 
-			string url = $"https://localhost:7185/goalasso-football/matches/match-previews?date={dateParam}&matchStatus={statusStr}&page={page}&pageSize={pageSize}";
+			DateTime localDateStart = DateTime.SpecifyKind(date.Date, DateTimeKind.Local);
+			int timezoneOffsetMinutes = (int)TimeZoneInfo.Local.GetUtcOffset(localDateStart).TotalMinutes;
+
+			string url = $"https://localhost:7185/goalasso-football/matches/match-previews?date={dateParam}&timezoneOffsetMinutes={timezoneOffsetMinutes}&matchStatus={statusStr}&page={page}&pageSize={pageSize}";
 
 			using (UnityWebRequest request = UnityWebRequest.Get(url))
 			{
@@ -307,7 +326,7 @@ namespace UIElements
 			_ticker?.Resume();
 		}
 
-		public override void ClearState()
+		protected override void ClearStateChildren()
 		{
 			_ticker?.Pause();
 
@@ -320,6 +339,12 @@ namespace UIElements
 				leaguesListView.itemsSource = null;
 				leaguesListView.Rebuild();
 				leaguesListView.itemsSource = _allLeaguesData;
+				leaguesListView.style.display = DisplayStyle.Flex;
+			}
+
+			if (emptyMatchesLabel != null)
+			{
+				emptyMatchesLabel.style.display = DisplayStyle.None;
 			}
 
 			if (loadMoreButton != null)
@@ -499,8 +524,8 @@ public class MatchItemController
 
 		_statusLabel.text = _data.MatchStatus switch
 		{
-			MatchStatus.FirstHalf => FormatHalfMinute(_data.CurrentStatusChangedAt ?? _data.StartDate, baseMinute: 0, limitMinute: 45),
-			MatchStatus.SecondHalf => FormatHalfMinute(_data.CurrentStatusChangedAt ?? _data.StartDate.AddMinutes(60), baseMinute: 45, limitMinute: 90),
+			MatchStatus.FirstHalf => FormatHalfMinute(_data.CurrentStatusChangedAt!.Value, baseMinute: 0, limitMinute: 45),
+			MatchStatus.SecondHalf => FormatHalfMinute(_data.CurrentStatusChangedAt!.Value, baseMinute: 45, limitMinute: 90),
 			_ => _data.MatchStatus.GetEnumDescription()
 		};
 	}

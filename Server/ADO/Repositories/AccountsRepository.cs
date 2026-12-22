@@ -1,5 +1,4 @@
 using ADO.Models;
-using ADO.DTO;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Cryptography;
 using System.Text;
@@ -57,18 +56,83 @@ namespace ADO.Repositories
 				return Result<Account>.Error("Невірний логін або пароль");
 			}
 
-			if (account.AccountType == AccountType.Coach)
-			{
-				bool isDeletedCoach = await _context.Coaches
-					.AnyAsync(c => c.AccountId == account.AccountId && c.DeletedAt != null);
+			return Result<Account>.Ok(account);
+		}
 
-				if (isDeletedCoach)
-				{
-					return Result<Account>.Error("Акаунт тренера видалено");
-				}
+		public async Task<Account?> GetById(int accountId)
+		{
+			return await _context.Accounts.FirstOrDefaultAsync(a => a.AccountId == accountId);
+		}
+
+		public async Task<Dictionary<int, Account>> GetByIds(IEnumerable<int> accountIds)
+		{
+			var ids = accountIds.Distinct().ToList();
+			if (ids.Count == 0) return new Dictionary<int, Account>();
+
+			return await _context.Accounts
+				.AsNoTracking()
+				.Where(a => ids.Contains(a.AccountId))
+				.ToDictionaryAsync(a => a.AccountId);
+		}
+
+		public async Task<Account?> GetByEmail(string email)
+		{
+			string normalizedEmail = email.ToLower().Trim();
+			return await _context.Accounts.FirstOrDefaultAsync(a => a.Email == normalizedEmail);
+		}
+
+		public async Task<Result<Account>> UpdateAccountCredentials(int accountId, string? email, string? password)
+		{
+			var account = await _context.Accounts.FirstOrDefaultAsync(a => a.AccountId == accountId);
+			if (account == null)
+			{
+				return Result<Account>.Error("Акаунт не знайдено");
 			}
 
+			if (!string.IsNullOrWhiteSpace(email))
+			{
+				string normalizedEmail = email.ToLower().Trim();
+				if (await _context.Accounts.AnyAsync(a => a.Email == normalizedEmail && a.AccountId != accountId))
+				{
+					return Result<Account>.Error("Цей Email вже використовується іншим користувачем");
+				}
+
+				account.Email = normalizedEmail;
+			}
+
+			if (!string.IsNullOrWhiteSpace(password))
+			{
+				account.Password = HashPassword(password);
+			}
+
+			await _context.SaveChangesAsync();
 			return Result<Account>.Ok(account);
+		}
+
+		public async Task<Result<bool>> RemoveAccount(int accountId)
+		{
+			var account = await _context.Accounts.FirstOrDefaultAsync(a => a.AccountId == accountId);
+			if (account == null)
+			{
+				return Result<bool>.Ok(true);
+			}
+
+			_context.Accounts.Remove(account);
+			await _context.SaveChangesAsync();
+			return Result<bool>.Ok(true);
+		}
+
+		public async Task<Result<bool>> DowngradeToUser(int accountId)
+		{
+			var account = await _context.Accounts.FirstOrDefaultAsync(a => a.AccountId == accountId);
+			if (account == null)
+			{
+				return Result<bool>.Error("Акаунт не знайдено");
+			}
+
+			account.AccountType = AccountType.User;
+			await _context.SaveChangesAsync();
+			return Result<bool>.Ok(true);
 		}
 
 		public string HashPassword(string password)

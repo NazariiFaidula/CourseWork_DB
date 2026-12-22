@@ -14,19 +14,50 @@ namespace ADO.Repositories
 			_context = context;
 		}
 
-		public async Task<Result<List<MainEntityDTO>>> GetEntitiesByName(string? name, string scheme, string host, int page = 1, int pageSize = 10)
+		public Task<Result<List<MainEntityDTO>>> GetEntitiesByName(string? name, string scheme, string host, int page = 1, int pageSize = 20, string? entityType = null)
+		{
+			IQueryable<MainEntity> query = _context.MainEntities.AsNoTracking();
+			return ExecuteSearchQueryAsync(query, name, scheme, host, page, pageSize, entityType);
+		}
+
+		public Task<Result<List<MainEntityDTO>>> GetAdminEntitiesByName(string? name, string scheme, string host, int page = 1, int pageSize = 20, string? entityType = null)
+		{
+			IQueryable<MainEntity> query = _context.MainEntities
+				.FromSqlRaw(
+					"SELECT entity_id, photo::text AS photo, entity_name::text AS entity_name, type::text AS type FROM mainentities " +
+					"UNION ALL " +
+					"SELECT entity_id, NULL::text AS photo, entity_name::text AS entity_name, type::text AS type FROM mainadminentities")
+				.AsNoTracking();
+
+			return ExecuteSearchQueryAsync(query, name, scheme, host, page, pageSize, entityType);
+		}
+
+		private static async Task<Result<List<MainEntityDTO>>> ExecuteSearchQueryAsync(
+			IQueryable<MainEntity> query,
+			string? name,
+			string scheme,
+			string host,
+			int page,
+			int pageSize,
+			string? entityType)
 		{
 			try
 			{
-				var query = _context.MainEntities.AsNoTracking().AsQueryable();
-
-				if (!string.IsNullOrEmpty(name))
+				string? trimmedType = entityType?.Trim();
+				if (!string.IsNullOrWhiteSpace(trimmedType))
 				{
-					query = query.Where(e => EF.Functions.ILike(e.EntityName!, $"%{name}%"));
+					query = query.Where(e => e.Type == trimmedType);
+				}
+
+				string? trimmedName = name?.Trim();
+				if (!string.IsNullOrWhiteSpace(trimmedName))
+				{
+					query = query.Where(e => EF.Functions.ILike(e.EntityName!, $"%{trimmedName}%"));
 				}
 
 				var entities = await query
 					.OrderBy(e => e.EntityName)
+					.ThenBy(e => e.Type)
 					.ThenBy(e => e.EntityId)
 					.Skip((page - 1) * pageSize)
 					.Take(pageSize)
@@ -64,7 +95,7 @@ namespace ADO.Repositories
 			}
 			catch (Exception ex)
 			{
-				return Result<List<MainEntityDTO>>.Error(ex.Message);
+				return Result<List<MainEntityDTO>>.Error(DbExceptionHelper.ExtractErrorMessage(ex, "Помилка під час виконання пошуку"));
 			}
 		}
 	}

@@ -14,15 +14,30 @@ namespace UIElements
 		private PagesContainer pagesContainer;
 		private PanelsContainer panelsContainer;
 		private ListView searchListView;
+		private Label emptySearchLabel;
 		private Button loadMoreButton;
+
+		private Button allEntitiesTabButton;
+		private Button clubEntitiesTabButton;
+		private Button playerEntitiesTabButton;
+		private Button leagueEntitiesTabButton;
+		private Button coachEntitiesTabButton;
+		private Button stadiumEntitiesTabButton;
+		private Button refereeEntitiesTabButton;
 
 		private List<MainEntityDTO> _allEntitiesData = new List<MainEntityDTO>();
 		private int _currentPage = 1;
 		private const int PAGE_SIZE = 20;
 		private string _currentSearchName = string.Empty;
+		private string _selectedEntityType;
+		private int _loadVersion;
+		private Texture2D _templateDefaultImage;
 
 		[UxmlAttribute]
 		public VisualTreeAsset EntityContainer { get; set; }
+
+		[UxmlAttribute]
+		public Texture2D DefaultImage { get; set; }
 
 		protected override void InitializeOnce()
 		{
@@ -31,7 +46,16 @@ namespace UIElements
 			pagesContainer = this.panel.visualTree.Q<PagesContainer>();
 			panelsContainer = this.panel.visualTree.Q<PanelsContainer>();
 			searchListView = this.Q<ListView>("SearchListView");
+			emptySearchLabel = this.Q<Label>("EmptySearchLabel");
 			loadMoreButton = this.Q<Button>("LoadMoreButton");
+
+			allEntitiesTabButton = this.Q<Button>("AllEntitiesTabButton");
+			clubEntitiesTabButton = this.Q<Button>("ClubEntitiesTabButton");
+			playerEntitiesTabButton = this.Q<Button>("PlayerEntitiesTabButton");
+			leagueEntitiesTabButton = this.Q<Button>("LeagueEntitiesTabButton");
+			coachEntitiesTabButton = this.Q<Button>("CoachEntitiesTabButton");
+			stadiumEntitiesTabButton = this.Q<Button>("StadiumEntitiesTabButton");
+			refereeEntitiesTabButton = this.Q<Button>("RefereeEntitiesTabButton");
 
 			if (searchListView != null)
 			{
@@ -56,6 +80,7 @@ namespace UIElements
 				VisualElement parent = new VisualElement();
 				VisualElement entityInstance = EntityContainer.CloneTree();
 				entityInstance.name = "EntityInstance";
+				_templateDefaultImage ??= entityInstance.Q<Image>("EntityPhotoImage")?.image as Texture2D;
 				parent.Add(entityInstance);
 
 				parent.Add(Utils.CreateGap(GapDirection.Vertical, 15));
@@ -69,35 +94,51 @@ namespace UIElements
 
 		private void BindEntityItem(VisualElement element, int index)
 		{
+			if (index < 0 || index >= _allEntitiesData.Count) return;
+
 			var entity = _allEntitiesData[index];
 			var container = element.Q<Button>("EntityContainer");
-			var label = element.Q<Label>("EntityNameLabel");
-			var photoImage = element.Q<Image>("EntityPhotoImage");
-			var gap = element.Q<VisualElement>("Gap");
+			if (container == null) return;
 
-			label.text = entity.EntityName;
+			var label = container.Q<Label>("EntityNameLabel");
+			var photoImage = container.Q<Image>("EntityPhotoImage");
+			var gap = container.Q<VisualElement>("Gap");
 
-			photoImage.image = null;
-			photoImage.userData = entity.Photo;
+			if (label != null) label.text = entity.EntityName ?? string.Empty;
 
-			if (entity.Type == "Стадіон" || entity.Type == "Тренер")
+			bool isAdminEntity = entity.Type == "Стадіон" || entity.Type == "Тренер" || entity.Type == "Суддя";
+
+			if (isAdminEntity)
 			{
-				photoImage.Display(false);
-				gap.Display(false);
+				if (photoImage != null)
+				{
+					photoImage.userData = null;
+					photoImage.image = null;
+					photoImage.style.display = DisplayStyle.None;
+				}
+				if (gap != null)
+				{
+					gap.style.display = DisplayStyle.None;
+				}
 			}
 			else
 			{
-				photoImage.Display(true);
-				gap.Display(true);
-
-				if (!string.IsNullOrEmpty(entity.Photo))
+				if (photoImage != null)
 				{
-					LoadEntityImage(entity.Photo, photoImage);
+					photoImage.style.display = DisplayStyle.Flex;
 				}
+				if (gap != null)
+				{
+					gap.style.display = DisplayStyle.Flex;
+				}
+
+				Utils.LoadImageAsync(photoImage, entity.Photo, DefaultImage ?? _templateDefaultImage);
 			}
 
 			container.clickable = new Clickable(() =>
 			{
+				bool isAdmin = Utils.GetAccountType(PlayerPrefs.GetString("accessToken", string.Empty)) == AccountType.Admin;
+
 				switch (entity.Type)
 				{
 					case "Гравець":
@@ -110,39 +151,25 @@ namespace UIElements
 						panelsContainer.GoToPanel<LeaguePanel>(entity.EntityId);
 						break;
 					case "Тренер":
-						panelsContainer.GoToPanel<CoachPanel>(entity.EntityId);
+						if (isAdmin)
+						{
+							panelsContainer.GoToPanel<UpdateCoachPanel>(entity.EntityId);
+						}
 						break;
 					case "Стадіон":
-						if (Utils.GetAccountType(PlayerPrefs.GetString("accessToken", string.Empty)) == AccountType.Admin)
+						if (isAdmin)
 						{
 							panelsContainer.GoToPanel<UpdateStadiumPanel>(entity.EntityId);
 						}
-						else
+						break;
+					case "Суддя":
+						if (isAdmin)
 						{
-							pagesContainer?.ShowError("Детальний перегляд стадіону недоступний");
+							panelsContainer.GoToPanel<UpdateRefereePanel>(entity.EntityId);
 						}
 						break;
 				}
 			});
-		}
-
-		private async void LoadEntityImage(string url, Image targetImage)
-		{
-			using (UnityWebRequest request = UnityWebRequestTexture.GetTexture(url))
-			{
-				var operation = request.SendWebRequest();
-
-				while (!operation.isDone) await Task.Yield();
-
-				if (request.result == UnityWebRequest.Result.Success)
-				{
-					if (targetImage.userData != null && targetImage.userData.ToString() == url)
-					{
-						Texture2D texture = DownloadHandlerTexture.GetContent(request);
-						targetImage.image = texture;
-					}
-				}
-			}
 		}
 
 		protected override async void InitializeStateChildren()
@@ -150,11 +177,24 @@ namespace UIElements
 			var searchField = this.panel.visualTree.Q<TextField>("SearchField");
 			_currentSearchName = searchField?.value ?? string.Empty;
 
+			UpdateAdminFilterVisibility();
+			_selectedEntityType = null;
+			SetActiveFilterTab(allEntitiesTabButton);
+
 			_currentPage = 1;
 			_allEntitiesData.Clear();
 			searchListView.Rebuild();
+			UpdateEmptyState(isEmpty: false);
 
 			await LoadSearch(_currentSearchName, append: false);
+		}
+
+		private void UpdateAdminFilterVisibility()
+		{
+			bool isAdmin = Utils.GetAccountType(PlayerPrefs.GetString("accessToken", string.Empty)) == AccountType.Admin;
+			coachEntitiesTabButton?.Display(isAdmin);
+			stadiumEntitiesTabButton?.Display(isAdmin);
+			refereeEntitiesTabButton?.Display(isAdmin);
 		}
 
 		private async void LoadNextPage()
@@ -165,15 +205,29 @@ namespace UIElements
 
 		private async Task LoadSearch(string searchName, bool append)
 		{
+			int version = ++_loadVersion;
 			if (loadMoreButton != null) loadMoreButton.SetEnabled(false);
 
+			bool isAdmin = Utils.GetAccountType(PlayerPrefs.GetString("accessToken", string.Empty)) == AccountType.Admin;
+			string endpoint = isAdmin ? "search/admin" : "search";
 			string escapedQuery = UnityWebRequest.EscapeURL(searchName ?? string.Empty);
-			string url = $"https://localhost:7185/goalasso-football/search?searchName={escapedQuery}&page={_currentPage}&pageSize={PAGE_SIZE}";
+			string url = $"https://localhost:7185/goalasso-football/{endpoint}?searchName={escapedQuery}&page={_currentPage}&pageSize={PAGE_SIZE}";
+			if (!string.IsNullOrEmpty(_selectedEntityType))
+			{
+				url += $"&entityType={UnityWebRequest.EscapeURL(_selectedEntityType)}";
+			}
 
 			using (UnityWebRequest request = UnityWebRequest.Get(url))
 			{
+				if (isAdmin)
+				{
+					Utils.AttachBearerToken(request);
+				}
+
 				var operation = request.SendWebRequest();
 				while (!operation.isDone) await Task.Yield();
+
+				if (version != _loadVersion) return;
 
 				if (request.result == UnityWebRequest.Result.Success)
 				{
@@ -200,33 +254,87 @@ namespace UIElements
 						}
 						if (loadMoreButton != null) loadMoreButton.style.display = DisplayStyle.None;
 					}
+
+					UpdateEmptyState(_allEntitiesData.Count == 0);
 				}
 				else
 				{
-					Debug.LogError($"Search Error: {request.error}");
+					string errorMsg = Utils.ExtractErrorMessage(request);
+					Debug.LogError($"Search Error: {errorMsg}");
+					pagesContainer?.ShowError(errorMsg);
 				}
 			}
 
 			if (loadMoreButton != null) loadMoreButton.SetEnabled(true);
 		}
 
-		public override void ClearState()
+		protected override void ClearStateChildren()
 		{
+			_loadVersion++;
+			_selectedEntityType = null;
+			SetActiveFilterTab(allEntitiesTabButton);
 			_allEntitiesData.Clear();
-			searchListView?.Clear();
 			if (loadMoreButton != null)
 			{
 				loadMoreButton.style.display = DisplayStyle.None;
 			}
 
+			UpdateEmptyState(isEmpty: false);
+			searchListView?.Rebuild();
+		}
+
+		private void UpdateEmptyState(bool isEmpty)
+		{
 			if (searchListView != null)
 			{
-				searchListView.itemsSource = null;
-				searchListView.Rebuild();
-				searchListView.itemsSource = _allEntitiesData;
+				searchListView.style.display = isEmpty ? DisplayStyle.None : DisplayStyle.Flex;
+			}
+			if (emptySearchLabel != null)
+			{
+				emptySearchLabel.style.display = isEmpty ? DisplayStyle.Flex : DisplayStyle.None;
 			}
 		}
 
-		protected override void InitializeEvents() { }
+		protected override void InitializeEvents()
+		{
+			RegisterFilterTab(allEntitiesTabButton, null);
+			RegisterFilterTab(clubEntitiesTabButton, "Клуб");
+			RegisterFilterTab(playerEntitiesTabButton, "Гравець");
+			RegisterFilterTab(leagueEntitiesTabButton, "Ліга");
+			RegisterFilterTab(coachEntitiesTabButton, "Тренер");
+			RegisterFilterTab(stadiumEntitiesTabButton, "Стадіон");
+			RegisterFilterTab(refereeEntitiesTabButton, "Суддя");
+		}
+
+		private void RegisterFilterTab(Button button, string entityType)
+		{
+			if (button == null) return;
+
+			button.clicked += async () =>
+			{
+				if (_selectedEntityType == entityType) return;
+
+				_selectedEntityType = entityType;
+				SetActiveFilterTab(button);
+
+				_currentPage = 1;
+				_allEntitiesData.Clear();
+				searchListView?.Rebuild();
+				UpdateEmptyState(isEmpty: false);
+
+				await LoadSearch(_currentSearchName, append: false);
+			};
+		}
+
+		private void SetActiveFilterTab(Button activeButton)
+		{
+			allEntitiesTabButton?.SetActive(allEntitiesTabButton == activeButton);
+			clubEntitiesTabButton?.SetActive(clubEntitiesTabButton == activeButton);
+			playerEntitiesTabButton?.SetActive(playerEntitiesTabButton == activeButton);
+			leagueEntitiesTabButton?.SetActive(leagueEntitiesTabButton == activeButton);
+			coachEntitiesTabButton?.SetActive(coachEntitiesTabButton == activeButton);
+			stadiumEntitiesTabButton?.SetActive(stadiumEntitiesTabButton == activeButton);
+			refereeEntitiesTabButton?.SetActive(refereeEntitiesTabButton == activeButton);
+		}
 	}
 }

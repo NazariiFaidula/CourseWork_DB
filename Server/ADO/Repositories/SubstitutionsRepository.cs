@@ -18,6 +18,27 @@ namespace ADO.Repositories
 			await _context.SaveChangesAsync();
 		}
 
+		public async Task<Substitution?> GetByIdWithPlayers(int substitutionId)
+		{
+			return await _context.Substitutions
+				.Include(s => s.SubbedOnSquadPlayer)
+				.Include(s => s.SubbedOffSquadPlayer)
+				.FirstOrDefaultAsync(s => s.SubstitutionId == substitutionId);
+		}
+
+		public async Task Remove(Substitution substitution)
+		{
+			_context.Substitutions.Remove(substitution);
+			await _context.SaveChangesAsync();
+		}
+
+		public async Task<Substitution?> GetSubbedOffEntry(int squadPlayerId)
+		{
+			return await _context.Substitutions
+				.AsNoTracking()
+				.FirstOrDefaultAsync(s => s.SubbedOffSquadPlayerId == squadPlayerId);
+		}
+
 		public async Task<List<Substitution>> GetBySquadPlayerIds(IEnumerable<int> squadPlayerIds)
 		{
 			var ids = squadPlayerIds.Distinct().ToList();

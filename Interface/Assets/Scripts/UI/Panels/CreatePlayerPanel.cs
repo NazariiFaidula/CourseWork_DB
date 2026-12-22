@@ -1,17 +1,15 @@
 using DTO;
-using Newtonsoft.Json;
 using OMG.UI.DatePickerUITK;
+using SimpleFileBrowser;
 using System;
 using System.Collections.Generic;
-using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Networking;
 using UnityEngine.UIElements;
-using SimpleFileBrowser;
-using System.IO;
 
 namespace UIElements
 {
@@ -19,13 +17,12 @@ namespace UIElements
 	public partial class CreatePlayerPanel : Panel
 	{
 		private TextField fullNameField;
-
 		private TextField shirtNameField;
-
 		private DropdownField positionDropdown;
 
 		private TextField clubSearchInput;
 		private ListView clubResultList;
+		private Button clearClubButton;
 		private List<ClubPreviewDTO> _allClubData = new List<ClubPreviewDTO>();
 		private List<ClubPreviewDTO> _filteredClubData = new List<ClubPreviewDTO>();
 		private int? selectedClubId;
@@ -60,13 +57,12 @@ namespace UIElements
 			pagesContainer = this.panel.visualTree.Q<PagesContainer>();
 
 			fullNameField = this.Q<TextField>("FullNameField");
-
 			shirtNameField = this.Q<TextField>("ShirtNameField");
-
 			positionDropdown = this.Q<DropdownField>("PositionDropdown");
 
 			clubSearchInput = this.Q<TextField>("ClubSearchInput");
 			clubResultList = this.Q<ListView>("ClubResultList");
+			clearClubButton = this.Q<Button>("ClearClubButton");
 
 			birthDateButton = this.Q<Button>("BirthDateButton");
 			birthDateCalendar = this.Q<DatePicker>("BirthDateCalendar");
@@ -75,6 +71,7 @@ namespace UIElements
 			countryResultList = this.Q<ListView>("CountryResultList");
 
 			marketValueField = this.Q<IntegerField>("MarketValueField");
+			Utils.ConfigureDigitsOnly(marketValueField);
 
 			contractEndDateButton = this.Q<Button>("ContractEndDateButton");
 			contractEndDateCalendar = this.Q<DatePicker>("ContractEndCalendar");
@@ -85,7 +82,6 @@ namespace UIElements
 			uploadPhotoButton = this.Q<Button>("UploadPhotoButton");
 
 			birthDateCalendar.ClickAgainToDeselect = false;
-
 			contractEndDateCalendar.ClickAgainToDeselect = false;
 
 			birthDateCalendar.MinYear = DateTime.Today.AddYears(-100).Year;
@@ -95,7 +91,8 @@ namespace UIElements
 			contractEndDateCalendar.MinYear = DateTime.Today.AddYears(-100).Year;
 			contractEndDateCalendar.CurrentDate = DateTime.Today;
 
-			clubResultList.makeItem = () => {
+			clubResultList.makeItem = () =>
+			{
 				var label = new Label();
 				label.style.paddingLeft = 15;
 				label.style.paddingRight = 15;
@@ -106,7 +103,8 @@ namespace UIElements
 				return label;
 			};
 
-			clubResultList.bindItem = (element, i) => {
+			clubResultList.bindItem = (element, i) =>
+			{
 				if (i < _filteredClubData.Count)
 				{
 					(element as Label).text = _filteredClubData[i].ClubName;
@@ -117,7 +115,8 @@ namespace UIElements
 
 			clubSearchInput.RegisterValueChangedCallback(evt => FilterClubData(evt.newValue));
 
-			clubResultList.selectionChanged += (objects) => {
+			clubResultList.selectionChanged += (objects) =>
+			{
 				var selectedClub = objects.FirstOrDefault() as ClubPreviewDTO;
 				if (selectedClub != null)
 				{
@@ -126,17 +125,20 @@ namespace UIElements
 					contractEndDateButton.SetEnabled(true);
 					clubSearchInput.SetValueWithoutNotify(selectedClub.ClubName);
 					clubResultList.style.display = DisplayStyle.None;
+					clubResultList.ClearSelection();
 				}
 			};
 
-			clubSearchInput.RegisterCallback<FocusOutEvent>(evt => {
+			clubSearchInput.RegisterCallback<FocusOutEvent>(evt =>
+			{
 				clubSearchInput.schedule.Execute(() => clubResultList.style.display = DisplayStyle.None).StartingIn(150);
 			});
 
 			List<string> countries = GeographicData.CountryCities.Keys.ToList();
 			if (countries != null) _allCountryData = countries;
 
-			countryResultList.makeItem = () => {
+			countryResultList.makeItem = () =>
+			{
 				var label = new Label();
 				label.style.paddingLeft = 15;
 				label.style.paddingRight = 15;
@@ -147,7 +149,8 @@ namespace UIElements
 				return label;
 			};
 
-			countryResultList.bindItem = (element, i) => {
+			countryResultList.bindItem = (element, i) =>
+			{
 				if (i < _filteredCountryData.Count)
 				{
 					(element as Label).text = _filteredCountryData[i];
@@ -158,7 +161,8 @@ namespace UIElements
 
 			countrySearchInput.RegisterValueChangedCallback(evt => FilterCountryData(evt.newValue));
 
-			countryResultList.selectionChanged += (objects) => {
+			countryResultList.selectionChanged += (objects) =>
+			{
 				var selectedCountry = objects.FirstOrDefault() as string;
 				if (selectedCountry != null)
 				{
@@ -168,7 +172,8 @@ namespace UIElements
 				}
 			};
 
-			countrySearchInput.RegisterCallback<FocusOutEvent>(evt => {
+			countrySearchInput.RegisterCallback<FocusOutEvent>(evt =>
+			{
 				countrySearchInput.schedule.Execute(() => countryResultList.style.display = DisplayStyle.None).StartingIn(150);
 			});
 
@@ -178,7 +183,7 @@ namespace UIElements
 
 		protected override async void InitializeStateChildren()
 		{
-			ClearFields();
+			ResetForm();
 
 			List<ClubPreviewDTO> clubData = await Utils.LoadPreviewData<ClubPreviewDTO>("clubs");
 			if (clubData != null) _allClubData = clubData;
@@ -190,13 +195,12 @@ namespace UIElements
 			marketValueField.SetEnabled(false);
 			contractEndDateButton.SetEnabled(false);
 			marketValueField.value = 0;
-			birthDateCalendar.CurrentDate = DateTime.Today.AddYears(-16);
+
 			if (string.IsNullOrWhiteSpace(searchTerm) || searchTerm.Length < 1)
 			{
 				clubResultList.style.display = DisplayStyle.None;
 				return;
 			}
-
 
 			_filteredClubData.Clear();
 			var matches = _allClubData
@@ -219,6 +223,7 @@ namespace UIElements
 				countryResultList.style.display = DisplayStyle.None;
 				return;
 			}
+
 			_filteredCountryData.Clear();
 			var matches = _allCountryData
 				.Where(x => x.Contains(searchTerm, StringComparison.OrdinalIgnoreCase))
@@ -232,18 +237,33 @@ namespace UIElements
 			countryResultList.ClearSelection();
 		}
 
-		public override void ClearState()
+		protected override void ClearStateChildren()
+		{
+			_allClubData?.Clear();
+			ResetForm();
+		}
+
+		private void ResetForm()
 		{
 			selectedImageBytes = null;
 			selectedImagePath = null;
 			if (photoPreview != null) photoPreview.image = null;
+
 			selectedClubId = null;
 			selectedCountryName = null;
-			_allClubData?.Clear();
 			_filteredClubData?.Clear();
 			_filteredCountryData?.Clear();
-			clubResultList?.ClearSelection();
-			countryResultList?.ClearSelection();
+
+			if (clubResultList != null)
+			{
+				clubResultList.ClearSelection();
+				clubResultList.style.display = DisplayStyle.None;
+			}
+			if (countryResultList != null)
+			{
+				countryResultList.ClearSelection();
+				countryResultList.style.display = DisplayStyle.None;
+			}
 
 			ClearFields();
 		}
@@ -252,6 +272,7 @@ namespace UIElements
 		{
 			marketValueField?.SetEnabled(false);
 			contractEndDateButton?.SetEnabled(false);
+
 			if (fullNameField != null)
 			{
 				fullNameField.value = string.Empty;
@@ -266,29 +287,75 @@ namespace UIElements
 			}
 			if (clubSearchInput != null)
 			{
-				clubSearchInput.value = string.Empty;
+				clubSearchInput.SetValueWithoutNotify(string.Empty);
 			}
 			if (birthDateButton != null && birthDateCalendar != null)
 			{
-				birthDateCalendar.CurrentDate = DateTime.Today.AddYears(-16);
+				DateTime defaultBirthDate = DateTime.Today.AddYears(-16);
+				birthDateCalendar.CurrentDate = defaultBirthDate;
+				birthDateCalendar.value = defaultBirthDate;
+				birthDateCalendar.style.display = DisplayStyle.None;
+				isBirthDateCalendarOpened = false;
+				var birthLabel = birthDateButton.Q<Label>();
+				if (birthLabel != null) birthLabel.text = defaultBirthDate.ToString("dd.MM.yyyy");
 			}
 			if (countrySearchInput != null)
 			{
-				countrySearchInput.value = string.Empty;
+				countrySearchInput.SetValueWithoutNotify(string.Empty);
 			}
 			if (marketValueField != null)
 			{
 				marketValueField.value = 0;
 			}
-			if(contractEndDateButton != null && contractEndDateCalendar != null)
+			if (contractEndDateButton != null && contractEndDateCalendar != null)
 			{
+				contractEndDateCalendar.CurrentDate = DateTime.Today;
 				contractEndDateCalendar.value = DateTime.Today;
+				contractEndDateCalendar.style.display = DisplayStyle.None;
+				isContractEndCalendarOpened = false;
+				var contractLabel = contractEndDateButton.Q<Label>();
+				if (contractLabel != null) contractLabel.text = DateTime.Today.ToString("dd.MM.yyyy");
+			}
+			if (createButton != null)
+			{
+				createButton.SetEnabled(true);
 			}
 		}
 
 		protected override void InitializeEvents()
 		{
 			uploadPhotoButton.clicked += OpenFileBrowser;
+
+			if (clearClubButton != null)
+			{
+				clearClubButton.clicked += () =>
+				{
+					selectedClubId = null;
+					_filteredClubData?.Clear();
+					if (clubSearchInput != null)
+					{
+						clubSearchInput.value = string.Empty;
+						clubSearchInput.Blur();
+					}
+					if (clubResultList != null)
+					{
+						clubResultList.ClearSelection();
+						clubResultList.Rebuild();
+						clubResultList.style.display = DisplayStyle.None;
+					}
+					if (marketValueField != null)
+					{
+						marketValueField.SetValueWithoutNotify(0);
+						marketValueField.SetEnabled(false);
+					}
+					contractEndDateButton?.SetEnabled(false);
+					if (contractEndDateCalendar != null)
+					{
+						contractEndDateCalendar.style.display = DisplayStyle.None;
+						isContractEndCalendarOpened = false;
+					}
+				};
+			}
 
 			birthDateButton.clicked += () =>
 			{
@@ -298,12 +365,22 @@ namespace UIElements
 
 			contractEndDateButton.clicked += () =>
 			{
+				if (!selectedClubId.HasValue) return;
 				isContractEndCalendarOpened = !isContractEndCalendarOpened;
 				contractEndDateCalendar.style.display = isContractEndCalendarOpened ? DisplayStyle.Flex : DisplayStyle.None;
 			};
 
-			birthDateCalendar.RegisterValueChangedCallback((selected) => SelectDate(selected, birthDateCalendar, birthDateButton));
-			contractEndDateCalendar.RegisterValueChangedCallback((selected) => SelectDate(selected, contractEndDateCalendar, contractEndDateButton));
+			birthDateCalendar.RegisterValueChangedCallback(selected =>
+			{
+				SelectDate(selected, birthDateCalendar, birthDateButton);
+				isBirthDateCalendarOpened = false;
+			});
+
+			contractEndDateCalendar.RegisterValueChangedCallback(selected =>
+			{
+				SelectDate(selected, contractEndDateCalendar, contractEndDateButton);
+				isContractEndCalendarOpened = false;
+			});
 
 			createButton.clicked += async () =>
 			{
@@ -317,44 +394,48 @@ namespace UIElements
 
 		private void SelectDate(ChangeEvent<DateTime?> selected, DatePicker calendar, Button button)
 		{
+			if (!selected.newValue.HasValue) return;
 			button.Q<Label>().text = selected.newValue.Value.ToString("dd.MM.yyyy");
 			calendar.style.display = DisplayStyle.None;
 		}
 
 		private bool AreFieldsValid()
 		{
-			if (fullNameField.text.Length < 3 || fullNameField.text.Length > 30)
+			if (!Utils.ValidatePersonName(
+				fullNameField.value,
+				3,
+				50,
+				"Р”РѕРІР¶РёРЅР° РџР†Р‘ РіСЂР°РІС†СЏ РјР°С” Р±СѓС‚Рё РІС–Рґ 3 РґРѕ 50 СЃРёРјРІРѕР»С–РІ",
+				"РџР†Р‘ РіСЂР°РІС†СЏ РІРІРµРґРµРЅРѕ РЅРµРєРѕСЂРµРєС‚РЅРѕ (Р»Р°С‚РёРЅРёС†СЏ С‚Р° С†РёС„СЂРё Р·Р°Р±РѕСЂРѕРЅРµРЅС–)",
+				pagesContainer))
 			{
-				pagesContainer.ShowError("Довжина імені гравця має бути від 3 до 30 символів");
 				return false;
 			}
 
-			if (!Regex.IsMatch(fullNameField.text, @"^[А-Яа-яІіЇїЄє '-]+$"))
+			if (!Utils.ValidatePersonName(
+				shirtNameField.value,
+				2,
+				30,
+				"Р”РѕРІР¶РёРЅР° С–РјРµРЅС– РіСЂР°РІС†СЏ РЅР° С„СѓС‚Р±РѕР»С†С– РјР°С” Р±СѓС‚Рё РІС–Рґ 2 РґРѕ 30 СЃРёРјРІРѕР»С–РІ",
+				"Р†Рј'СЏ РЅР° С„СѓС‚Р±РѕР»С†С– РіСЂР°РІС†СЏ РІРІРµРґРµРЅРѕ РЅРµРєРѕСЂРµРєС‚РЅРѕ (Р»Р°С‚РёРЅРёС†СЏ С‚Р° С†РёС„СЂРё Р·Р°Р±РѕСЂРѕРЅРµРЅС–)",
+				pagesContainer))
 			{
-				pagesContainer.ShowError("Ім'я гравця введено некоректно");
 				return false;
 			}
 
-			if (shirtNameField.text.Length < 3 || shirtNameField.text.Length > 20)
+			if (positionDropdown.index <= 0)
 			{
-				pagesContainer.ShowError("Довжина імені гравця на футболці має бути від 3 до 20 символів");
+				pagesContainer.ShowError("РћР±РµСЂС–С‚СЊ РїРѕР·РёС†С–СЋ");
 				return false;
 			}
 
-			if (!Regex.IsMatch(fullNameField.text, @"^[А-Яа-яІіЇїЄє '-]+$"))
+			if (!birthDateCalendar.value.HasValue)
 			{
-				pagesContainer.ShowError("Ім'я на футболці гравця введено некоректно");
-				return false;
-			}
-
-			if (positionDropdown.index == 0)
-			{
-				pagesContainer.ShowError("Виберіть позицію");
+				pagesContainer.ShowError("РћР±РµСЂС–С‚СЊ РґР°С‚Сѓ РЅР°СЂРѕРґР¶РµРЅРЅСЏ");
 				return false;
 			}
 
 			int age = DateTime.Today.Year - birthDateCalendar.value.Value.Year;
-
 			if (birthDateCalendar.value.Value.Date > DateTime.Today.AddYears(-age))
 			{
 				age--;
@@ -362,25 +443,31 @@ namespace UIElements
 
 			if (age < 16 || age > 100)
 			{
-				pagesContainer.ShowError("Вік гравця має бути від 16 до 100 років");
+				pagesContainer.ShowError("Р’С–Рє РіСЂР°РІС†СЏ РјР°С” Р±СѓС‚Рё РІС–Рґ 16 РґРѕ 100 СЂРѕРєС–РІ");
 				return false;
 			}
 
-			if(selectedCountryName == null)
+			if (selectedCountryName == null)
 			{
-				pagesContainer.ShowError("Виберіть країну");
+				pagesContainer.ShowError("РћР±РµСЂС–С‚СЊ РєСЂР°С—РЅСѓ");
 				return false;
 			}
 
-			if(selectedClubId != null && marketValueField.value <= 0)
+			if (selectedClubId != null && marketValueField.value <= 0)
 			{
-				pagesContainer.ShowError("Ціна має бути більше 0");
+				pagesContainer.ShowError("Р¦С–РЅР° РіСЂР°РІС†СЏ РјР°С” Р±СѓС‚Рё Р±С–Р»СЊС€Рµ 0");
 				return false;
 			}
 
-			if (selectedClubId != null && contractEndDateCalendar.value < DateTime.Today)
+			if (selectedClubId != null && (!contractEndDateCalendar.value.HasValue || contractEndDateCalendar.value.Value.Date <= DateTime.Today))
 			{
-				pagesContainer.ShowError("Дата контракту не може бути в минулому часі");
+				pagesContainer.ShowError("Р”Р°С‚Р° Р·Р°РІРµСЂС€РµРЅРЅСЏ РєРѕРЅС‚СЂР°РєС‚Сѓ РјР°С” Р±СѓС‚Рё Сѓ РјР°Р№Р±СѓС‚РЅСЊРѕРјСѓ");
+				return false;
+			}
+
+			if (selectedImageBytes != null && selectedImageBytes.Length > Utils.MAX_IMAGE_SIZE)
+			{
+				pagesContainer.ShowError("Р¤Р°Р№Р» Р·Р°РЅР°РґС‚Рѕ РІРµР»РёРєРёР№! РњР°РєСЃРёРјР°Р»СЊРЅРёР№ СЂРѕР·РјС–СЂ вЂ“ 2 РњР‘");
 				return false;
 			}
 
@@ -389,34 +476,37 @@ namespace UIElements
 
 		private void OpenFileBrowser()
 		{
-			FileBrowser.SetFilters(true, new FileBrowser.Filter("Images", ".png", ".jpg", ".jpeg"));
+			FileBrowser.SetFilters(true, new FileBrowser.Filter("PNG Images", ".png"));
 			FileBrowser.SetDefaultFilter(".png");
 
 			FileBrowser.ShowLoadDialog((paths) =>
 			{
-				selectedImagePath = paths[0];
-				selectedImageBytes = File.ReadAllBytes(selectedImagePath);
+				if (paths == null || paths.Length == 0) return;
 
-				Texture2D tex = new Texture2D(2, 2);
-				if (tex.LoadImage(selectedImageBytes))
+				if (Utils.TryLoadPngImage(paths[0], pagesContainer, out byte[] bytes, out Texture2D tex))
 				{
-					photoPreview.image = tex;
+					selectedImagePath = paths[0];
+					selectedImageBytes = bytes;
+					if (photoPreview != null)
+					{
+						photoPreview.image = tex;
+					}
 				}
-			}, null, FileBrowser.PickMode.Files, false, null, null, "Виберіть фото гравця", "Завантажити");
+			}, null, FileBrowser.PickMode.Files, false, null, null, "Р’РёР±РµСЂС–С‚СЊ С„РѕС‚Рѕ РіСЂР°РІС†СЏ", "Р—Р°РІР°РЅС‚Р°Р¶РёС‚Рё");
 		}
 
 		private async Task CreatePlayer()
 		{
 			string url = "https://localhost:7185/goalasso-football/players/create-player";
 
-			List<IMultipartFormSection> formData = new List<IMultipartFormSection>();
-
-			// Текстові дані (назви мають збігатися з PlayerCreateRequest на бекенді)
-			formData.Add(new MultipartFormDataSection("FullName", fullNameField.text));
-			formData.Add(new MultipartFormDataSection("ShirtName", shirtNameField.text));
-			formData.Add(new MultipartFormDataSection("BirthDate", birthDateCalendar.value.Value.ToString("yyyy-MM-dd")));
-			formData.Add(new MultipartFormDataSection("Country", selectedCountryName));
-			formData.Add(new MultipartFormDataSection("Position", (positionDropdown.index - 1).ToString()));
+			List<IMultipartFormSection> formData = new List<IMultipartFormSection>
+			{
+				new MultipartFormDataSection("FullName", fullNameField.value.Trim()),
+				new MultipartFormDataSection("ShirtName", shirtNameField.value.Trim()),
+				new MultipartFormDataSection("BirthDate", birthDateCalendar.value.Value.ToString("yyyy-MM-dd")),
+				new MultipartFormDataSection("Country", selectedCountryName),
+				new MultipartFormDataSection("Position", (positionDropdown.index - 1).ToString())
+			};
 
 			if (selectedClubId.HasValue)
 			{
@@ -426,16 +516,16 @@ namespace UIElements
 					formData.Add(new MultipartFormDataSection("ContractEndDate", contractEndDateCalendar.value.Value.ToString("yyyy-MM-dd")));
 			}
 
-			// Додаємо файл
 			if (selectedImageBytes != null)
 			{
 				string fileName = Path.GetFileName(selectedImagePath);
 				formData.Add(new MultipartFormFileSection("PhotoFile", selectedImageBytes, fileName, "image/png"));
 			}
 
+			createButton.SetEnabled(false);
+
 			using (UnityWebRequest request = UnityWebRequest.Post(url, formData))
 			{
-				// Додаємо Bearer токен із PlayerPrefs
 				string token = PlayerPrefs.GetString("accessToken");
 				if (!string.IsNullOrEmpty(token))
 				{
@@ -446,26 +536,18 @@ namespace UIElements
 
 				if (request.result != UnityWebRequest.Result.Success)
 				{
-					pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text) ? request.error : request.downloadHandler.text);
+					pagesContainer.ShowError(Utils.ExtractErrorMessage(request));
 				}
 				else
 				{
-					pagesContainer.ShowSuccess("Гравця створено успішно!");
-					ClearFields();
+					string successMsg = Utils.ExtractMessage(request.downloadHandler?.text, "Р“СЂР°РІС†СЏ СЃС‚РІРѕСЂРµРЅРѕ СѓСЃРїС–С€РЅРѕ");
+					pagesContainer.ShowSuccess(successMsg);
+					ResetForm();
 				}
 			}
+
+			createButton.SetEnabled(true);
 		}
 
-		struct Temp
-		{
-			public string fullName;
-			public string shirtName;
-			public DateTime birthDate;
-			public string country;
-			public int position;
-			public int? clubId;
-			public int? marketValue;
-			public DateTime? contractEndDate;
-		}
 	}
 }

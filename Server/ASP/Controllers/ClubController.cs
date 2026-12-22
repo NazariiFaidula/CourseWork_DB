@@ -18,6 +18,7 @@ namespace ASP.Controllers
 		private readonly StadiumsRepository _stadiumsRepository;
 		private readonly MatchesRepository _matchesRepository;
 		private readonly MatchStatusHistoriesRepository _matchStatusHistoriesRepository;
+		private readonly SquadsRepository _squadsRepository;
 		private readonly PlayersRepository _playersRepository;
 		private readonly LeagueClubsRepository _leagueClubsRepository;
 		private readonly LeaguesRepository _leaguesRepository;
@@ -33,6 +34,7 @@ namespace ASP.Controllers
 			StadiumsRepository stadiumsRepository,
 			MatchesRepository matchesRepository,
 			MatchStatusHistoriesRepository matchStatusHistoriesRepository,
+			SquadsRepository squadsRepository,
 			PlayersRepository playersRepository,
 			LeagueClubsRepository leagueClubsRepository,
 			LeaguesRepository leaguesRepository,
@@ -47,6 +49,7 @@ namespace ASP.Controllers
 			_stadiumsRepository = stadiumsRepository;
 			_matchesRepository = matchesRepository;
 			_matchStatusHistoriesRepository = matchStatusHistoriesRepository;
+			_squadsRepository = squadsRepository;
 			_playersRepository = playersRepository;
 			_leagueClubsRepository = leagueClubsRepository;
 			_leaguesRepository = leaguesRepository;
@@ -102,6 +105,7 @@ namespace ASP.Controllers
 				CoachName = coach?.Name ?? string.Empty,
 				ClubName = club.Name,
 				LogoPhoto = fullLogoPath,
+				IsDeactivated = club.DeletedAt != null,
 				StadiumInfo = new StadiumInfo
 				{
 					StadiumId = club.StadiumId,
@@ -125,8 +129,14 @@ namespace ASP.Controllers
 		[Authorize(Roles = "Admin")]
 		public async Task<IActionResult> CreateClub([FromForm] ClubCreateRequest request)
 		{
-			if (string.IsNullOrWhiteSpace(request.Name))
-				return Conflict("Назва клубу не може бути порожньою");
+			string? nameError = InputValidationHelper.ValidateClubName(request.Name);
+			if (nameError != null) return Conflict(nameError);
+
+			if (request.LogoFile == null || request.LogoFile.Length == 0)
+				return Conflict("Логотип клубу є обов'язковим");
+
+			string? pngError = InputValidationHelper.ValidatePngFile(request.LogoFile);
+			if (pngError != null) return Conflict(pngError);
 
 			try
 			{
@@ -136,11 +146,7 @@ namespace ASP.Controllers
 				var stadium = await _stadiumsRepository.GetById(request.StadiumId, activeOnly: true);
 				if (stadium == null) return Conflict("Обраний стадіон не знайдено або його деактивовано");
 
-				string? fileName = null;
-				if (request.LogoFile != null)
-				{
-					fileName = await ImageManager.SaveImageAsync(request.LogoFile, "clubs");
-				}
+				string fileName = await ImageManager.SaveImageAsync(request.LogoFile, "clubs");
 
 				Result<Club> club = await _clubsRepository.CreateClub(new ClubCreateDTO
 				{
@@ -151,7 +157,7 @@ namespace ASP.Controllers
 				});
 
 				if (club.ErrorMessage != null) return Conflict(club.ErrorMessage);
-				return Ok(club.Entity);
+				return Ok(new { message = "Клуб успішно створено", clubId = club.Entity!.ClubId });
 			}
 			catch (Exception ex)
 			{
@@ -170,15 +176,30 @@ namespace ASP.Controllers
 		public async Task<IActionResult> GetLeagueClubPreviews()
 		{
 			Result<List<LeagueClubPreviewDTO>> clubs = await _clubsRepository.GetAllLeagueClubs(true);
-			return clubs.ErrorMessage != null ? Conflict(clubs.ErrorMessage) : Ok(clubs.Entity);
+			if (clubs.ErrorMessage != null) return Conflict(clubs.ErrorMessage);
+
+			string scheme = Request.Scheme;
+			string host = Request.Host.Value;
+			foreach (var club in clubs.Entity!)
+			{
+				club.LogoPhoto = ImageUrlHelper.ResolveImageUrl(scheme, host, "clubs", club.LogoPhoto, "default_club.png");
+			}
+
+			return Ok(clubs.Entity);
 		}
 
 		[HttpPut("update-club")]
 		[Authorize(Roles = "Admin")]
 		public async Task<IActionResult> UpdateClub([FromForm] ClubUpdateRequest request)
 		{
-			if (string.IsNullOrWhiteSpace(request.Name))
-				return Conflict("Назва клубу не може бути порожньою");
+			string? nameError = InputValidationHelper.ValidateClubName(request.Name);
+			if (nameError != null) return Conflict(nameError);
+
+			if (request.LogoFile != null)
+			{
+				string? pngError = InputValidationHelper.ValidatePngFile(request.LogoFile);
+				if (pngError != null) return Conflict(pngError);
+			}
 
 			try
 			{
@@ -192,7 +213,7 @@ namespace ASP.Controllers
 				if (stadium == null) return Conflict("Обраний стадіон не знайдено або його деактивовано");
 
 				string? fileName = null;
-				if (request.LogoFile != null)
+				if (request.LogoFile != null && request.LogoFile.Length > 0)
 				{
 					fileName = await ImageManager.SaveImageAsync(request.LogoFile, "clubs");
 				}
@@ -207,7 +228,7 @@ namespace ASP.Controllers
 				});
 
 				if (result.ErrorMessage != null) return Conflict(result.ErrorMessage);
-				return Ok(result.Entity);
+				return Ok(new { message = "Дані клубу успішно оновлено", clubId = result.Entity!.ClubId });
 			}
 			catch (Exception ex)
 			{
@@ -242,57 +263,93 @@ namespace ASP.Controllers
 					return Conflict("Неможливо деактивувати клуб: клуб має ставки у незавершених аукціонах");
 				}
 
-				bool hasAnyHistory =
-					await _matchesRepository.HasAnyMatchesForClub(clubId) ||
-					await _leagueClubsRepository.HasAnyForClub(clubId) ||
-					await _leaguesRepository.HasAnyWonByClub(clubId) ||
-					await _transferAuctionsRepository.HasAnyForClub(clubId) ||
-					await _transferBidsRepository.HasAnyForClub(clubId) ||
-					await _transferHistoriesRepository.HasAnyForClub(clubId);
+				var reasons = new List<string>();
+				if (await _matchesRepository.HasAnyMatchesForClub(clubId))
+					reasons.Add("є матчі (заплановані або завершені)");
+				if (await _squadsRepository.HasAnyForClub(clubId))
+					reasons.Add("клуб фігурує у заявках на матчі");
+				if (await _leagueClubsRepository.HasAnyForClub(clubId))
+					reasons.Add("клуб зареєстрований у лігах");
+				if (await _leaguesRepository.HasAnyWonByClub(clubId))
+					reasons.Add("клуб є переможцем ліги");
+				if (await _transferAuctionsRepository.HasAnyForClub(clubId))
+					reasons.Add("є записи у трансферних аукціонах");
+				if (await _transferBidsRepository.HasAnyForClub(clubId))
+					reasons.Add("є ставки у трансферних аукціонах");
+				if (await _transferHistoriesRepository.HasAnyForClub(clubId))
+					reasons.Add("є записи в історії трансферів");
 
-				if (!hasAnyHistory)
+				if (reasons.Count == 0)
 				{
 					await _playersRepository.ReleasePlayersFromClub(clubId);
 					await _clubsRepository.RemoveClub(club);
+					await transaction.CommitAsync();
+					return Ok(new { deleted = true, message = "Клуб успішно видалено" });
 				}
-				else
+
+				var scheduledMatches = await _matchesRepository.GetScheduledByClubId(clubId);
+				DateTime now = DateTime.UtcNow;
+				var historyEntries = new List<MatchStatusHistory>();
+				var affectedLeagueIds = new HashSet<int>();
+
+				foreach (var match in scheduledMatches)
 				{
-					var scheduledMatches = await _matchesRepository.GetScheduledByClubId(clubId);
-					DateTime now = DateTime.UtcNow;
-					var historyEntries = new List<MatchStatusHistory>();
-					var affectedLeagueIds = new HashSet<int>();
-
-					foreach (var match in scheduledMatches)
+					match.MatchStatus = MatchStatus.Finished;
+					if (match.HomeClubId == clubId)
 					{
-						match.MatchStatus = MatchStatus.Finished;
 						match.HomeGoalsCount = 0;
+						match.AwayGoalsCount = 3;
+					}
+					else
+					{
+						match.HomeGoalsCount = 3;
 						match.AwayGoalsCount = 0;
-						affectedLeagueIds.Add(match.LeagueId);
-
-						historyEntries.Add(new MatchStatusHistory
-						{
-							MatchId = match.MatchId,
-							MatchStatus = MatchStatus.Finished,
-							ChangedAt = now
-						});
 					}
+					affectedLeagueIds.Add(match.LeagueId);
 
-					if (scheduledMatches.Count > 0)
+					historyEntries.Add(new MatchStatusHistory
 					{
-						await _matchesRepository.SaveChangesAsync();
-						await _matchStatusHistoriesRepository.AddRange(historyEntries);
-					}
+						MatchId = match.MatchId,
+						MatchStatus = MatchStatus.Finished,
+						ChangedAt = now
+					});
+				}
 
-					await _clubsRepository.SoftDeleteClub(club);
+				if (scheduledMatches.Count > 0)
+				{
+					await _matchesRepository.SaveChangesAsync();
+					await _matchStatusHistoriesRepository.AddRange(historyEntries);
+				}
 
-					foreach (int leagueId in affectedLeagueIds)
+				var releasedPlayerIds = await _playersRepository.ReleasePlayersFromClub(clubId);
+				if (releasedPlayerIds.Count > 0)
+				{
+					var releaseHistories = releasedPlayerIds.Select(playerId => new TransferHistory
 					{
-						await _domainHelper.TryUpdateLeagueWinnerIfFinishedAsync(leagueId);
-					}
+						PlayerId = playerId,
+						FromClubId = clubId,
+						ToClubId = null,
+						TransferAuctionId = null,
+						TransferFee = 0,
+						ContractSignedAt = now
+					});
+					await _transferHistoriesRepository.CreateRange(releaseHistories);
+				}
+
+				await _clubsRepository.SoftDeleteClub(club);
+
+				foreach (int leagueId in affectedLeagueIds)
+				{
+					await _domainHelper.TryUpdateLeagueWinnerIfFinishedAsync(leagueId);
 				}
 
 				await transaction.CommitAsync();
-				return Ok(new { message = "Клуб успішно деактивовано, заплановані матчі завершено 0:0" });
+				string reasonText = string.Join("; ", reasons);
+				string message = scheduledMatches.Count > 0
+					? $"Клуб деактивовано (у запланованих матчах зараховано технічну поразку 0:3, гравців переведено у вільні агенти). Причина: {reasonText}"
+					: $"Клуб деактивовано (гравців переведено у вільні агенти). Причина: {reasonText}";
+
+				return Ok(new { deleted = false, message });
 			}
 			catch (Exception ex)
 			{

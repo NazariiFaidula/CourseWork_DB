@@ -1,4 +1,5 @@
 using ADO.DTO;
+using ADO.Helpers;
 using ADO.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -73,7 +74,7 @@ namespace ADO.Repositories
 			}
 			catch (Exception ex)
 			{
-				return Result<ClubAnalyticsDTO>.Error($"Помилка завантаження аналітики: {ex.Message}");
+				return Result<ClubAnalyticsDTO>.Error(DbExceptionHelper.ExtractErrorMessage(ex, "Помилка завантаження аналітики"));
 			}
 		}
 	}

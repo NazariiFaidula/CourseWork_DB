@@ -30,12 +30,16 @@ namespace UIElements
 
 		[UxmlAttribute] public Texture2D DefaultImage { get; set; }
 
-		private Label matchStadiumAndRefereeLabel;
+		private Button matchStadiumButton;
+		private Label matchStadiumNameLabel;
+		private Button matchRefereeButton;
+		private Label matchRefereeLabel;
 		private MatchSquadsSubPanel squadsSubPanel;
 		private MatchEventsSubPanel eventsSubPanel;
 
 		private Button eventsTabButton;
 		private Button squadsTabButton;
+		private VisualElement matchTabsGap;
 		private Button leagueButton;
 
 		private MatchDTO _matchData;
@@ -67,10 +71,14 @@ namespace UIElements
 
 			homeClubButton = this.Q<Button>("HomeClubButton");
 			awayClubButton = this.Q<Button>("AwayClubButton");
-			matchStadiumAndRefereeLabel = this.Q<Label>("MatchStadiumAndRefereeLabel");
+			matchStadiumButton = this.Q<Button>("MatchStadiumButton");
+			matchStadiumNameLabel = this.Q<Label>("MatchStadiumNameLabel");
+			matchRefereeButton = this.Q<Button>("MatchRefereeButton");
+			matchRefereeLabel = this.Q<Label>("MatchRefereeLabel");
 			leagueButton = this.Q<Button>("LeagueButton");
 			eventsTabButton = this.Q<Button>("EventsTabButton");
 			squadsTabButton = this.Q<Button>("SquadsTabButton");
+			matchTabsGap = this.Q<VisualElement>("MatchTabs")?.Q<VisualElement>("Gap");
 			squadsSubPanel = this.Q<MatchSquadsSubPanel>();
 			eventsSubPanel = this.Q<MatchEventsSubPanel>();
 
@@ -91,12 +99,12 @@ namespace UIElements
 			createEventButton.Display(false);
 			changeMatchStatusButton.Display(false);
 
-			ClearState();
+			ClearStateChildren();
 			await LoadMatchDetails(entityId);
 
 			if (_matchData != null)
 			{
-				GoToPanel<MatchEventsSubPanel, MatchDTO>(_matchData);
+				SelectDefaultMatchSubPanel();
 				UpdateActionButtonsVisibility();
 
 				if (_matchData.MatchStatus != MatchStatus.Finished)
@@ -118,8 +126,19 @@ namespace UIElements
 			AccountType accountType = Utils.GetAccountType(PlayerPrefs.GetString("accessToken"));
 			_isAdmin = (accountType == AccountType.Admin);
 
+			bool hasFullStartingSquads =
+				_matchData.HomeClubPreview.HasValue &&
+				_matchData.HomeClubPreview.Value.MainSquadPlayers != null &&
+				_matchData.HomeClubPreview.Value.MainSquadPlayers.Count >= 11 &&
+				_matchData.AwayClubPreview.HasValue &&
+				_matchData.AwayClubPreview.Value.MainSquadPlayers != null &&
+				_matchData.AwayClubPreview.Value.MainSquadPlayers.Count >= 11;
+
 			bool canAddEvent = _isAdmin &&
-				(_matchData.MatchStatus == MatchStatus.FirstHalf || _matchData.MatchStatus == MatchStatus.SecondHalf);
+				(_matchData.MatchStatus == MatchStatus.FirstHalf ||
+				 _matchData.MatchStatus == MatchStatus.HalfTime ||
+				 _matchData.MatchStatus == MatchStatus.SecondHalf ||
+				 (_matchData.MatchStatus == MatchStatus.Finished && hasFullStartingSquads));
 			createEventButton.Display(canAddEvent);
 
 			int? coachClubId = Utils.CoachStaticDTO?.ClubId;
@@ -134,16 +153,27 @@ namespace UIElements
 
 		private async void UpdateLiveStatus(TimerState state)
 		{
+			await RefreshMatchAsync();
+
+			if (_matchData != null && _matchData.MatchStatus == MatchStatus.Finished)
+			{
+				_ticker?.Pause();
+			}
+		}
+
+		public async Task RefreshMatchAsync()
+		{
+			if (_currentMatchId <= 0) return;
+
 			await LoadMatchDetails(_currentMatchId);
 			if (_matchData == null) return;
 
 			UpdateScoreAndStatus();
 			UpdateMatchStatusButton();
 			UpdateActionButtonsVisibility();
-
-			if (_matchData.MatchStatus == MatchStatus.Finished)
+			if (!HasVisibleActiveSubPanel)
 			{
-				_ticker?.Pause();
+				SelectDefaultMatchSubPanel();
 			}
 		}
 
@@ -220,27 +250,86 @@ namespace UIElements
 			homeClubNameLabel.text = _matchData.HomeClubPreview?.ClubName ?? "Немає";
 			awayClubNameLabel.text = _matchData.AwayClubPreview?.ClubName ?? "Немає";
 
-			matchStadiumAndRefereeLabel.text = $"Стадіон: {_matchData.StadiumName}; Суддя: {_matchData.RefereeName}";
+			if (matchStadiumNameLabel != null)
+			{
+				matchStadiumNameLabel.text = _matchData.StadiumName ?? string.Empty;
+			}
+			if (matchRefereeLabel != null)
+			{
+				matchRefereeLabel.text = string.IsNullOrWhiteSpace(_matchData.RefereeCountry)
+					? (_matchData.RefereeName ?? string.Empty)
+					: $"{_matchData.RefereeName} ({_matchData.RefereeCountry})";
+			}
+
+			bool isAdmin = Utils.GetAccountType(PlayerPrefs.GetString("accessToken", string.Empty)) == AccountType.Admin;
+			Utils.SetAdminLinkInteractive(matchStadiumButton, isAdmin && _matchData.StadiumId > 0);
+			Utils.SetAdminLinkInteractive(matchRefereeButton, isAdmin && _matchData.RefereeId > 0);
 
 			UpdateButtonsVisibility();
 			UpdateScoreAndStatus();
 			UpdateMatchStatusButton();
 		}
 
-		private void UpdateButtonsVisibility()
+		private bool HasMatchEvents()
 		{
-			if (_matchData?.HomeClubPreview == null || _matchData.AwayClubPreview == null) return;
+			if (_matchData?.HomeClubPreview == null || _matchData.AwayClubPreview == null)
+			{
+				return false;
+			}
 
 			var home = _matchData.HomeClubPreview.Value;
 			var away = _matchData.AwayClubPreview.Value;
 
-			bool hasEvents = (home.Events != null && home.Events.Count > 0) ||
-							 (away.Events != null && away.Events.Count > 0);
-			eventsTabButton.Display(hasEvents);
+			return (home.Events != null && home.Events.Count > 0) ||
+				   (away.Events != null && away.Events.Count > 0);
+		}
 
-			bool hasSquads = (home.MainSquadPlayers != null && home.MainSquadPlayers.Count > 0) ||
-							 (away.MainSquadPlayers != null && away.MainSquadPlayers.Count > 0);
-			squadsTabButton.Display(hasSquads);
+		private bool HasMatchSquads()
+		{
+			if (_matchData?.HomeClubPreview == null || _matchData.AwayClubPreview == null)
+			{
+				return false;
+			}
+
+			var home = _matchData.HomeClubPreview.Value;
+			var away = _matchData.AwayClubPreview.Value;
+
+			return (home.MainSquadPlayers != null && home.MainSquadPlayers.Count > 0) ||
+				   (away.MainSquadPlayers != null && away.MainSquadPlayers.Count > 0);
+		}
+
+		private void SelectDefaultMatchSubPanel()
+		{
+			if (_matchData == null)
+			{
+				HideAllSubPanels();
+				return;
+			}
+
+			SelectDefaultSubPanel(
+				allowEmptyVisibleFallback: false,
+				(eventsTabButton, HasMatchEvents(), () => GoToPanel<MatchEventsSubPanel, MatchDTO>(_matchData)),
+				(squadsTabButton, HasMatchSquads(), () => GoToPanel<MatchSquadsSubPanel, MatchDTO>(_matchData))
+			);
+		}
+
+		private void UpdateButtonsVisibility()
+		{
+			if (_matchData?.HomeClubPreview == null || _matchData.AwayClubPreview == null)
+			{
+				eventsTabButton?.Display(false);
+				squadsTabButton?.Display(false);
+				matchTabsGap?.Display(false);
+				return;
+			}
+
+			bool hasEvents = HasMatchEvents();
+			eventsTabButton?.Display(hasEvents);
+
+			bool hasSquads = HasMatchSquads();
+			squadsTabButton?.Display(hasSquads);
+
+			matchTabsGap?.Display(hasEvents && hasSquads);
 		}
 
 		private void UpdateMatchStatusButton()
@@ -331,6 +420,10 @@ namespace UIElements
 				changeMatchStatusButton.Display(false);
 				await LoadMatchDetails(_currentMatchId);
 				UpdateActionButtonsVisibility();
+				if (!HasVisibleActiveSubPanel)
+				{
+					SelectDefaultMatchSubPanel();
+				}
 
 				if (_matchData != null && _matchData.MatchStatus == MatchStatus.Finished)
 				{
@@ -363,8 +456,8 @@ namespace UIElements
 
 				if (req.result != UnityWebRequest.Result.Success)
 				{
-					string errorText = string.IsNullOrEmpty(responseText) ? req.error : responseText;
-					Debug.LogError($"Помилка зміни статусу ({endpointAction}): {errorText}");
+					string errorText = Utils.ExtractErrorMessage(req);
+					Debug.LogError($"Помилка зміни статусу ({endpointAction}): {req.responseCode} {req.error}");
 					return (false, errorText);
 				}
 
@@ -386,7 +479,7 @@ namespace UIElements
 			}
 		}
 
-		public override void ClearState()
+		protected override void ClearStateChildren()
 		{
 			_matchData = null;
 			_ticker?.Pause();
@@ -395,6 +488,16 @@ namespace UIElements
 			if (homeLogoImage != null) homeLogoImage.image = DefaultImage;
 			if (awayLogoImage != null) awayLogoImage.image = DefaultImage;
 
+			if (matchStadiumNameLabel != null) matchStadiumNameLabel.text = string.Empty;
+			if (matchRefereeLabel != null) matchRefereeLabel.text = string.Empty;
+			Utils.SetAdminLinkInteractive(matchStadiumButton, false);
+			Utils.SetAdminLinkInteractive(matchRefereeButton, false);
+
+			eventsTabButton?.Display(false);
+			squadsTabButton?.Display(false);
+			matchTabsGap?.Display(false);
+
+			HideAllSubPanels();
 			squadsSubPanel?.ClearState();
 			eventsSubPanel?.ClearState();
 		}
@@ -471,6 +574,25 @@ namespace UIElements
 			leagueButton.clicked += GoToLeaguePanel;
 			homeClubButton.clicked += GoToHomeClubPanel;
 			awayClubButton.clicked += GoToAwayClubPanel;
+			if (matchStadiumButton != null)
+			{
+				matchStadiumButton.clicked += () =>
+				{
+					if (_matchData == null || _matchData.StadiumId <= 0) return;
+					if (Utils.GetAccountType(PlayerPrefs.GetString("accessToken", string.Empty)) != AccountType.Admin) return;
+					panelsContainer?.GoToPanel<UpdateStadiumPanel>(_matchData.StadiumId);
+				};
+			}
+
+			if (matchRefereeButton != null)
+			{
+				matchRefereeButton.clicked += () =>
+				{
+					if (_matchData == null || _matchData.RefereeId <= 0) return;
+					if (Utils.GetAccountType(PlayerPrefs.GetString("accessToken", string.Empty)) != AccountType.Admin) return;
+					panelsContainer?.GoToPanel<UpdateRefereePanel>(_matchData.RefereeId);
+				};
+			}
 
 			eventsTabButton.clicked += () => GoToPanel<MatchEventsSubPanel, MatchDTO>(_matchData);
 			squadsTabButton.clicked += () => GoToPanel<MatchSquadsSubPanel, MatchDTO>(_matchData);

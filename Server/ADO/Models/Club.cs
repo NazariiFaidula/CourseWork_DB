@@ -11,7 +11,7 @@ public partial class Club
 
 	public int CoachId { get; set; }
 
-	public string? LogoPhoto { get; set; }
+	public string LogoPhoto { get; set; } = null!;
 
 	public int StadiumId { get; set; }
 

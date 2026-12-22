@@ -16,6 +16,11 @@ namespace UIElements
 		public string HomeClubName { get; set; }
 		public int AwayClubId { get; set; }
 		public string AwayClubName { get; set; }
+		public MatchStatus MatchStatus { get; set; }
+		public DateTime? FirstHalfStartedAt { get; set; }
+		public DateTime? HalfTimeStartedAt { get; set; }
+		public DateTime? SecondHalfStartedAt { get; set; }
+		public DateTime? FinishedAt { get; set; }
 	}
 
 	public class SquadPlayerMatchDTO
@@ -81,6 +86,7 @@ namespace UIElements
 		private Button saveButton, cancelButton;
 
 		private int _currentMatchId;
+		private MatchContextDTO _matchContext;
 		private string _homeName, _awayName;
 		private int _homeId, _awayId;
 
@@ -104,6 +110,8 @@ namespace UIElements
 
 			minuteField = this.Q<IntegerField>("MinuteField");
 			addedMinuteField = this.Q<IntegerField>("AddedMinuteField");
+			Utils.ConfigureDigitsOnly(minuteField, maxLength: 2);
+			Utils.ConfigureDigitsOnly(addedMinuteField);
 
 			goalExtra = this.Q<VisualElement>("GoalExtraFields");
 			assistantSearch = this.Q<TextField>("AssistantPlayerSearchField");
@@ -123,12 +131,14 @@ namespace UIElements
 
 			SetupListViews();
 			InitializeEvents();
+			UpdateAddedMinuteFieldState(minuteField != null ? minuteField.value : 1);
+			UpdatePlayerSearchAccess();
 		}
 
 		public override async void InitializeEntity(int matchId)
 		{
 			_currentMatchId = matchId;
-			ClearState();
+			ClearStateChildren();
 			await LoadMatchContext(matchId);
 		}
 
@@ -141,25 +151,55 @@ namespace UIElements
 				selectedMainSquadPlayerId = null;
 				selectedAssistantId = null;
 				selectedSubInId = null;
+				_filteredMain.Clear();
+				_filteredAssistant.Clear();
+				_filteredSubIn.Clear();
 				mainPlayerSearch.SetValueWithoutNotify(string.Empty);
 				assistantSearch.SetValueWithoutNotify(string.Empty);
 				subInSearch.SetValueWithoutNotify(string.Empty);
+				mainPlayerList.ClearSelection();
+				assistantList.ClearSelection();
+				subInList.ClearSelection();
+				mainPlayerList.Rebuild();
+				assistantList.Rebuild();
+				subInList.Rebuild();
 				mainPlayerList.Display(false);
 				assistantList.Display(false);
 				subInList.Display(false);
+				UpdatePlayerSearchAccess();
 			});
 
 			mainPlayerSearch.RegisterValueChangedCallback(evt =>
-				FilterSquad(evt.newValue, GetActiveSquad().Where(p => p.IsOnField).ToList(), mainPlayerList, _filteredMain, ref selectedMainSquadPlayerId));
+			{
+				FilterSquad(evt.newValue, GetActiveSquad(), mainPlayerList, _filteredMain, ref selectedMainSquadPlayerId);
+				UpdatePlayerSearchAccess();
+			});
 
 			assistantSearch.RegisterValueChangedCallback(evt =>
-				FilterSquad(evt.newValue, GetActiveSquad().Where(p => p.IsOnField && p.SquadPlayerId != selectedMainSquadPlayerId).ToList(), assistantList, _filteredAssistant, ref selectedAssistantId));
+				FilterSquad(evt.newValue, GetActiveSquad(), assistantList, _filteredAssistant, ref selectedAssistantId));
 
 			subInSearch.RegisterValueChangedCallback(evt =>
-				FilterSquad(evt.newValue, GetActiveSquad().Where(p => !p.IsOnField).ToList(), subInList, _filteredSubIn, ref selectedSubInId));
+				FilterSquad(evt.newValue, GetActiveSquad(), subInList, _filteredSubIn, ref selectedSubInId));
 
 			saveButton.clicked += async () => await HandleSave();
 			cancelButton.clicked += () => panelsContainer.GoBack();
+
+			if (minuteField != null)
+			{
+				minuteField.RegisterValueChangedCallback(evt => UpdateAddedMinuteFieldState(evt.newValue));
+			}
+		}
+
+		private void UpdateAddedMinuteFieldState(int minute)
+		{
+			if (addedMinuteField == null) return;
+
+			bool isStoppageMinute = minute == 45 || minute == 90;
+			addedMinuteField.SetEnabled(isStoppageMinute);
+			if (!isStoppageMinute)
+			{
+				addedMinuteField.SetValueWithoutNotify(0);
+			}
 		}
 
 		private List<SquadPlayerMatchDTO> GetActiveSquad()
@@ -167,6 +207,38 @@ namespace UIElements
 			if (teamDropdown.value == _homeName) return _homeSquad;
 			if (teamDropdown.value == _awayName) return _awaySquad;
 			return new List<SquadPlayerMatchDTO>();
+		}
+
+		private void UpdatePlayerSearchAccess()
+		{
+			bool hasTeam = teamDropdown != null
+				&& !string.IsNullOrEmpty(teamDropdown.value)
+				&& teamDropdown.value != DefaultChoice;
+
+			mainPlayerSearch?.SetEnabled(hasTeam);
+			subInSearch?.SetEnabled(hasTeam);
+			assistantSearch?.SetEnabled(hasTeam && selectedMainSquadPlayerId.HasValue);
+
+			if (!hasTeam)
+			{
+				selectedMainSquadPlayerId = null;
+				mainPlayerSearch?.SetValueWithoutNotify(string.Empty);
+				mainPlayerList?.ClearSelection();
+				mainPlayerList?.Display(false);
+
+				selectedSubInId = null;
+				subInSearch?.SetValueWithoutNotify(string.Empty);
+				subInList?.ClearSelection();
+				subInList?.Display(false);
+			}
+
+			if (!hasTeam || !selectedMainSquadPlayerId.HasValue)
+			{
+				selectedAssistantId = null;
+				assistantSearch?.SetValueWithoutNotify(string.Empty);
+				assistantList?.ClearSelection();
+				assistantList?.Display(false);
+			}
 		}
 
 		private void UpdateUIForEventType(string type)
@@ -192,7 +264,7 @@ namespace UIElements
 				list.bindItem = (el, i) =>
 				{
 					if (i < source.Count)
-						(el as Label).text = $"{source[i].ShirtNumber}. {source[i].FullName} ({source[i].Position.GetEnumDescription()})";
+						(el as Label).text = $"{source[i].ShirtNumber}. {source[i].FullName} ({source[i].Position.GetEnumDescription()}, {source[i].PlayerType.GetEnumDescription()})";
 				};
 				list.selectionChanged += (objs) =>
 				{
@@ -200,7 +272,13 @@ namespace UIElements
 				};
 			};
 
-			setup(mainPlayerList, _filteredMain, p => { selectedMainSquadPlayerId = p.SquadPlayerId; mainPlayerSearch.SetValueWithoutNotify(p.FullName); mainPlayerList.Display(false); });
+			setup(mainPlayerList, _filteredMain, p =>
+			{
+				selectedMainSquadPlayerId = p.SquadPlayerId;
+				mainPlayerSearch.SetValueWithoutNotify(p.FullName);
+				mainPlayerList.Display(false);
+				UpdatePlayerSearchAccess();
+			});
 			setup(assistantList, _filteredAssistant, p => { selectedAssistantId = p.SquadPlayerId; assistantSearch.SetValueWithoutNotify(p.FullName); assistantList.Display(false); });
 			setup(subInList, _filteredSubIn, p => { selectedSubInId = p.SquadPlayerId; subInSearch.SetValueWithoutNotify(p.FullName); subInList.Display(false); });
 		}
@@ -213,6 +291,7 @@ namespace UIElements
 			{
 				targetList.AddRange(source.Where(p => p.FullName.Contains(term, StringComparison.OrdinalIgnoreCase)));
 			}
+			list.ClearSelection();
 			list.Rebuild();
 			list.Display(targetList.Count > 0);
 		}
@@ -307,10 +386,7 @@ namespace UIElements
 
 			if (req.result != UnityWebRequest.Result.Success)
 			{
-				string err = req.downloadHandler == null || string.IsNullOrEmpty(req.downloadHandler.text)
-					? req.error
-					: req.downloadHandler.text;
-				pagesContainer?.ShowError(err);
+				pagesContainer?.ShowError(Utils.ExtractErrorMessage(req));
 				return false;
 			}
 			return true;
@@ -326,21 +402,62 @@ namespace UIElements
 
 			if (req.result == UnityWebRequest.Result.Success)
 			{
-				var context = JsonConvert.DeserializeObject<MatchContextDTO>(req.downloadHandler.text);
-				_homeId = context.HomeClubId;
-				_homeName = context.HomeClubName;
-				_awayId = context.AwayClubId;
-				_awayName = context.AwayClubName;
+				_matchContext = JsonConvert.DeserializeObject<MatchContextDTO>(req.downloadHandler.text);
+				_homeId = _matchContext.HomeClubId;
+				_homeName = _matchContext.HomeClubName;
+				_awayId = _matchContext.AwayClubId;
+				_awayName = _matchContext.AwayClubName;
 
 				teamDropdown.choices = new List<string> { DefaultChoice, _homeName, _awayName };
-				teamDropdown.value = DefaultChoice;
+				teamDropdown.SetValueWithoutNotify(DefaultChoice);
+				UpdatePlayerSearchAccess();
 
+				InitializeDefaultMinuteFromContext();
 				await LoadSquads();
 			}
 			else
 			{
 				pagesContainer?.ShowError("Не вдалося завантажити контекст матчу");
 			}
+		}
+
+		private void InitializeDefaultMinuteFromContext()
+		{
+			if (_matchContext == null || minuteField == null) return;
+
+			int defaultMinute;
+			if (_matchContext.MatchStatus == MatchStatus.FirstHalf && _matchContext.FirstHalfStartedAt.HasValue)
+			{
+				int elapsed = Math.Max(1, (int)Math.Ceiling((DateTime.UtcNow - _matchContext.FirstHalfStartedAt.Value.ToUniversalTime()).TotalMinutes));
+				defaultMinute = Math.Min(45, elapsed);
+			}
+			else if (_matchContext.MatchStatus == MatchStatus.HalfTime)
+			{
+				defaultMinute = 45;
+			}
+			else if (_matchContext.MatchStatus == MatchStatus.SecondHalf)
+			{
+				if (_matchContext.SecondHalfStartedAt.HasValue)
+				{
+					int elapsed = Math.Max(1, (int)Math.Ceiling((DateTime.UtcNow - _matchContext.SecondHalfStartedAt.Value.ToUniversalTime()).TotalMinutes));
+					defaultMinute = Math.Min(90, 45 + elapsed);
+				}
+				else
+				{
+					defaultMinute = 46;
+				}
+			}
+			else if (_matchContext.MatchStatus == MatchStatus.Finished)
+			{
+				defaultMinute = _matchContext.SecondHalfStartedAt.HasValue ? 90 : 45;
+			}
+			else
+			{
+				defaultMinute = 1;
+			}
+
+			minuteField.SetValueWithoutNotify(defaultMinute);
+			UpdateAddedMinuteFieldState(defaultMinute);
 		}
 
 		private async Task LoadSquads()
@@ -401,23 +518,157 @@ namespace UIElements
 				return false;
 			}
 
+			if (_matchContext != null)
+			{
+				string timeError = ValidateMatchContextTime(min, added);
+				if (timeError != null)
+				{
+					pagesContainer?.ShowError(timeError);
+					return false;
+				}
+			}
+
+			if (goalExtra.resolvedStyle.display == DisplayStyle.Flex &&
+				selectedAssistantId.HasValue &&
+				selectedAssistantId.Value == selectedMainSquadPlayerId.Value)
+			{
+				pagesContainer?.ShowError("Гравець не може асистувати сам собі");
+				return false;
+			}
+
 			if (cardExtra.resolvedStyle.display == DisplayStyle.Flex && string.IsNullOrWhiteSpace(cardReasonField.value))
 			{
 				pagesContainer?.ShowError("Вкажіть причину картки");
 				return false;
 			}
 
-			if (subExtra.resolvedStyle.display == DisplayStyle.Flex && selectedSubInId == null)
+			if (subExtra.resolvedStyle.display == DisplayStyle.Flex)
 			{
-				pagesContainer?.ShowError("Оберіть гравця, який виходить на заміну");
-				return false;
+				if (selectedSubInId == null)
+				{
+					pagesContainer?.ShowError("Оберіть гравця, який виходить на заміну");
+					return false;
+				}
+
+				if (selectedSubInId.Value == selectedMainSquadPlayerId.Value)
+				{
+					pagesContainer?.ShowError("Гравець не може замінити самого себе");
+					return false;
+				}
+
+				var subInPlayer = GetActiveSquad().FirstOrDefault(p => p.SquadPlayerId == selectedSubInId.Value);
+				if (subInPlayer != null && subInPlayer.PlayerType != MatchPlayerType.Substitute)
+				{
+					pagesContainer?.ShowError("На заміну може вийти лише гравець зі статусом \"На заміні\"");
+					return false;
+				}
 			}
 
 			return true;
 		}
 
-		public override void ClearState()
+		private string ValidateMatchContextTime(int minute, int addedMinute)
 		{
+			if (_matchContext.MatchStatus == MatchStatus.Scheduled)
+			{
+				return "Події матчу не можна додавати до початку матчу";
+			}
+
+			if (minute <= 45)
+			{
+				if (!_matchContext.FirstHalfStartedAt.HasValue)
+				{
+					return "Неможливо додати подію 1-го тайму, оскільки 1-й тайм не відбувся";
+				}
+
+				DateTime firstHalfEnd = _matchContext.HalfTimeStartedAt
+					?? _matchContext.SecondHalfStartedAt
+					?? _matchContext.FinishedAt
+					?? DateTime.UtcNow;
+
+				return ValidateHalfWindow(
+					minute,
+					addedMinute,
+					baseMinute: 0,
+					limitMinute: 45,
+					halfLabel: "1-го тайму",
+					halfStart: _matchContext.FirstHalfStartedAt.Value,
+					halfEnd: firstHalfEnd,
+					isLiveHalf: _matchContext.MatchStatus == MatchStatus.FirstHalf);
+			}
+
+			if (_matchContext.MatchStatus == MatchStatus.FirstHalf || _matchContext.MatchStatus == MatchStatus.HalfTime)
+			{
+				return "Події 2-го тайму можна додавати лише після початку 2-го тайму";
+			}
+
+			if (!_matchContext.SecondHalfStartedAt.HasValue)
+			{
+				return "Неможливо додати подію 2-го тайму, оскільки 2-й тайм не відбувся";
+			}
+
+			DateTime secondHalfEnd = _matchContext.FinishedAt ?? DateTime.UtcNow;
+			return ValidateHalfWindow(
+				minute,
+				addedMinute,
+				baseMinute: 45,
+				limitMinute: 90,
+				halfLabel: "2-го тайму",
+				halfStart: _matchContext.SecondHalfStartedAt.Value,
+				halfEnd: secondHalfEnd,
+				isLiveHalf: _matchContext.MatchStatus == MatchStatus.SecondHalf);
+		}
+
+		private static string ValidateHalfWindow(
+			int minute,
+			int addedMinute,
+			int baseMinute,
+			int limitMinute,
+			string halfLabel,
+			DateTime halfStart,
+			DateTime halfEnd,
+			bool isLiveHalf)
+		{
+			int elapsed = Math.Max(1, (int)Math.Ceiling((halfEnd.ToUniversalTime() - halfStart.ToUniversalTime()).TotalMinutes));
+			int currentTotal = baseMinute + elapsed;
+
+			if (isLiveHalf)
+			{
+				if (currentTotal <= limitMinute)
+				{
+					if (minute > currentTotal || (minute == limitMinute && addedMinute > 0))
+					{
+						return $"Не можна вибрати час матчу, який ще не настав (зараз триває {currentTotal}-а хвилина)";
+					}
+				}
+				else
+				{
+					int maxAdded = currentTotal - limitMinute;
+					if (minute == limitMinute && addedMinute > maxAdded)
+					{
+						return $"Не можна вибрати час матчу, який ще не настав (зараз {limitMinute}+{maxAdded}' хвилина)";
+					}
+				}
+			}
+			else if (minute == limitMinute && addedMinute > 0)
+			{
+				int maxAdded = Math.Max(0, currentTotal - limitMinute);
+				if (addedMinute > maxAdded)
+				{
+					return maxAdded == 0
+						? $"У {halfLabel} не було компенсованого часу"
+						: $"Компенсований час {halfLabel} не може перевищувати {maxAdded} хв";
+				}
+			}
+
+			return null;
+		}
+
+		protected override void ClearStateChildren()
+		{
+			_matchContext = null;
+			_homeSquad.Clear();
+			_awaySquad.Clear();
 			selectedMainSquadPlayerId = null;
 			selectedAssistantId = null;
 			selectedSubInId = null;
@@ -425,15 +676,24 @@ namespace UIElements
 			_filteredAssistant?.Clear();
 			_filteredSubIn?.Clear();
 
-			if (mainPlayerSearch != null) mainPlayerSearch.value = string.Empty;
-			if (assistantSearch != null) assistantSearch.value = string.Empty;
-			if (subInSearch != null) subInSearch.value = string.Empty;
-			if (cardReasonField != null) cardReasonField.value = string.Empty;
-			if (minuteField != null) minuteField.value = 1;
-			if (addedMinuteField != null) addedMinuteField.value = 0;
+			mainPlayerList?.ClearSelection();
+			assistantList?.ClearSelection();
+			subInList?.ClearSelection();
+			mainPlayerList?.Rebuild();
+			assistantList?.Rebuild();
+			subInList?.Rebuild();
+
+			mainPlayerSearch?.SetValueWithoutNotify(string.Empty);
+			assistantSearch?.SetValueWithoutNotify(string.Empty);
+			subInSearch?.SetValueWithoutNotify(string.Empty);
+			cardReasonField?.SetValueWithoutNotify(string.Empty);
+			if (minuteField != null) minuteField.SetValueWithoutNotify(1);
+			if (addedMinuteField != null) addedMinuteField.SetValueWithoutNotify(0);
+			UpdateAddedMinuteFieldState(1);
 
 			if (eventTypeDropdown != null) eventTypeDropdown.value = DefaultChoice;
-			if (teamDropdown != null) teamDropdown.value = DefaultChoice;
+			if (teamDropdown != null) teamDropdown.SetValueWithoutNotify(DefaultChoice);
+			UpdatePlayerSearchAccess();
 
 			goalExtra?.Display(false);
 			cardExtra?.Display(false);

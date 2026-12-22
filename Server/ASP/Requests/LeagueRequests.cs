@@ -16,6 +16,7 @@ namespace ASP
 		public int AwayClubId { get; set; }
 		public string AwayClubName { get; set; } = null!;
 		public int StadiumId { get; set; }
+		public int RefereeId { get; set; }
 		public DateTime? PlannedDate { get; set; }
 		public DateTime? MatchDate { get; set; }
 
@@ -32,10 +33,16 @@ namespace ASP
 		public List<ProposedMatchRequest> ApprovedMatches { get; set; } = new();
 	}
 
+	public class LeagueFinalizeFormRequest
+	{
+		public string PayloadJson { get; set; } = null!;
+		public IFormFile? LogoFile { get; set; }
+	}
+
 	public class LeagueUpdateRequest
 	{
 		public int LeagueId { get; set; }
 		public string Name { get; set; } = null!;
-		public string? Logo { get; set; }
+		public IFormFile? LogoFile { get; set; }
 	}
 }

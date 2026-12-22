@@ -9,7 +9,7 @@ public partial class League
 
 	public string Name { get; set; } = null!;
 
-	public string? LogoPhoto { get; set; }
+	public string LogoPhoto { get; set; } = null!;
 
 	public DateOnly DateStart { get; set; }
 

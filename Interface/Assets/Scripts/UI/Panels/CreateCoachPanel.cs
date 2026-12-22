@@ -1,8 +1,4 @@
 using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -17,7 +13,6 @@ namespace UIElements
 		private PagesContainer pagesContainer;
 
 		private TextField coachNameInput;
-
 		private TextField emailInput;
 
 		private TextField passwordInput;
@@ -29,9 +24,8 @@ namespace UIElements
 		{
 			pagesContainer = this.panel.visualTree.Q<PagesContainer>();
 			createButton = this.Q<Button>("CreateButton");
-			
-			coachNameInput = this.Q<TextField>("CoachNameInput");
 
+			coachNameInput = this.Q<TextField>("CoachNameInput");
 			emailInput = this.Q<TextField>("EmailInput");
 
 			passwordInput = this.Q<TextField>("PasswordInput");
@@ -43,9 +37,10 @@ namespace UIElements
 
 		protected override void InitializeStateChildren()
 		{
+			ClearFields();
 		}
 
-		public override void ClearState()
+		protected override void ClearStateChildren()
 		{
 			ClearFields();
 		}
@@ -63,6 +58,15 @@ namespace UIElements
 			if (passwordInput != null)
 			{
 				passwordInput.value = string.Empty;
+				passwordInput.isPasswordField = true;
+			}
+			if (passwordEyeButton != null)
+			{
+				passwordEyeButton.SetActive(false);
+			}
+			if (createButton != null)
+			{
+				createButton.SetEnabled(true);
 			}
 		}
 
@@ -80,45 +84,47 @@ namespace UIElements
 				{
 					return;
 				}
-				await CreateCoach(coachNameInput.text, emailInput.text, passwordInput.text);
+				await CreateCoach(coachNameInput.value.Trim(), emailInput.value.Trim(), passwordInput.value);
 			};
 		}
 
 		private bool AreFieldsValid()
 		{
-			if (coachNameInput.text.Length < 3 || coachNameInput.text.Length > 50)
+			string email = emailInput.value?.Trim() ?? string.Empty;
+			string password = passwordInput.value ?? string.Empty;
+
+			if (!Utils.ValidatePersonName(
+				coachNameInput.value,
+				3,
+				50,
+				"Р”РѕРІР¶РёРЅР° РџР†Р‘ С‚СЂРµРЅРµСЂР° РјР°С” Р±СѓС‚Рё РІС–Рґ 3 РґРѕ 50 СЃРёРјРІРѕР»С–РІ",
+				"Р†Рј'СЏ С‚СЂРµРЅРµСЂР° РІРІРµРґРµРЅРѕ РЅРµРєРѕСЂРµРєС‚РЅРѕ (Р»Р°С‚РёРЅРёС†СЏ С‚Р° С†РёС„СЂРё Р·Р°Р±РѕСЂРѕРЅРµРЅС–)",
+				pagesContainer))
 			{
-				pagesContainer.ShowError("Довжина ПІБ тренера має бути від 3 до 50 символів");
 				return false;
 			}
 
-			if (!Regex.IsMatch(coachNameInput.text, @"^[А-Яа-яІіЇїЄє '-]+$"))
+			if (email.Length < 3 || email.Length > 254)
 			{
-				pagesContainer.ShowError("Ім'я тренера введено некоректно");
+				pagesContainer.ShowError("Р”РѕРІР¶РёРЅР° e-mail РјР°С” Р±СѓС‚Рё РІС–Рґ 3 РґРѕ 254 СЃРёРјРІРѕР»С–РІ");
 				return false;
 			}
 
-			if (emailInput.text.Length < 3 || emailInput.text.Length > 254)
+			if (!Regex.IsMatch(email, @"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$"))
 			{
-				pagesContainer.ShowError("Довжина e-mail має бути від 3 до 254 символів");
+				pagesContainer.ShowError("E-mail РІРІРµРґРµРЅРѕ РЅРµРєРѕСЂРµРєС‚РЅРѕ");
 				return false;
 			}
 
-			if (!Regex.IsMatch(emailInput.text, @"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$"))
+			if (password.Length < 8 || password.Length > 64)
 			{
-				pagesContainer.ShowError("E-mail введений некоректно");
+				pagesContainer.ShowError("Р”РѕРІР¶РёРЅР° РїР°СЂРѕР»СЏ РјР°С” Р±СѓС‚Рё РІС–Рґ 8 РґРѕ 64 СЃРёРјРІРѕР»С–РІ");
 				return false;
 			}
 
-			if (passwordInput.text.Length < 8 || passwordInput.text.Length > 64)
+			if (!Regex.IsMatch(password, @"^(?=.*[A-Za-z])(?=.*\d)(?=.*[\W_]).{8,64}$"))
 			{
-				pagesContainer.ShowError("Довжина паролю має бути від 8 до 64 символів");
-				return false;
-			}
-
-			if (!Regex.IsMatch(passwordInput.text, @"^(?=.*[A-Za-z])(?=.*\d)(?=.*[\W_]).{8,64}$"))
-			{
-				pagesContainer.ShowError("Пароль повинен містити латинські літери, цифри і спецсимволи");
+				pagesContainer.ShowError("РџР°СЂРѕР»СЊ РїРѕРІРёРЅРµРЅ РјС–СЃС‚РёС‚Рё Р»Р°С‚РёРЅСЃСЊРєС– Р»С–С‚РµСЂРё, С†РёС„СЂРё С‚Р° СЃРїРµС†СЃРёРјРІРѕР»Рё");
 				return false;
 			}
 
@@ -129,42 +135,40 @@ namespace UIElements
 		{
 			string url = "https://localhost:7185/goalasso-football/coaches/create-coach";
 
-			Temp temp = new Temp() { name = name, email = email, password = password };
+			var payload = new
+			{
+				name,
+				email,
+				password
+			};
 
-			string serializedData = JsonConvert.SerializeObject(temp);
+			string serializedData = JsonConvert.SerializeObject(payload);
+			createButton.SetEnabled(false);
 
 			using (UnityWebRequest request = UnityWebRequest.Post(url, serializedData, "application/json"))
 			{
-				// Додаємо Bearer токен із PlayerPrefs
 				string token = PlayerPrefs.GetString("accessToken");
 				if (!string.IsNullOrEmpty(token))
 				{
 					request.SetRequestHeader("Authorization", "Bearer " + token);
 				}
 
-				UnityWebRequestAsyncOperation operation = request.SendWebRequest();
-
-				while (!operation.isDone)
-				{
-					await Task.Yield();
-				}
+				await request.SendWebRequest();
 
 				if (request.result != UnityWebRequest.Result.Success)
 				{
-					pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text) ? request.error : request.downloadHandler.text);
+					pagesContainer.ShowError(Utils.ExtractErrorMessage(request));
 				}
 				else
 				{
-					pagesContainer.ShowSuccess("Тренера створено успішно");
+					string successMsg = Utils.ExtractMessage(request.downloadHandler?.text, "РўСЂРµРЅРµСЂР° СЃС‚РІРѕСЂРµРЅРѕ СѓСЃРїС–С€РЅРѕ");
+					pagesContainer.ShowSuccess(successMsg);
+					ClearFields();
 				}
 			}
+
+			createButton.SetEnabled(true);
 		}
 
-		struct Temp
-		{
-			public string name;
-			public string email;
-			public string password;
-		}
 	}
 }

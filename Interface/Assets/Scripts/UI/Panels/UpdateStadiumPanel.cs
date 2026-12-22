@@ -1,6 +1,5 @@
 using DTO;
 using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -32,6 +31,7 @@ namespace UIElements
 
 			stadiumNameInput = this.Q<TextField>("StadiumNameField");
 			capacityInput = this.Q<IntegerField>("StadiumCapacityField");
+			Utils.ConfigureDigitsOnly(capacityInput);
 
 			saveButton = this.Q<Button>("SaveStadiumButton");
 			deleteButton = this.Q<Button>("DeleteStadiumButton");
@@ -43,7 +43,7 @@ namespace UIElements
 		public override async void InitializeEntity(int entityId)
 		{
 			_currentStadiumId = entityId;
-			ClearState();
+			ClearStateChildren();
 
 			await LoadCurrentStadiumData(entityId);
 		}
@@ -71,7 +71,7 @@ namespace UIElements
 			}
 			else
 			{
-				pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text) ? request.error : request.downloadHandler.text);
+				pagesContainer.ShowError(Utils.ExtractErrorMessage(request));
 			}
 		}
 
@@ -108,9 +108,14 @@ namespace UIElements
 				await request.SendWebRequest();
 
 				if (request.result != UnityWebRequest.Result.Success)
-					pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text) ? request.error : request.downloadHandler.text);
+				{
+					pagesContainer.ShowError(Utils.ExtractErrorMessage(request));
+				}
 				else
-					pagesContainer.ShowSuccess("Дані стадіону оновлено");
+				{
+					string successMsg = Utils.ExtractMessage(request.downloadHandler?.text, "Дані стадіону оновлено");
+					pagesContainer.ShowSuccess(successMsg);
+				}
 			}
 
 			saveButton.SetEnabled(true);
@@ -129,45 +134,25 @@ namespace UIElements
 
 				if (request.result != UnityWebRequest.Result.Success)
 				{
-					pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text) ? request.error : request.downloadHandler.text);
+					pagesContainer.ShowError(Utils.ExtractErrorMessage(request));
 					deleteButton.SetEnabled(true);
 				}
 				else
 				{
-					string successMsg = ExtractMessage(request.downloadHandler?.text, "Стадіон успішно видалено/деактивовано");
+					string responseText = request.downloadHandler?.text;
+					bool wasDeleted = Utils.WasEntityDeleted(responseText);
+					string successMsg = Utils.ExtractMessage(responseText, wasDeleted ? "Стадіон успішно видалено" : "Стадіон деактивовано");
 					pagesContainer.ShowSuccess(successMsg);
-					panelsContainer.GoBack(true);
+					panelsContainer.GoBackAfterDelete<UpdateStadiumPanel>(_currentStadiumId, wasDeleted);
 				}
 			}
 		}
 
-		private static string ExtractMessage(string responseText, string fallback)
-		{
-			if (string.IsNullOrWhiteSpace(responseText)) return fallback;
-			try
-			{
-				var obj = JObject.Parse(responseText);
-				string msg = (string)obj["message"];
-				return string.IsNullOrWhiteSpace(msg) ? fallback : msg;
-			}
-			catch
-			{
-				return responseText;
-			}
-		}
 
 		private bool AreFieldsValid()
 		{
-			string stadiumName = stadiumNameInput.value?.Trim() ?? string.Empty;
-
-			if (stadiumName.Length < 3 || stadiumName.Length > 50)
+			if (!Utils.ValidateStadiumName(stadiumNameInput.value, pagesContainer))
 			{
-				pagesContainer.ShowError("Довжина назви стадіону має бути від 3 до 50 символів");
-				return false;
-			}
-			if (!Regex.IsMatch(stadiumName, @"^[А-Яа-яІіЇїЄє0-9 '/-]+$"))
-			{
-				pagesContainer.ShowError("Назву стадіону введено некоректно");
 				return false;
 			}
 
@@ -180,7 +165,7 @@ namespace UIElements
 			return true;
 		}
 
-		public override void ClearState()
+		protected override void ClearStateChildren()
 		{
 			if (stadiumNameInput != null) stadiumNameInput.value = string.Empty;
 			if (capacityInput != null) capacityInput.value = 0;

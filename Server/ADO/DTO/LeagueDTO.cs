@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace ADO.DTO
@@ -15,11 +15,19 @@ namespace ADO.DTO
 
 		public DateOnly EndDate { get; set; }
 
+		public int? WinnerClubId { get; set; }
+
 		public string? Winner { get; set; }
 
 		public List<StandingDTO> Standings { get; set; } = new();
 
-		public List<MatchPreview>? MatchPreviews { get; set; }
+		public List<RoundMatchPreviewDTO> MatchPreviews { get; set; } = new List<RoundMatchPreviewDTO>();
+	}
+
+	public class RoundMatchPreviewDTO
+	{
+		public short Round { get; set; }
+		public List<MatchPreview> Matches { get; set; } = new List<MatchPreview>();
 	}
 
 	public class StandingDTO

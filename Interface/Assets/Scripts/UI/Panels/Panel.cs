@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+using System;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine.UIElements;
 
@@ -67,11 +68,68 @@ namespace UIElements
 			}
 		}
 
+		protected void HideAllSubPanels()
+		{
+			if (subPanels != null)
+			{
+				foreach (SubPanel subPanel in subPanels)
+				{
+					subPanel.Display(false);
+				}
+			}
+
+			currentSubPanel = null;
+		}
+
+		protected static bool IsTabVisible(Button tabButton)
+		{
+			return tabButton == null || tabButton.style.display != DisplayStyle.None;
+		}
+
+		protected bool HasVisibleActiveSubPanel =>
+			currentSubPanel != null && IsTabVisible(currentSubPanel.TabButton);
+
+		protected void SelectDefaultSubPanel(
+			bool allowEmptyVisibleFallback,
+			params (Button tabButton, bool hasContent, Action openAction)[] candidates)
+		{
+			if (candidates == null || candidates.Length == 0)
+			{
+				HideAllSubPanels();
+				return;
+			}
+
+			foreach (var (tabButton, hasContent, openAction) in candidates)
+			{
+				if (IsTabVisible(tabButton) && hasContent)
+				{
+					openAction?.Invoke();
+					return;
+				}
+			}
+
+			if (allowEmptyVisibleFallback)
+			{
+				foreach (var (tabButton, _, openAction) in candidates)
+				{
+					if (IsTabVisible(tabButton))
+					{
+						openAction?.Invoke();
+						return;
+					}
+				}
+			}
+
+			HideAllSubPanels();
+		}
+
 		protected void AssignTabButton(string buttonName)
 		{
 			NavPanel navPanel = this.panel.visualTree.Q<NavPanel>();
 			TabButton = navPanel.Q<Button>(buttonName);
 		}
+
+		public virtual void SetNavTabHighlight(bool isActive) { }
 
 		protected abstract void InitializeEvents();
 	}

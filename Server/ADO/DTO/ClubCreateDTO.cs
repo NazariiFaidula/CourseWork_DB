@@ -8,6 +8,6 @@
 
 		public int StadiumId { get; set; }
 
-		public string? LogoPhoto { get; set; }
+		public string LogoPhoto { get; set; } = null!;
 	}
 }

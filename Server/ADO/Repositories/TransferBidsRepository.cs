@@ -12,12 +12,6 @@ namespace ADO.Repositories
 			_context = context;
 		}
 
-		public async Task<TransferBid?> GetById(int transferBidId)
-		{
-			return await _context.TransferBids
-				.FirstOrDefaultAsync(tb => tb.TransferBidId == transferBidId);
-		}
-
 		public async Task<List<TransferBid>> GetByAuctionId(int transferAuctionId)
 		{
 			return await _context.TransferBids

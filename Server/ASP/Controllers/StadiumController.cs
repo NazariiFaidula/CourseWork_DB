@@ -1,6 +1,7 @@
 using ADO.DTO;
 using ADO.Helpers;
 using ADO.Repositories;
+using ASP.Utilities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -42,6 +43,12 @@ namespace ASP.Controllers
 				return Conflict("Назва, країна та місто стадіону не можуть бути порожніми");
 			}
 
+			string? nameError = InputValidationHelper.ValidateStadiumName(request.StadiumName);
+			if (nameError != null) return Conflict(nameError);
+
+			if (request.Capacity <= 0)
+				return Conflict("Місткість стадіону має бути більше 0");
+
 			try
 			{
 				var result = await _stadiumsRepository.CreateStadium(new StadiumCreateDTO
@@ -51,7 +58,8 @@ namespace ASP.Controllers
 					Country = request.Country.Trim(),
 					City = request.City.Trim(),
 				});
-				return result.ErrorMessage != null ? Conflict(result.ErrorMessage) : Ok(result.Entity);
+				if (result.ErrorMessage != null) return Conflict(result.ErrorMessage);
+				return Ok(new { message = "Стадіон успішно створено", stadiumId = result.Entity!.StadiumId });
 			}
 			catch (Exception ex)
 			{
@@ -68,6 +76,12 @@ namespace ASP.Controllers
 				return Conflict("Назва стадіону не може бути порожньою");
 			}
 
+			string? nameError = InputValidationHelper.ValidateStadiumName(request.Name);
+			if (nameError != null) return Conflict(nameError);
+
+			if (request.Capacity <= 0)
+				return Conflict("Місткість стадіону має бути більше 0");
+
 			try
 			{
 				var result = await _stadiumsRepository.UpdateStadium(id, new StadiumUpdateDTO
@@ -76,7 +90,8 @@ namespace ASP.Controllers
 					Name = request.Name.Trim(),
 					Capacity = request.Capacity
 				});
-				return result.ErrorMessage != null ? Conflict(result.ErrorMessage) : Ok(result.Entity);
+				if (result.ErrorMessage != null) return Conflict(result.ErrorMessage);
+				return Ok(new { message = "Дані стадіону успішно оновлено", stadiumId = result.Entity!.StadiumId });
 			}
 			catch (Exception ex)
 			{
@@ -98,17 +113,20 @@ namespace ASP.Controllers
 					return Conflict("Неможливо видалити: стадіон належить одному з активних клубів");
 				}
 
-				bool hasAnyMatches = await _matchesRepository.HasMatchesOnStadium(id);
-				if (!hasAnyMatches)
+				var reasons = new List<string>();
+				if (await _clubsRepository.HasAnyForStadium(id))
+					reasons.Add("стадіон закріплений за деактивованим клубом в історії");
+				if (await _matchesRepository.HasMatchesOnStadium(id))
+					reasons.Add("на стадіоні є матчі (заплановані або завершені)");
+
+				if (reasons.Count == 0)
 				{
 					await _stadiumsRepository.RemoveStadium(stadium);
-				}
-				else
-				{
-					await _stadiumsRepository.SoftDeleteStadium(stadium);
+					return Ok(new { deleted = true, message = "Стадіон успішно видалено" });
 				}
 
-				return Ok(new { message = "Стадіон успішно видалено/деактивовано" });
+				await _stadiumsRepository.SoftDeleteStadium(stadium);
+				return Ok(new { deleted = false, message = $"Стадіон деактивовано. Причина: {string.Join("; ", reasons)}" });
 			}
 			catch (Exception ex)
 			{
@@ -117,6 +135,7 @@ namespace ASP.Controllers
 		}
 
 		[HttpGet("full-info")]
+		[Authorize(Roles = "Admin")]
 		public async Task<IActionResult> GetFullStadiumById([FromQuery] int stadiumId)
 		{
 			var result = await _stadiumsRepository.GetFullStadiumById(stadiumId);

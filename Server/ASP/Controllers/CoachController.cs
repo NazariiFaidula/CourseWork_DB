@@ -2,8 +2,10 @@ using ADO.DTO;
 using ADO.Helpers;
 using ADO.Models;
 using ADO.Repositories;
+using ASP.Utilities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace ASP.Controllers
 {
@@ -15,17 +17,20 @@ namespace ASP.Controllers
 		private readonly CoachesRepository _coachesRepository;
 		private readonly AccountsRepository _accountsRepository;
 		private readonly ClubsRepository _clubsRepository;
+		private readonly MatchesRepository _matchesRepository;
 
 		public CoachController(
 			PostgresContext context,
 			CoachesRepository coachesRepository,
 			AccountsRepository accountsRepository,
-			ClubsRepository clubsRepository)
+			ClubsRepository clubsRepository,
+			MatchesRepository matchesRepository)
 		{
 			_context = context;
 			_coachesRepository = coachesRepository;
 			_accountsRepository = accountsRepository;
 			_clubsRepository = clubsRepository;
+			_matchesRepository = matchesRepository;
 		}
 
 		[HttpGet("previews")]
@@ -51,30 +56,8 @@ namespace ASP.Controllers
 			return Ok(result);
 		}
 
-		[HttpGet]
-		public async Task<IActionResult> GetCoachId([FromQuery] int coachId)
-		{
-			var coach = await _coachesRepository.GetById(coachId, activeOnly: true);
-			if (coach == null)
-			{
-				return NotFound("Тренера не знайдено");
-			}
-
-			var club = await _clubsRepository.GetByCoachId(coachId, activeOnly: true);
-
-			return Ok(new CoachInfoDTO
-			{
-				CoachId = coach.CoachId,
-				Name = coach.Name,
-				CurrentClub = club == null ? null : new ClubPreviewDTO
-				{
-					ClubId = club.ClubId,
-					ClubName = club.Name
-				}
-			});
-		}
-
 		[HttpGet("full-info")]
+		[Authorize(Roles = "Admin")]
 		public async Task<IActionResult> GetFullCoachById([FromQuery] int coachId)
 		{
 			var coach = await _coachesRepository.GetById(coachId, activeOnly: true);
@@ -106,6 +89,19 @@ namespace ASP.Controllers
 				return Conflict("Ім'я, Email та пароль тренера не можуть бути порожніми");
 			}
 
+			string? nameError = InputValidationHelper.ValidatePersonName(
+				request.Name,
+				"Ім'я тренера не може бути порожнім",
+				"Довжина ПІБ тренера має бути від 3 до 50 символів",
+				"Ім'я тренера введено некоректно (латиниця та цифри заборонені)");
+			if (nameError != null) return Conflict(nameError);
+
+			string? emailError = InputValidationHelper.ValidateEmail(request.Email);
+			if (emailError != null) return Conflict(emailError);
+
+			string? passwordError = InputValidationHelper.ValidatePassword(request.Password);
+			if (passwordError != null) return Conflict(passwordError);
+
 			await using var transaction = await _context.Database.BeginTransactionAsync();
 			try
 			{
@@ -124,7 +120,7 @@ namespace ASP.Controllers
 				}
 
 				await transaction.CommitAsync();
-				return Ok(coachResult.Entity);
+				return Ok(new { message = "Тренера успішно створено", coachId = coachResult.Entity!.CoachId });
 			}
 			catch (Exception ex)
 			{
@@ -137,9 +133,20 @@ namespace ASP.Controllers
 		[Authorize(Roles = "Admin")]
 		public async Task<IActionResult> UpdateCoach([FromQuery] int coachId, [FromBody] CoachUpdateRequest request)
 		{
-			if (string.IsNullOrWhiteSpace(request.Name))
+			string? nameError = InputValidationHelper.ValidatePersonName(
+				request.Name,
+				"Ім'я тренера не може бути порожнім",
+				"Довжина ПІБ тренера має бути від 3 до 50 символів",
+				"Ім'я тренера введено некоректно (латиниця та цифри заборонені)");
+			if (nameError != null) return Conflict(nameError);
+
+			string? emailError = InputValidationHelper.ValidateEmail(request.Email);
+			if (emailError != null) return Conflict(emailError);
+
+			if (!string.IsNullOrEmpty(request.Password))
 			{
-				return Conflict("Ім'я тренера не може бути порожнім");
+				string? passwordError = InputValidationHelper.ValidatePassword(request.Password);
+				if (passwordError != null) return Conflict(passwordError);
 			}
 
 			await using var transaction = await _context.Database.BeginTransactionAsync();
@@ -168,7 +175,7 @@ namespace ASP.Controllers
 				}
 
 				await transaction.CommitAsync();
-				return Ok(coach);
+				return Ok(new { message = "Дані тренера успішно оновлено", coachId = coach.CoachId });
 			}
 			catch (Exception ex)
 			{
@@ -191,7 +198,26 @@ namespace ASP.Controllers
 				var activeClub = await _clubsRepository.GetByCoachId(coachId, activeOnly: true);
 				if (activeClub != null)
 				{
-					return Conflict($"Неможливо деактивувати: тренер очолює клуб '{activeClub.Name}'");
+					return Conflict($"Неможливо видалити або деактивувати: тренер очолює клуб '{activeClub.Name}'");
+				}
+
+				var reasons = new List<string>();
+				if (await _clubsRepository.HasAnyForCoach(coachId))
+					reasons.Add("тренер прив'язаний до деактивованого клубу в історії");
+				if (await _matchesRepository.HasAnyMatchesForCoach(coachId))
+					reasons.Add("є матчі за участі тренера");
+
+				if (reasons.Count == 0)
+				{
+					int? accountId = coach.AccountId;
+					await _coachesRepository.RemoveCoach(coach);
+					if (accountId.HasValue)
+					{
+						await _accountsRepository.RemoveAccount(accountId.Value);
+					}
+
+					await transaction.CommitAsync();
+					return Ok(new { deleted = true, message = "Тренера успішно видалено" });
 				}
 
 				if (coach.AccountId.HasValue)
@@ -201,7 +227,7 @@ namespace ASP.Controllers
 
 				await _coachesRepository.SoftDeleteCoach(coach);
 				await transaction.CommitAsync();
-				return Ok(true);
+				return Ok(new { deleted = false, message = $"Тренера деактивовано. Причина: {string.Join("; ", reasons)}" });
 			}
 			catch (Exception ex)
 			{
@@ -211,8 +237,19 @@ namespace ASP.Controllers
 		}
 
 		[HttpGet("coach-info")]
+		[Authorize(Roles = "Admin,Coach")]
 		public async Task<IActionResult> GetCoachInfo([FromQuery] int accountId)
 		{
+			if (!User.IsInRole("Admin"))
+			{
+				string? email = User.FindFirstValue(ClaimTypes.Email) ?? User.FindFirstValue("email");
+				var account = string.IsNullOrWhiteSpace(email) ? null : await _accountsRepository.GetByEmail(email);
+				if (account == null || account.AccountId != accountId)
+				{
+					return StatusCode(403, "Доступ заборонено");
+				}
+			}
+
 			var coach = await _coachesRepository.GetByAccountId(accountId, activeOnly: true);
 			if (coach == null)
 			{
@@ -224,7 +261,8 @@ namespace ASP.Controllers
 			return Ok(new CoachStaticDTO
 			{
 				CoachId = coach.CoachId,
-				ClubId = club?.ClubId
+				ClubId = club?.ClubId,
+				ClubName = club?.Name
 			});
 		}
 	}

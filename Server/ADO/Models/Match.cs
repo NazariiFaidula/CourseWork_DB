@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace ADO.Models;
@@ -27,7 +27,7 @@ public partial class Match
 
 	public int StadiumId { get; set; }
 
-	public string RefereeFullName { get; set; } = null!;
+	public int RefereeId { get; set; }
 
 	public MatchStatus MatchStatus { get; set; } = MatchStatus.Scheduled;
 
@@ -44,6 +44,8 @@ public partial class Match
 	public virtual ICollection<MatchStatusHistory> StatusHistory { get; set; } = new List<MatchStatusHistory>();
 
 	public virtual ICollection<SquadPlayer> SquadPlayers { get; set; } = new List<SquadPlayer>();
+
+	public virtual Referee Referee { get; set; } = null!;
 
 	public virtual Stadium Stadium { get; set; } = null!;
 }

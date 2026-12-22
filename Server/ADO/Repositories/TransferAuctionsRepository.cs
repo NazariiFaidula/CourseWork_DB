@@ -18,11 +18,29 @@ namespace ADO.Repositories
 				.FirstOrDefaultAsync(ta => ta.TransferAuctionId == transferAuctionId);
 		}
 
-		public async Task<List<TransferAuction>> GetByWindowId(int transferWindowId, TransferAuctionStatus? status = null)
+		public async Task<List<TransferAuction>> GetByWindowId(
+			int transferWindowId,
+			TransferAuctionStatus? status = null,
+			int? sellerClubId = null,
+			int? bidderClubId = null)
 		{
-			return await _context.TransferAuctions
+			IQueryable<TransferAuction> query = _context.TransferAuctions
 				.AsNoTracking()
-				.Where(ta => ta.TransferWindowId == transferWindowId && (status == null || ta.Status == status))
+				.Where(ta => ta.TransferWindowId == transferWindowId && (status == null || ta.Status == status));
+
+			if (sellerClubId.HasValue)
+			{
+				query = query.Where(ta => ta.SellerClubId == sellerClubId.Value);
+			}
+
+			if (bidderClubId.HasValue)
+			{
+				query = query.Where(ta => _context.TransferBids.Any(tb =>
+					tb.TransferAuctionId == ta.TransferAuctionId &&
+					tb.BidderClubId == bidderClubId.Value));
+			}
+
+			return await query
 				.OrderByDescending(ta => ta.CreatedAt)
 				.ToListAsync();
 		}
@@ -47,13 +65,6 @@ namespace ADO.Repositories
 				(ta.Status == TransferAuctionStatus.Active ||
 				 ta.Status == TransferAuctionStatus.PendingApproval ||
 				 ta.Status == TransferAuctionStatus.Approved));
-		}
-
-		public async Task<bool> HasApprovedAuctionForPlayer(int playerId)
-		{
-			return await _context.TransferAuctions.AnyAsync(ta =>
-				ta.PlayerId == playerId &&
-				ta.Status == TransferAuctionStatus.Approved);
 		}
 
 		public async Task<bool> HasBlockingAuctionForClub(int clubId)

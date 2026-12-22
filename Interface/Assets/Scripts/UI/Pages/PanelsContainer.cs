@@ -13,12 +13,26 @@ namespace UIElements
 
 		protected override void InitializeStateChildren()
 		{
-			GoToPanel<MainPanel>();
+			GoToPanel<MainPanel>(resetBreadcrumbs: true);
 		}
 
-		public override void ClearState()
+		protected override void ClearStateChildren()
 		{
 
+		}
+
+		public void GoBackAfterDelete<TEntityPanel>(int entityId, bool wasDeleted) where TEntityPanel : EntityPanel
+		{
+			if (!wasDeleted)
+			{
+				GoBack(true);
+				return;
+			}
+
+			if (!GoBackSkippingEntity<TEntityPanel>(entityId, true))
+			{
+				GoToPanel<MainPanel>(resetBreadcrumbs: true);
+			}
 		}
 	}
 }

@@ -54,6 +54,9 @@ namespace UIElements
 
 		private int _currentPlayerId;
 
+		[UxmlAttribute]
+		public Texture2D defaultLogo;
+
 		protected override void InitializeOnce()
 		{
 			base.InitializeOnce();
@@ -72,6 +75,7 @@ namespace UIElements
 			countryResultList = this.Q<ListView>("CountryResultList");
 
 			marketValueField = this.Q<IntegerField>("MarketValueField");
+			Utils.ConfigureDigitsOnly(marketValueField);
 			contractEndDateButton = this.Q<Button>("ContractEndDateButton");
 			contractEndDateCalendar = this.Q<DatePicker>("ContractEndCalendar");
 
@@ -94,7 +98,7 @@ namespace UIElements
 		public override async void InitializeEntity(int entityId)
 		{
 			_currentPlayerId = entityId;
-			ClearState();
+			ClearStateChildren();
 
 			var clubs = await Utils.LoadPreviewData<ClubPreviewDTO>("clubs");
 			if (clubs != null) _allClubData = clubs;
@@ -114,6 +118,7 @@ namespace UIElements
 			if (!hasClub)
 			{
 				marketValueField.SetValueWithoutNotify(0);
+				contractEndDateCalendar.SetValueWithoutNotify(null);
 				contractEndDateCalendar.style.display = DisplayStyle.None;
 				isContractEndCalendarOpened = false;
 				var dateLabel = contractEndDateButton.Q<Label>();
@@ -165,14 +170,14 @@ namespace UIElements
 					contractEndDateButton.Q<Label>().text = defaultContract.ToString("dd.MM.yyyy");
 				}
 
-				if (!string.IsNullOrEmpty(data.Photo))
+				if (photoPreview != null)
 				{
-					await LoadImageToElement(data.Photo, photoPreview);
+					Utils.LoadImageAsync(photoPreview, data.Photo, defaultLogo);
 				}
 			}
 			else
 			{
-				pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text) ? request.error : request.downloadHandler.text);
+				pagesContainer.ShowError(Utils.ExtractErrorMessage(request));
 			}
 		}
 
@@ -258,7 +263,7 @@ namespace UIElements
 				await request.SendWebRequest();
 
 				if (request.result != UnityWebRequest.Result.Success)
-					pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text) ? request.error : request.downloadHandler.text);
+					pagesContainer.ShowError(Utils.ExtractErrorMessage(request));
 				else
 					pagesContainer.ShowSuccess("Гравця успішно оновлено");
 			}
@@ -279,13 +284,16 @@ namespace UIElements
 
 				if (request.result != UnityWebRequest.Result.Success)
 				{
-					pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text) ? request.error : request.downloadHandler.text);
+					pagesContainer.ShowError(Utils.ExtractErrorMessage(request));
 					deleteButton.SetEnabled(true);
 				}
 				else
 				{
-					pagesContainer.ShowSuccess("Гравця видалено");
-					panelsContainer.GoBack(true);
+					string responseText = request.downloadHandler?.text;
+					bool wasDeleted = Utils.WasEntityDeleted(responseText);
+					string successMsg = Utils.ExtractMessage(responseText, wasDeleted ? "Гравця успішно видалено" : "Гравця деактивовано");
+					pagesContainer.ShowSuccess(successMsg);
+					panelsContainer.GoBackAfterDelete<PlayerPanel>(_currentPlayerId, wasDeleted);
 				}
 			}
 		}
@@ -301,12 +309,16 @@ namespace UIElements
 				if (selected != null)
 				{
 					SetClubSelection(selected.ClubId, selected.ClubName);
-					if (!contractEndDateCalendar.value.HasValue)
+					if (!contractEndDateCalendar.value.HasValue || contractEndDateCalendar.value.Value.Date <= DateTime.Today)
 					{
 						DateTime defaultContract = DateTime.Today.AddYears(1);
 						contractEndDateCalendar.value = defaultContract;
 						contractEndDateCalendar.CurrentDate = defaultContract;
 						contractEndDateButton.Q<Label>().text = defaultContract.ToString("dd.MM.yyyy");
+					}
+					else
+					{
+						contractEndDateButton.Q<Label>().text = contractEndDateCalendar.value.Value.ToString("dd.MM.yyyy");
 					}
 					clubResultList.style.display = DisplayStyle.None;
 					clubResultList.ClearSelection();
@@ -363,17 +375,24 @@ namespace UIElements
 
 		private bool AreFieldsValid()
 		{
-			string fullName = fullNameField.value?.Trim() ?? string.Empty;
-			string shirtName = shirtNameField.value?.Trim() ?? string.Empty;
-
-			if (fullName.Length < 3 || fullName.Length > 50 || !Regex.IsMatch(fullName, @"^[А-Яа-яІіЇїЄєA-Za-z '-]+$"))
+			if (!Utils.ValidatePersonName(
+				fullNameField.value,
+				3,
+				50,
+				"Довжина ПІБ гравця має бути від 3 до 50 символів",
+				"ПІБ гравця введено некоректно (латиниця та цифри заборонені)",
+				pagesContainer))
 			{
-				pagesContainer.ShowError("ПІБ гравця має містити від 3 до 50 літер");
 				return false;
 			}
-			if (shirtName.Length < 2 || shirtName.Length > 30)
+			if (!Utils.ValidatePersonName(
+				shirtNameField.value,
+				2,
+				30,
+				"Довжина імені гравця на футболці має бути від 2 до 30 символів",
+				"Ім'я на футболці гравця введено некоректно (латиниця та цифри заборонені)",
+				pagesContainer))
 			{
-				pagesContainer.ShowError("Довжина імені на футболці від 2 до 30 символів");
 				return false;
 			}
 			if (positionDropdown.index <= 0)
@@ -400,23 +419,32 @@ namespace UIElements
 				}
 			}
 
+			if (selectedImageBytes != null && selectedImageBytes.Length > Utils.MAX_IMAGE_SIZE)
+			{
+				pagesContainer.ShowError("Файл занадто великий! Максимальний розмір – 2 МБ");
+				return false;
+			}
+
 			return true;
 		}
 
 		private void OpenFileBrowser()
 		{
-			FileBrowser.SetFilters(true, new FileBrowser.Filter("Images", ".png", ".jpg", ".jpeg"));
+			FileBrowser.SetFilters(true, new FileBrowser.Filter("PNG Images", ".png"));
 			FileBrowser.SetDefaultFilter(".png");
 
 			FileBrowser.ShowLoadDialog((paths) =>
 			{
-				selectedImagePath = paths[0];
-				selectedImageBytes = File.ReadAllBytes(selectedImagePath);
+				if (paths == null || paths.Length == 0) return;
 
-				Texture2D tex = new Texture2D(2, 2);
-				if (tex.LoadImage(selectedImageBytes))
+				if (Utils.TryLoadPngImage(paths[0], pagesContainer, out byte[] bytes, out Texture2D tex))
 				{
-					photoPreview.image = tex;
+					selectedImagePath = paths[0];
+					selectedImageBytes = bytes;
+					if (photoPreview != null)
+					{
+						photoPreview.image = tex;
+					}
 				}
 			}, null, FileBrowser.PickMode.Files, false, null, null, "Виберіть фото гравця", "Завантажити");
 		}
@@ -429,7 +457,7 @@ namespace UIElements
 				element.image = DownloadHandlerTexture.GetContent(req);
 		}
 
-		public override void ClearState()
+		protected override void ClearStateChildren()
 		{
 			selectedImageBytes = null;
 			selectedImagePath = null;
@@ -456,6 +484,7 @@ namespace UIElements
 			}
 			if (contractEndDateCalendar != null)
 			{
+				contractEndDateCalendar.SetValueWithoutNotify(null);
 				contractEndDateCalendar.style.display = DisplayStyle.None;
 			}
 			if (deleteButton != null) deleteButton.SetEnabled(true);

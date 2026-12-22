@@ -77,18 +77,21 @@ namespace UIElements
 
 		private Button exportButton;
 		private VisualElement analyticsContainer;
+		private Label titleLabel;
 
 		private PagesContainer pagesContainer;
 
-		private DateTime _currentStartDate = new DateTime(2026, 1, 1);
-		private DateTime _currentEndDate = new DateTime(2026, 1, 31);
+		private DateTime _currentStartDate = DateTime.Today.AddMonths(-1);
+		private DateTime _currentEndDate = DateTime.Today;
 		private ClubAnalyticsDTO _currentAnalytics;
 		private int _currentClubId;
+		private int _loadVersion;
 
 		protected override void InitializeOnce()
 		{
 			base.InitializeOnce();
 
+			titleLabel = this.Q<Label>("TitleLabel");
 			exportButton = this.Q<Button>("ExportButton");
 			pagesContainer = this.panel.visualTree.Q<PagesContainer>();
 
@@ -118,8 +121,9 @@ namespace UIElements
 			UpdateDateLabels();
 		}
 
-		public override void ClearState()
+		protected override void ClearStateChildren()
 		{
+			_loadVersion++;
 			analyticsContainer?.Display(false);
 			exportButton?.Display(false);
 
@@ -129,6 +133,11 @@ namespace UIElements
 			_currentAnalytics = null;
 			fieldPlayersRows?.Clear();
 			goalkeepersRows?.Clear();
+
+			if (titleLabel != null)
+			{
+				titleLabel.text = "Аналітика клубу";
+			}
 
 			if (totalGoalsLabel != null)
 			{
@@ -143,8 +152,65 @@ namespace UIElements
 		protected override void InitializeStateChildren()
 		{
 			_currentClubId = Utils.CoachStaticDTO?.ClubId ?? 0;
-			ClearState();
+			ClearStateChildren();
+
+			_currentStartDate = DateTime.Today.AddMonths(-1);
+			_currentEndDate = DateTime.Today;
+			if (startDatePicker != null)
+			{
+				startDatePicker.CurrentDate = _currentStartDate;
+				startDatePicker.value = _currentStartDate;
+			}
+			if (endDatePicker != null)
+			{
+				endDatePicker.CurrentDate = _currentEndDate;
+				endDatePicker.value = _currentEndDate;
+			}
+
 			UpdateDateLabels();
+			UpdateClubTitleAsync(_loadVersion);
+		}
+
+		private async void UpdateClubTitleAsync(int version)
+		{
+			if (titleLabel == null) return;
+
+			string cachedName = Utils.CoachStaticDTO?.ClubName;
+			if (!string.IsNullOrWhiteSpace(cachedName))
+			{
+				titleLabel.text = $"Аналітика клубу \"{cachedName}\"";
+				return;
+			}
+
+			if (_currentClubId <= 0)
+			{
+				titleLabel.text = "Аналітика клубу";
+				return;
+			}
+
+			string url = $"https://localhost:7185/goalasso-football/clubs?clubId={_currentClubId}";
+			using (UnityWebRequest request = UnityWebRequest.Get(url))
+			{
+				Utils.AttachBearerToken(request);
+
+				var operation = request.SendWebRequest();
+				while (!operation.isDone) await Task.Yield();
+
+				if (version != _loadVersion || request.result != UnityWebRequest.Result.Success)
+				{
+					return;
+				}
+
+				ClubDTO club = JsonConvert.DeserializeObject<ClubDTO>(request.downloadHandler.text);
+				if (club != null && !string.IsNullOrWhiteSpace(club.ClubName))
+				{
+					if (Utils.CoachStaticDTO != null)
+					{
+						Utils.CoachStaticDTO.ClubName = club.ClubName;
+					}
+					titleLabel.text = $"Аналітика клубу \"{club.ClubName}\"";
+				}
+			}
 		}
 
 		protected override void InitializeEvents()
@@ -233,7 +299,7 @@ namespace UIElements
 				}
 				else
 				{
-					pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text) ? request.error : request.downloadHandler.text);
+					pagesContainer.ShowError(Utils.ExtractErrorMessage(request));
 				}
 			}
 
@@ -277,6 +343,7 @@ namespace UIElements
 				var row = CreateRowContainer();
 				row.Add(CreateCell(gk.FullName, 3, TextAnchor.MiddleLeft));
 				row.Add(CreateCell(gk.MatchesPlayed.ToString(), 1));
+				row.Add(CreateCell(gk.TotalMinutes.ToString(), 1));
 				row.Add(CreateCell(gk.GoalsConceded.ToString(), 1));
 				row.Add(CreateCell(gk.CleanSheets.ToString(), 1));
 				goalkeepersRows.Add(row);
@@ -293,12 +360,7 @@ namespace UIElements
 		private VisualElement CreateRowContainer()
 		{
 			var row = new VisualElement();
-			row.style.flexDirection = FlexDirection.Row;
-			row.style.paddingTop = 10;
-			row.style.paddingBottom = 10;
-			row.style.paddingLeft = 10;
-			row.style.paddingRight = 10;
-			row.style.borderBottomWidth = 1;
+			row.AddToClassList("table-row");
 			row.style.borderBottomColor = new StyleColor(new Color(1f, 1f, 1f, 0.05f));
 			return row;
 		}
@@ -309,7 +371,10 @@ namespace UIElements
 			label.AddToClassList("white");
 			label.style.flexGrow = flexWeight;
 			label.style.flexShrink = 1;
-			label.style.width = new StyleLength(StyleKeyword.Auto);
+			label.style.flexBasis = 0;
+			label.style.overflow = Overflow.Hidden;
+			label.style.textOverflow = TextOverflow.Ellipsis;
+			label.style.whiteSpace = WhiteSpace.NoWrap;
 			label.style.unityTextAlign = align;
 			return label;
 		}
@@ -339,11 +404,11 @@ namespace UIElements
 				sb.AppendLine();
 
 				sb.AppendLine("ВОРОТАРІ");
-				sb.AppendLine("Воротар,Матчі,Пропущені Голи,Сухі Матчі");
+				sb.AppendLine("Воротар,Матчі,Хвилини,Пропущені Голи,Сухі Матчі");
 				foreach (var gk in _currentAnalytics.GoalkeeperStatistics)
 				{
 					string safeName = gk.FullName.Contains(",") ? $"\"{gk.FullName}\"" : gk.FullName;
-					sb.AppendLine($"{safeName},{gk.MatchesPlayed},{gk.GoalsConceded},{gk.CleanSheets}");
+					sb.AppendLine($"{safeName},{gk.MatchesPlayed},{gk.TotalMinutes},{gk.GoalsConceded},{gk.CleanSheets}");
 				}
 				sb.AppendLine();
 

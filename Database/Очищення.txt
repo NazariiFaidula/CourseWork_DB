@@ -1,14 +1,22 @@
-TRUNCATE
+TRUNCATE TABLE
 	Accounts,
 	Cards,
 	Clubs,
 	Coaches,
 	Goals,
+	LeagueClubs,
 	Leagues,
 	Matches,
+	MatchStatusHistory,
 	Players,
+	Referees,
 	SquadPlayers,
+	SquadPlayerStatusHistory,
 	Stadiums,
-	Standings,
-	Substitutions
+	Substitutions,
+	TransferAuctions,
+	TransferAuctionStatusHistory,
+	TransferBids,
+	TransferHistory,
+	TransferWindows
 RESTART IDENTITY CASCADE;

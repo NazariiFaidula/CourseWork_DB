@@ -10,7 +10,7 @@ namespace ADO.Repositories
 	{
 		private readonly PostgresContext _context;
 		private readonly Random _random;
-		private readonly string _logFilePath;
+		//private readonly string _logFilePath;
 		private const string START_SALT = "сіль";
 		private const string END_SALT = "сіль";
 		private const string DEFAULT_PASSWORD = "1234Qwerty!";
@@ -77,7 +77,18 @@ namespace ADO.Repositories
 		{
 			_context = context;
 			_random = new Random(2026);
-			_logFilePath = Path.Combine(Directory.GetCurrentDirectory(), "Generation", $"GenerationLog_{DateTime.Now:yyyyMMdd_HHmmss}.txt");
+			//_logFilePath = Path.Combine(Directory.GetCurrentDirectory(), "Generation", $"GenerationLog_{DateTime.Now:yyyyMMdd_HHmmss}.txt");
+		}
+
+		private string GenerateSeededHex(int length)
+		{
+			const string hexChars = "0123456789abcdef";
+			var chars = new char[length];
+			for (int i = 0; i < length; i++)
+			{
+				chars[i] = hexChars[_random.Next(hexChars.Length)];
+			}
+			return new string(chars);
 		}
 
 		public string HashPassword(string password)
@@ -92,10 +103,21 @@ namespace ADO.Repositories
 			}
 		}
 
+		private static string NextFakeLogo(HashSet<string> usedLogos, ref int counter)
+		{
+			string fileName;
+			do
+			{
+				fileName = $"fake{counter++}.png";
+			}
+			while (!usedLogos.Add(fileName));
+			return fileName;
+		}
+
 		public async Task GenerateDataAsync(string jsonFilePath)
 		{
-			Directory.CreateDirectory(Path.GetDirectoryName(_logFilePath)!);
-			await File.WriteAllTextAsync(_logFilePath, "--- Початок транзакційної генерації ---\n");
+			//Directory.CreateDirectory(Path.GetDirectoryName(_logFilePath)!);
+			//await File.WriteAllTextAsync(_logFilePath, "--- Початок транзакційної генерації ---\n");
 
 			using var transaction = await _context.Database.BeginTransactionAsync();
 			try
@@ -110,14 +132,41 @@ namespace ADO.Repositories
 					StringComparer.OrdinalIgnoreCase
 				);
 
-				await LoadJsonDataAsync(jsonFilePath, existingEmails, existingStadiums);
-				await GenerateMissingBaseEntitiesAsync(100, existingEmails, existingStadiums);
+				var existingClubLogos = new HashSet<string>(
+					await _context.Clubs.Select(c => c.LogoPhoto).ToListAsync(),
+					StringComparer.OrdinalIgnoreCase
+				);
+
+				var existingLeagueLogos = new HashSet<string>(
+					await _context.Leagues.Select(l => l.LogoPhoto).ToListAsync(),
+					StringComparer.OrdinalIgnoreCase
+				);
+
+				int clubFakeLogoCounter = 1;
+				clubFakeLogoCounter = await LoadJsonDataAsync(jsonFilePath, existingEmails, existingStadiums, existingClubLogos, clubFakeLogoCounter);
+				clubFakeLogoCounter = await GenerateMissingBaseEntitiesAsync(100, existingEmails, existingStadiums, existingClubLogos, clubFakeLogoCounter);
+				var referees = await GenerateRefereesAsync(45);
+
+				var existingMatchRefDates = await _context.Matches
+					.Select(m => new { m.RefereeId, m.PlannedDate })
+					.ToListAsync();
+				var refereeSchedule = referees.ToDictionary(r => r.RefereeId, _ => new List<DateTime>());
+				foreach (var item in existingMatchRefDates)
+				{
+					if (!refereeSchedule.TryGetValue(item.RefereeId, out var dates))
+					{
+						dates = new List<DateTime>();
+						refereeSchedule[item.RefereeId] = dates;
+					}
+					dates.Add(item.PlannedDate.Date);
+				}
 
 				var clubs = await _context.Clubs.ToListAsync();
 				await GeneratePlayersForClubsAsync(clubs);
 
-				var leagues = await GenerateLeaguesAsync();
+				var leagues = await GenerateLeaguesAsync(existingLeagueLogos);
 				int clubsPerLeague = 12;
+				Match? demoIncompleteSquadMatch = null;
 
 				for (int i = 0; i < leagues.Count; i++)
 				{
@@ -133,27 +182,73 @@ namespace ADO.Repositories
 						});
 					}
 
-					if (leagues[i].DateEnd < DateOnly.FromDateTime(DateTime.UtcNow))
-					{
-						leagues[i].WinnerClubId = leagueClubs[0].ClubId;
-					}
-
 					await _context.SaveChangesAsync();
 
-					await GenerateRoundRobinScheduleAsync(leagues[i], leagueClubs);
+					var demoMatch = await GenerateRoundRobinScheduleAsync(
+						leagues[i],
+						leagueClubs,
+						referees,
+						refereeSchedule,
+						allowDemoMatch: demoIncompleteSquadMatch == null);
+					if (demoMatch != null)
+					{
+						demoIncompleteSquadMatch = demoMatch;
+					}
+
+					if (leagues[i].DateEnd < DateOnly.FromDateTime(DateTime.UtcNow))
+					{
+						var finishedLeagueMatches = await _context.Matches
+							.Where(m => m.LeagueId == leagues[i].LeagueId && m.MatchStatus == MatchStatus.Finished)
+							.ToListAsync();
+
+						leagues[i].WinnerClubId = DetermineWinnerClubId(finishedLeagueMatches);
+						await _context.SaveChangesAsync();
+					}
 				}
 
 				var allMatches = await _context.Matches.ToListAsync();
 				var now = DateTime.UtcNow;
 
+				var historicalTransfers = await GenerateClosedTransferWindowAsync(clubs, now);
+				var allActivePlayers = await _context.Players
+					.Where(p => p.DeletedAt == null && p.ClubId != null)
+					.ToListAsync();
+
+				Match? previousAwayClubMatch = null;
+				if (demoIncompleteSquadMatch != null)
+				{
+					previousAwayClubMatch = allMatches
+						.Where(m => m.MatchId != demoIncompleteSquadMatch.MatchId &&
+									m.MatchStatus == MatchStatus.Finished &&
+									m.PlannedDate < demoIncompleteSquadMatch.PlannedDate &&
+									(m.HomeClubId == demoIncompleteSquadMatch.AwayClubId || m.AwayClubId == demoIncompleteSquadMatch.AwayClubId))
+						.OrderByDescending(m => m.PlannedDate)
+						.FirstOrDefault();
+				}
+
+				int? suspendedAwayPlayerId = null;
+
 				foreach (var match in allMatches)
 				{
+					if (demoIncompleteSquadMatch != null && match.MatchId == demoIncompleteSquadMatch.MatchId)
+					{
+						continue;
+					}
+
 					if (match.MatchStatus == MatchStatus.Finished ||
 						match.MatchStatus == MatchStatus.FirstHalf ||
 						match.MatchStatus == MatchStatus.HalfTime ||
 						match.MatchStatus == MatchStatus.SecondHalf)
 					{
-						await GenerateMatchDetailsAsync(match, now);
+						int? forcedRedCardClubId = (previousAwayClubMatch != null && match.MatchId == previousAwayClubMatch.MatchId)
+							? demoIncompleteSquadMatch!.AwayClubId
+							: null;
+
+						var redCardedPlayerId = await GenerateMatchDetailsAsync(match, now, allActivePlayers, historicalTransfers, forcedRedCardClubId);
+						if (redCardedPlayerId.HasValue)
+						{
+							suspendedAwayPlayerId = redCardedPlayerId;
+						}
 					}
 					else if (match.MatchStatus == MatchStatus.Scheduled && match.PlannedDate <= now.AddDays(10))
 					{
@@ -161,59 +256,74 @@ namespace ADO.Repositories
 					}
 				}
 
-				await GenerateTransferWindowsAsync(clubs, now);
+				if (demoIncompleteSquadMatch != null)
+				{
+					await GenerateIncompleteAwaySquadAsync(demoIncompleteSquadMatch, suspendedAwayPlayerId);
+				}
+
+				await GenerateOpenTransferWindowAsync(clubs, now, suspendedAwayPlayerId);
+
+				await GenerateFreeAgentsAndTransfersAsync(
+					now,
+					demoIncompleteSquadMatch?.HomeClubId,
+					demoIncompleteSquadMatch?.AwayClubId,
+					suspendedAwayPlayerId);
 
 				await _context.SaveChangesAsync();
 				await transaction.CommitAsync();
-				await File.AppendAllTextAsync(_logFilePath, "--- Генерація успішно завершена ---\n");
+				//await File.AppendAllTextAsync(_logFilePath, "--- Генерація успішно завершена ---\n");
 			}
 			catch (Exception ex)
 			{
 				await transaction.RollbackAsync();
-				await File.AppendAllTextAsync(_logFilePath, $"!!! КРИТИЧНА ПОМИЛКА: {ex.Message}. Транзакцію відкочено.\n");
+				//await File.AppendAllTextAsync(_logFilePath, $"!!! КРИТИЧНА ПОМИЛКА: {ex.Message}. Транзакцію відкочено.\n");
 				throw;
 			}
 		}
 
-		private async Task<List<League>> GenerateLeaguesAsync()
+		private async Task<List<League>> GenerateLeaguesAsync(HashSet<string> existingLeagueLogos)
 		{
 			var now = DateTime.UtcNow;
 			var today = DateOnly.FromDateTime(now);
 			var leagues = new List<League>();
+			int leagueFakeLogoCounter = 1;
 
 			var finishedStart = today.AddMonths(-10);
 			leagues.Add(new League
 			{
-				Name = $"Україна Прем'єр-Ліга {finishedStart.Year}/{finishedStart.AddMonths(8).Year}",
+				Name = "Україна Прем'єр-Ліга",
 				DateStart = finishedStart,
 				DateEnd = finishedStart.AddMonths(8),
-				LogoPhoto = null
+				LogoPhoto = NextFakeLogo(existingLeagueLogos, ref leagueFakeLogoCounter)
 			});
+
+			const int totalRoundsFor12Clubs = 22;
+			const int daysBetweenRounds = 7;
+			int[] staggerDays = { 0, 0, 1 };
 
 			for (int i = 0; i < 3; i++)
 			{
-				int daysBetweenRounds = 11;
-				int liveRoundIndex = 10 + i;
-				var activeStart = today.AddDays(-(liveRoundIndex * daysBetweenRounds));
-				var activeEnd = activeStart.AddDays(22 * daysBetweenRounds + 14);
+				int currentRoundIndex = 10 + i;
+				var activeStart = today.AddDays(-(currentRoundIndex * daysBetweenRounds) + staggerDays[i]);
+				var activeEnd = activeStart.AddDays((totalRoundsFor12Clubs - 1) * daysBetweenRounds + 7);
 				string country = CountryCities.Keys.ElementAt(i + 1);
 
 				leagues.Add(new League
 				{
-					Name = $"{country} Ліга {activeStart.Year}/{activeEnd.Year}",
+					Name = $"{country} Ліга",
 					DateStart = activeStart,
 					DateEnd = activeEnd,
-					LogoPhoto = null
+					LogoPhoto = NextFakeLogo(existingLeagueLogos, ref leagueFakeLogoCounter)
 				});
 			}
 
-			var upcomingStart = today.AddDays(21);
+			var upcomingStart = today.AddDays(7);
 			leagues.Add(new League
 			{
-				Name = $"Польща Екстракласа {upcomingStart.Year}/{upcomingStart.AddMonths(8).Year}",
+				Name = "Польща Екстракласа",
 				DateStart = upcomingStart,
-				DateEnd = upcomingStart.AddMonths(8),
-				LogoPhoto = null
+				DateEnd = upcomingStart.AddDays((totalRoundsFor12Clubs - 1) * daysBetweenRounds + 7),
+				LogoPhoto = NextFakeLogo(existingLeagueLogos, ref leagueFakeLogoCounter)
 			});
 
 			_context.Leagues.AddRange(leagues);
@@ -221,9 +331,60 @@ namespace ADO.Repositories
 			return leagues;
 		}
 
-		private async Task GenerateRoundRobinScheduleAsync(League league, List<Club> clubs)
+		private static int? DetermineWinnerClubId(IEnumerable<Match> finishedMatches)
+		{
+			var stats = new Dictionary<int, (int Points, int Scored, int Conceded)>();
+
+			void Ensure(int clubId)
+			{
+				if (!stats.ContainsKey(clubId))
+				{
+					stats[clubId] = (0, 0, 0);
+				}
+			}
+
+			foreach (var m in finishedMatches)
+			{
+				if (m.MatchStatus != MatchStatus.Finished || !m.HomeGoalsCount.HasValue || !m.AwayGoalsCount.HasValue)
+					continue;
+
+				int hg = m.HomeGoalsCount.Value;
+				int ag = m.AwayGoalsCount.Value;
+				Ensure(m.HomeClubId);
+				Ensure(m.AwayClubId);
+
+				var home = stats[m.HomeClubId];
+				var away = stats[m.AwayClubId];
+
+				int homePts = hg > ag ? 3 : (hg == ag ? 1 : 0);
+				int awayPts = ag > hg ? 3 : (ag == hg ? 1 : 0);
+
+				stats[m.HomeClubId] = (home.Points + homePts, home.Scored + hg, home.Conceded + ag);
+				stats[m.AwayClubId] = (away.Points + awayPts, away.Scored + ag, away.Conceded + hg);
+			}
+
+			if (stats.Count == 0) return null;
+
+			return stats
+				.OrderByDescending(kv => kv.Value.Points)
+				.ThenByDescending(kv => kv.Value.Scored - kv.Value.Conceded)
+				.ThenByDescending(kv => kv.Value.Scored)
+				.ThenBy(kv => kv.Key)
+				.First()
+				.Key;
+		}
+
+		private async Task<Match?> GenerateRoundRobinScheduleAsync(
+			League league,
+			List<Club> clubs,
+			List<Referee> referees,
+			Dictionary<int, List<DateTime>> refereeSchedule,
+			bool allowDemoMatch)
 		{
 			var now = DateTime.UtcNow;
+			var baseSlot = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute >= 30 ? 30 : 0, 0, DateTimeKind.Utc);
+			Match? demoMatch = null;
+
 			int n = clubs.Count;
 			if (n % 2 != 0) n--;
 
@@ -233,9 +394,9 @@ namespace ADO.Repositories
 			int totalRounds = singleLegRounds * 2;
 
 			DateTime seasonStart = league.DateStart.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-			DateTime seasonEnd = league.DateEnd.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-			double totalSeasonDays = Math.Max(totalRounds * 7, (seasonEnd - seasonStart).TotalDays);
-			double daysPerRound = totalSeasonDays / totalRounds;
+			DateTime lastRoundDate = league.DateEnd.AddDays(-7).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+			double totalSeasonSpanDays = Math.Max((totalRounds - 1) * 7, (lastRoundDate - seasonStart).TotalDays);
+			double daysPerRound = totalRounds > 1 ? totalSeasonSpanDays / (totalRounds - 1) : 0;
 
 			var rotation = workingClubs.Skip(1).ToList();
 
@@ -276,33 +437,67 @@ namespace ADO.Repositories
 					{
 						kickoffTime = mIdx switch
 						{
-							0 => now.AddMinutes(-22),
-							1 => now.AddMinutes(-52),
-							2 => now.AddMinutes(-74),
-							3 => now.AddHours(-3),
-							_ => now.AddHours(2 + (mIdx - 4))
+							0 => baseSlot,
+							1 => baseSlot.AddMinutes(-30),
+							2 => baseSlot.AddMinutes(-60),
+							3 => baseSlot.AddMinutes(-90),
+							4 => baseSlot.AddMinutes(-180),
+							_ => baseSlot.AddMinutes(90 + (mIdx - 5) * 30)
 						};
 						kickoffTime = DateTime.SpecifyKind(kickoffTime, DateTimeKind.Utc);
 					}
 					else
 					{
 						int dayOffset = mIdx < halfSize / 2 ? 0 : 1;
-						int hour = 13 + ((mIdx % 3) * 2);
-						kickoffTime = DateTime.SpecifyKind(
-							new DateTime(roundDate.Year, roundDate.Month, roundDate.Day, hour, 0, 0).AddDays(dayOffset),
-							DateTimeKind.Utc);
+						int hour = 13 + ((mIdx % 4) * 2);
+						int minute = (mIdx % 2) * 30;
+						kickoffTime = new DateTime(roundDate.Year, roundDate.Month, roundDate.Day, hour, minute, 0, DateTimeKind.Utc)
+							.AddDays(dayOffset);
 					}
 
-					var match = CreateMatchObject(league, home, away, kickoffTime, (short)(round + 1), now);
+					bool isDemoMatch = allowDemoMatch && demoMatch == null && isTodayRound && mIdx == 0;
+					var match = CreateMatchObject(league, home, away, kickoffTime, (short)(round + 1), mIdx, now, referees, refereeSchedule, forceScheduled: isDemoMatch);
 					_context.Matches.Add(match);
+
+					if (isDemoMatch)
+					{
+						demoMatch = match;
+					}
 				}
 			}
 
 			await _context.SaveChangesAsync();
+			return demoMatch;
 		}
 
-		private Match CreateMatchObject(League league, Club home, Club away, DateTime date, short round, DateTime now)
+		private Match CreateMatchObject(
+			League league,
+			Club home,
+			Club away,
+			DateTime date,
+			short round,
+			int matchIndexInRound,
+			DateTime now,
+			List<Referee> referees,
+			Dictionary<int, List<DateTime>> refereeSchedule,
+			bool forceScheduled = false)
 		{
+			var eligibleReferees = referees
+				.Where(r => !refereeSchedule.TryGetValue(r.RefereeId, out var dates) ||
+							!dates.Any(d => Math.Abs((d - date.Date).Days) <= 5))
+				.ToList();
+
+			var chosenReferee = eligibleReferees.Count > 0
+				? eligibleReferees[_random.Next(eligibleReferees.Count)]
+				: referees[_random.Next(referees.Count)];
+
+			if (!refereeSchedule.TryGetValue(chosenReferee.RefereeId, out var assignedDates))
+			{
+				assignedDates = new List<DateTime>();
+				refereeSchedule[chosenReferee.RefereeId] = assignedDates;
+			}
+			assignedDates.Add(date.Date);
+
 			var match = new Match
 			{
 				LeagueId = league.LeagueId,
@@ -311,9 +506,9 @@ namespace ADO.Repositories
 				AwayClubId = away.ClubId,
 				AwayCoachId = away.CoachId,
 				StadiumId = home.StadiumId,
+				RefereeId = chosenReferee.RefereeId,
 				PlannedDate = date,
-				Round = round,
-				RefereeFullName = $"{_firstNames[_random.Next(_firstNames.Length)]} {_lastNames[_random.Next(_lastNames.Length)]}"
+				Round = round
 			};
 
 			match.StatusHistory.Add(new MatchStatusHistory
@@ -322,7 +517,7 @@ namespace ADO.Repositories
 				ChangedAt = date.AddDays(-7)
 			});
 
-			if (date < now)
+			if (!forceScheduled && date <= now)
 			{
 				double minutesPassed = (now - date).TotalMinutes;
 
@@ -340,8 +535,8 @@ namespace ADO.Repositories
 				else if (minutesPassed >= 60)
 				{
 					match.MatchStatus = MatchStatus.SecondHalf;
-					match.HomeGoalsCount = _random.Next(0, 4);
-					match.AwayGoalsCount = _random.Next(0, 4);
+					match.HomeGoalsCount = _random.Next(1, 4);
+					match.AwayGoalsCount = _random.Next(0, 3);
 
 					match.StatusHistory.Add(new MatchStatusHistory { MatchStatus = MatchStatus.FirstHalf, ChangedAt = date });
 					match.StatusHistory.Add(new MatchStatusHistory { MatchStatus = MatchStatus.HalfTime, ChangedAt = date.AddMinutes(45) });
@@ -350,8 +545,9 @@ namespace ADO.Repositories
 				else if (minutesPassed >= 45)
 				{
 					match.MatchStatus = MatchStatus.HalfTime;
-					match.HomeGoalsCount = _random.Next(0, 3);
-					match.AwayGoalsCount = _random.Next(0, 3);
+					bool hasEvents = matchIndexInRound % 2 == 1;
+					match.HomeGoalsCount = hasEvents ? _random.Next(1, 3) : 0;
+					match.AwayGoalsCount = hasEvents ? _random.Next(0, 2) : 0;
 
 					match.StatusHistory.Add(new MatchStatusHistory { MatchStatus = MatchStatus.FirstHalf, ChangedAt = date });
 					match.StatusHistory.Add(new MatchStatusHistory { MatchStatus = MatchStatus.HalfTime, ChangedAt = date.AddMinutes(45) });
@@ -359,8 +555,9 @@ namespace ADO.Repositories
 				else
 				{
 					match.MatchStatus = MatchStatus.FirstHalf;
-					match.HomeGoalsCount = _random.Next(0, 2);
-					match.AwayGoalsCount = _random.Next(0, 2);
+					bool hasEvents = matchIndexInRound > 0;
+					match.HomeGoalsCount = hasEvents ? _random.Next(1, 3) : 0;
+					match.AwayGoalsCount = hasEvents ? _random.Next(0, 2) : 0;
 
 					match.StatusHistory.Add(new MatchStatusHistory { MatchStatus = MatchStatus.FirstHalf, ChangedAt = date });
 				}
@@ -373,6 +570,35 @@ namespace ADO.Repositories
 			}
 
 			return match;
+		}
+
+		private async Task GenerateIncompleteAwaySquadAsync(Match match, int? excludedAwayPlayerId = null)
+		{
+			var homePlayers = await _context.Players
+				.Where(p => p.ClubId == match.HomeClubId && p.DeletedAt == null)
+				.ToListAsync();
+
+			var awayPlayers = await _context.Players
+				.Where(p => p.ClubId == match.AwayClubId && p.DeletedAt == null && p.PlayerId != excludedAwayPlayerId)
+				.ToListAsync();
+
+			var squadTime = match.PlannedDate.AddHours(-2);
+			var homeSquad = GenerateSquad(match, homePlayers, match.HomeClubId, SquadPlayerStatus.Accepted, squadTime);
+			var awaySquad = GenerateSquad(
+				match,
+				awayPlayers,
+				match.AwayClubId,
+				SquadPlayerStatus.Accepted,
+				squadTime,
+				startingFieldPlayersCount: 9,
+				includeSubstitutes: false);
+
+			var combined = homeSquad.Concat(awaySquad).ToList();
+			if (combined.Any())
+			{
+				_context.SquadPlayers.AddRange(combined);
+				await _context.SaveChangesAsync();
+			}
 		}
 
 		private async Task GeneratePartialUpcomingSquadsAsync(Match match, DateTime now)
@@ -396,43 +622,79 @@ namespace ADO.Repositories
 			}
 		}
 
-		private async Task GenerateTransferWindowsAsync(List<Club> clubs, DateTime now)
+		private async Task<Dictionary<int, (int FromClubId, int ToClubId, DateTime CompletedAt)>> GenerateClosedTransferWindowAsync(
+			List<Club> clubs,
+			DateTime now)
 		{
-			var players = await _context.Players
+			var historicalTransfers = new Dictionary<int, (int FromClubId, int ToClubId, DateTime CompletedAt)>();
+			var allPlayers = await _context.Players
 				.Where(p => p.DeletedAt == null && p.ClubId != null)
-				.Take(200)
 				.ToListAsync();
 
-			if (clubs.Count < 4 || players.Count < 35) return;
+			if (clubs.Count < 4 || allPlayers.Count < 15) return historicalTransfers;
+
+			var clubPlayerCounts = allPlayers
+				.GroupBy(p => p.ClubId!.Value)
+				.ToDictionary(g => g.Key, g => g.Count());
+			var clubGkCounts = allPlayers
+				.Where(p => p.Position == PlayerPosition.Goalkeeper)
+				.GroupBy(p => p.ClubId!.Value)
+				.ToDictionary(g => g.Key, g => g.Count());
+
+			var playersByClub = allPlayers
+				.GroupBy(p => p.ClubId!.Value)
+				.OrderBy(_ => _random.Next())
+				.Select(g => new Queue<Player>(g.OrderBy(_ => _random.Next())))
+				.ToList();
+
+			var closedWindowPlayers = new List<Player>();
+			while (closedWindowPlayers.Count < 15 && playersByClub.Count > 0)
+			{
+				for (int idx = playersByClub.Count - 1; idx >= 0; idx--)
+				{
+					if (playersByClub[idx].Count > 0)
+					{
+						var candidate = playersByClub[idx].Dequeue();
+						int cId = candidate.ClubId!.Value;
+						if (clubPlayerCounts.GetValueOrDefault(cId) <= 18) continue;
+						if (candidate.Position == PlayerPosition.Goalkeeper && clubGkCounts.GetValueOrDefault(cId) <= 2) continue;
+
+						clubPlayerCounts[cId]--;
+						if (candidate.Position == PlayerPosition.Goalkeeper) clubGkCounts[cId]--;
+
+						closedWindowPlayers.Add(candidate);
+						if (closedWindowPlayers.Count == 15) break;
+					}
+					else
+					{
+						playersByClub.RemoveAt(idx);
+					}
+				}
+			}
+
+			if (closedWindowPlayers.Count < 15) return historicalTransfers;
+			closedWindowPlayers = closedWindowPlayers.OrderBy(_ => _random.Next()).ToList();
 
 			var closedWindow = new TransferWindow
 			{
-				Name = $"Літнє трансферне вікно {now.AddMonths(-6).Year}",
-				Status = TransferWindowStatus.Closed,
-				OpenedAt = now.AddMonths(-7),
-				ClosedAt = now.AddMonths(-5)
-			};
-
-			var activeWindow = new TransferWindow
-			{
-				Name = $"Поточне трансферне вікно {now.Year}",
+				Name = "Літнє трансферне вікно",
 				Status = TransferWindowStatus.Open,
-				OpenedAt = now.AddDays(-14),
+				OpenedAt = now.AddMonths(-7),
 				ClosedAt = null
 			};
 
-			_context.TransferWindows.AddRange(closedWindow, activeWindow);
+			_context.TransferWindows.Add(closedWindow);
 			await _context.SaveChangesAsync();
 
-			for (int i = 0; i < 15; i++)
+			var closedWindowAuctions = new List<(TransferAuction Auction, Player Player, Club? WinningClub, int FinalPrice, DateTime CreatedAt)>();
+
+			for (int i = 0; i < closedWindowPlayers.Count; i++)
 			{
-				var player = players[i];
+				var player = closedWindowPlayers[i];
 				var sellerClub = clubs.FirstOrDefault(c => c.ClubId == player.ClubId) ?? clubs[0];
-				var buyerClub = clubs.First(c => c.ClubId != sellerClub.ClubId);
 				int startPrice = player.Cost ?? _random.Next(100000, 2000000);
-				int finalPrice = startPrice + _random.Next(50000, 500000);
 				var createdAt = closedWindow.OpenedAt.AddDays(_random.Next(1, 25));
-				bool isCancelled = i >= 12;
+				bool hasBids = i < 13;
 
 				var auction = new TransferAuction
 				{
@@ -440,94 +702,7 @@ namespace ADO.Repositories
 					PlayerId = player.PlayerId,
 					SellerClubId = sellerClub.ClubId,
 					StartingPrice = startPrice,
-					Status = isCancelled ? TransferAuctionStatus.Cancelled : TransferAuctionStatus.Completed,
-					CreatedAt = createdAt
-				};
-
-				auction.StatusHistory.Add(new TransferAuctionStatusHistory
-				{
 					Status = TransferAuctionStatus.Active,
-					ChangedAt = createdAt
-				});
-
-				if (isCancelled)
-				{
-					auction.StatusHistory.Add(new TransferAuctionStatusHistory
-					{
-						Status = TransferAuctionStatus.Cancelled,
-						ChangedAt = createdAt.AddDays(3)
-					});
-				}
-				else
-				{
-					auction.StatusHistory.Add(new TransferAuctionStatusHistory
-					{
-						Status = TransferAuctionStatus.PendingApproval,
-						ChangedAt = createdAt.AddDays(4)
-					});
-					auction.StatusHistory.Add(new TransferAuctionStatusHistory
-					{
-						Status = TransferAuctionStatus.Approved,
-						ChangedAt = createdAt.AddDays(5)
-					});
-					auction.StatusHistory.Add(new TransferAuctionStatusHistory
-					{
-						Status = TransferAuctionStatus.Completed,
-						ChangedAt = createdAt.AddDays(6)
-					});
-
-					auction.TransferBids.Add(new TransferBid
-					{
-						BidderClubId = buyerClub.ClubId,
-						Amount = finalPrice,
-						CreatedAt = createdAt.AddDays(2)
-					});
-
-					auction.TransferHistory = new TransferHistory
-					{
-						PlayerId = player.PlayerId,
-						FromClubId = sellerClub.ClubId,
-						ToClubId = buyerClub.ClubId,
-						TransferFee = finalPrice,
-						ContractSignedAt = createdAt.AddDays(6)
-					};
-				}
-
-				_context.TransferAuctions.Add(auction);
-			}
-
-			var ongoingStatuses = new[]
-			{
-				TransferAuctionStatus.Active,
-				TransferAuctionStatus.Active,
-				TransferAuctionStatus.Active,
-				TransferAuctionStatus.Active,
-				TransferAuctionStatus.Active,
-				TransferAuctionStatus.PendingApproval,
-				TransferAuctionStatus.PendingApproval,
-				TransferAuctionStatus.PendingApproval,
-				TransferAuctionStatus.Approved,
-				TransferAuctionStatus.Approved,
-				TransferAuctionStatus.Completed,
-				TransferAuctionStatus.Completed,
-				TransferAuctionStatus.Cancelled
-			};
-
-			for (int i = 0; i < ongoingStatuses.Length; i++)
-			{
-				var player = players[15 + i];
-				var sellerClub = clubs.FirstOrDefault(c => c.ClubId == player.ClubId) ?? clubs[0];
-				var status = ongoingStatuses[i];
-				int startPrice = player.Cost ?? _random.Next(100000, 2000000);
-				var createdAt = now.AddDays(-_random.Next(3, 12));
-
-				var auction = new TransferAuction
-				{
-					TransferWindowId = activeWindow.TransferWindowId,
-					PlayerId = player.PlayerId,
-					SellerClubId = sellerClub.ClubId,
-					StartingPrice = startPrice,
-					Status = status,
 					CreatedAt = createdAt
 				};
 
@@ -539,7 +714,202 @@ namespace ADO.Repositories
 
 				Club? winningClub = null;
 				int currentBid = startPrice;
-				int bidsCount = status == TransferAuctionStatus.Cancelled ? 0 : _random.Next(1, 4);
+
+				if (hasBids)
+				{
+					int bidsCount = _random.Next(1, 4);
+					for (int b = 0; b < bidsCount; b++)
+					{
+						var bidder = clubs[_random.Next(clubs.Count)];
+						if (bidder.ClubId == sellerClub.ClubId)
+						{
+							bidder = clubs.First(c => c.ClubId != sellerClub.ClubId);
+						}
+
+						currentBid += _random.Next(25000, 150000);
+						winningClub = bidder;
+
+						auction.TransferBids.Add(new TransferBid
+						{
+							BidderClubId = bidder.ClubId,
+							Amount = currentBid,
+							CreatedAt = createdAt.AddHours(6 * (b + 1))
+						});
+					}
+				}
+
+				_context.TransferAuctions.Add(auction);
+				closedWindowAuctions.Add((auction, player, winningClub, currentBid, createdAt));
+			}
+
+			await _context.SaveChangesAsync();
+
+			DateTime closedAt = now.AddMonths(-5);
+			closedWindow.Status = TransferWindowStatus.Closed;
+			closedWindow.ClosedAt = closedAt;
+			await _context.SaveChangesAsync();
+
+			var closedAuctionIds = closedWindowAuctions.Select(x => x.Auction.TransferAuctionId).ToList();
+			var triggerHistories = await _context.TransferAuctionStatusHistories
+				.Where(h => closedAuctionIds.Contains(h.TransferAuctionId) &&
+							(h.Status == TransferAuctionStatus.PendingApproval || h.Status == TransferAuctionStatus.Cancelled))
+				.ToListAsync();
+
+			foreach (var history in triggerHistories)
+			{
+				history.ChangedAt = closedAt;
+			}
+			await _context.SaveChangesAsync();
+
+			foreach (var item in closedWindowAuctions)
+			{
+				await _context.Entry(item.Auction).ReloadAsync();
+			}
+
+			for (int i = 0; i < 12 && i < closedWindowAuctions.Count; i++)
+			{
+				var item = closedWindowAuctions[i];
+				if (item.Auction.Status != TransferAuctionStatus.PendingApproval) continue;
+
+				item.Auction.Status = TransferAuctionStatus.Approved;
+				item.Auction.StatusHistory.Add(new TransferAuctionStatusHistory
+				{
+					Status = TransferAuctionStatus.Approved,
+					ChangedAt = closedAt.AddDays(1)
+				});
+			}
+
+			await _context.SaveChangesAsync();
+
+			for (int i = 0; i < 10 && i < closedWindowAuctions.Count; i++)
+			{
+				var item = closedWindowAuctions[i];
+				if (item.Auction.Status != TransferAuctionStatus.Approved || item.WinningClub == null) continue;
+
+				DateTime completedAt = closedAt.AddDays(2);
+				item.Auction.Status = TransferAuctionStatus.Completed;
+				item.Auction.StatusHistory.Add(new TransferAuctionStatusHistory
+				{
+					Status = TransferAuctionStatus.Completed,
+					ChangedAt = completedAt
+				});
+
+				item.Auction.TransferHistory = new TransferHistory
+				{
+					PlayerId = item.Player.PlayerId,
+					FromClubId = item.Auction.SellerClubId,
+					ToClubId = item.WinningClub.ClubId,
+					TransferFee = item.FinalPrice,
+					ContractSignedAt = completedAt
+				};
+
+				historicalTransfers[item.Player.PlayerId] = (item.Auction.SellerClubId, item.WinningClub.ClubId, completedAt);
+				item.Player.ClubId = item.WinningClub.ClubId;
+				item.Player.Cost = item.FinalPrice;
+			}
+
+			await _context.SaveChangesAsync();
+			return historicalTransfers;
+		}
+
+		private async Task GenerateOpenTransferWindowAsync(List<Club> clubs, DateTime now, int? protectedPlayerId = null)
+		{
+			var nonFinishedMatchIds = await _context.Matches
+				.Where(m => m.MatchStatus != MatchStatus.Finished)
+				.Select(m => m.MatchId)
+				.ToListAsync();
+
+			var lockedPlayerIds = (await _context.SquadPlayers
+				.Where(sp => nonFinishedMatchIds.Contains(sp.MatchId))
+				.Select(sp => sp.PlayerId)
+				.Distinct()
+				.ToListAsync())
+				.ToHashSet();
+
+			if (protectedPlayerId.HasValue)
+			{
+				lockedPlayerIds.Add(protectedPlayerId.Value);
+			}
+
+			var existingAuctionPlayerIds = (await _context.TransferAuctions
+				.Select(ta => ta.PlayerId)
+				.Distinct()
+				.ToListAsync())
+				.ToHashSet();
+
+			var allPlayers = await _context.Players
+				.Where(p => p.DeletedAt == null && p.ClubId != null && !existingAuctionPlayerIds.Contains(p.PlayerId))
+				.ToListAsync();
+
+			var availablePlayers = allPlayers.Where(p => !lockedPlayerIds.Contains(p.PlayerId)).ToList();
+			if (availablePlayers.Count < 13)
+			{
+				availablePlayers = allPlayers.Where(p => p.PlayerId != protectedPlayerId).ToList();
+			}
+
+			if (clubs.Count < 4 || availablePlayers.Count < 13) return;
+
+			var playersByClub = availablePlayers
+				.GroupBy(p => p.ClubId!.Value)
+				.OrderBy(_ => _random.Next())
+				.Select(g => new Queue<Player>(g.OrderBy(_ => _random.Next())))
+				.ToList();
+
+			var activeWindowPlayers = new List<Player>();
+			while (activeWindowPlayers.Count < 13 && playersByClub.Count > 0)
+			{
+				for (int idx = playersByClub.Count - 1; idx >= 0; idx--)
+				{
+					if (playersByClub[idx].Count > 0)
+					{
+						activeWindowPlayers.Add(playersByClub[idx].Dequeue());
+						if (activeWindowPlayers.Count == 13) break;
+					}
+					else
+					{
+						playersByClub.RemoveAt(idx);
+					}
+				}
+			}
+
+			if (activeWindowPlayers.Count < 13) return;
+
+			var activeWindow = new TransferWindow
+			{
+				Name = "Поточне трансферне вікно",
+				Status = TransferWindowStatus.Open,
+				OpenedAt = now.AddDays(-14),
+				ClosedAt = null
+			};
+
+			_context.TransferWindows.Add(activeWindow);
+			await _context.SaveChangesAsync();
+
+			for (int i = 0; i < activeWindowPlayers.Count; i++)
+			{
+				var player = activeWindowPlayers[i];
+				var sellerClub = clubs.FirstOrDefault(c => c.ClubId == player.ClubId) ?? clubs[0];
+				int startPrice = player.Cost ?? _random.Next(100000, 2000000);
+				var createdAt = now.AddDays(-_random.Next(3, 12));
+
+				var auction = new TransferAuction
+				{
+					TransferWindowId = activeWindow.TransferWindowId,
+					PlayerId = player.PlayerId,
+					SellerClubId = sellerClub.ClubId,
+					StartingPrice = startPrice,
+					Status = TransferAuctionStatus.Active,
+					CreatedAt = createdAt
+				};
+
+				auction.StatusHistory.Add(new TransferAuctionStatusHistory
+				{
+					Status = TransferAuctionStatus.Active,
+					ChangedAt = createdAt
+				});
+
+				int currentBid = startPrice;
+				int bidsCount = i >= 10 ? 0 : _random.Next(1, 4);
 
 				for (int b = 0; b < bidsCount; b++)
 				{
@@ -550,7 +920,6 @@ namespace ADO.Repositories
 					}
 
 					currentBid += _random.Next(25000, 150000);
-					winningClub = bidder;
 
 					auction.TransferBids.Add(new TransferBid
 					{
@@ -560,59 +929,176 @@ namespace ADO.Repositories
 					});
 				}
 
-				if (status == TransferAuctionStatus.PendingApproval ||
-					status == TransferAuctionStatus.Approved ||
-					status == TransferAuctionStatus.Completed)
-				{
-					auction.StatusHistory.Add(new TransferAuctionStatusHistory
-					{
-						Status = TransferAuctionStatus.PendingApproval,
-						ChangedAt = createdAt.AddDays(1)
-					});
-				}
-
-				if (status == TransferAuctionStatus.Approved || status == TransferAuctionStatus.Completed)
-				{
-					auction.StatusHistory.Add(new TransferAuctionStatusHistory
-					{
-						Status = TransferAuctionStatus.Approved,
-						ChangedAt = createdAt.AddDays(2)
-					});
-				}
-
-				if (status == TransferAuctionStatus.Completed && winningClub != null)
-				{
-					auction.StatusHistory.Add(new TransferAuctionStatusHistory
-					{
-						Status = TransferAuctionStatus.Completed,
-						ChangedAt = createdAt.AddDays(3)
-					});
-
-					auction.TransferHistory = new TransferHistory
-					{
-						PlayerId = player.PlayerId,
-						FromClubId = sellerClub.ClubId,
-						ToClubId = winningClub.ClubId,
-						TransferFee = currentBid,
-						ContractSignedAt = createdAt.AddDays(3)
-					};
-				}
-				else if (status == TransferAuctionStatus.Cancelled)
-				{
-					auction.StatusHistory.Add(new TransferAuctionStatusHistory
-					{
-						Status = TransferAuctionStatus.Cancelled,
-						ChangedAt = createdAt.AddDays(1)
-					});
-				}
-
 				_context.TransferAuctions.Add(auction);
 			}
 
 			await _context.SaveChangesAsync();
 		}
 
-		private async Task LoadJsonDataAsync(string jsonFilePath, HashSet<string> emailFilter, HashSet<(string Name, string Country, string City)> stadiumFilter)
+		private async Task GenerateFreeAgentsAndTransfersAsync(
+			DateTime now,
+			int? protectedHomeClubId,
+			int? protectedAwayClubId,
+			int? protectedPlayerId)
+		{
+			var nonFinishedMatchIds = await _context.Matches
+				.Where(m => m.MatchStatus != MatchStatus.Finished)
+				.Select(m => m.MatchId)
+				.ToListAsync();
+
+			var lockedInNonFinishedMatches = (await _context.SquadPlayers
+				.Where(sp => nonFinishedMatchIds.Contains(sp.MatchId))
+				.Select(sp => sp.PlayerId)
+				.Distinct()
+				.ToListAsync())
+				.ToHashSet();
+
+			var auctionPlayerIds = (await _context.TransferAuctions
+				.Select(ta => ta.PlayerId)
+				.Distinct()
+				.ToListAsync())
+				.ToHashSet();
+
+			var historyPlayerIds = (await _context.Set<TransferHistory>()
+				.Select(th => th.PlayerId)
+				.Distinct()
+				.ToListAsync())
+				.ToHashSet();
+
+			var playerMatchDates = await (
+				from sp in _context.SquadPlayers
+				join m in _context.Matches on sp.MatchId equals m.MatchId
+				group m.PlannedDate by sp.PlayerId into g
+				select new
+				{
+					PlayerId = g.Key,
+					EarliestMatchDate = g.Min(),
+					LatestMatchDate = g.Max()
+				}
+			).ToDictionaryAsync(x => x.PlayerId, x => (x.EarliestMatchDate, x.LatestMatchDate));
+
+			var activeClubPlayers = await _context.Players
+				.Where(p => p.DeletedAt == null && p.ClubId != null)
+				.ToListAsync();
+
+			var clubPlayerCounts = activeClubPlayers
+				.GroupBy(p => p.ClubId!.Value)
+				.ToDictionary(g => g.Key, g => g.Count());
+
+			var clubGkCounts = activeClubPlayers
+				.Where(p => p.Position == PlayerPosition.Goalkeeper)
+				.GroupBy(p => p.ClubId!.Value)
+				.ToDictionary(g => g.Key, g => g.Count());
+
+			// 1. Перехід від вільного агента до клубу (до першого матчу гравця)
+			var signedClubsUsed = new HashSet<int>();
+			var freeAgentToClubCandidates = activeClubPlayers
+				.Where(p => p.Photo == null &&
+							!auctionPlayerIds.Contains(p.PlayerId) &&
+							!historyPlayerIds.Contains(p.PlayerId))
+				.OrderBy(_ => _random.Next())
+				.ToList();
+
+			int signedFromFreeAgentCount = 0;
+			foreach (var player in freeAgentToClubCandidates)
+			{
+				if (signedFromFreeAgentCount >= 10) break;
+				int clubId = player.ClubId!.Value;
+				if (!signedClubsUsed.Add(clubId)) continue;
+
+				DateTime signedAt = playerMatchDates.TryGetValue(player.PlayerId, out var bounds)
+					? bounds.EarliestMatchDate.AddDays(-_random.Next(10, 30))
+					: now.AddMonths(-_random.Next(2, 9));
+
+				_context.Set<TransferHistory>().Add(new TransferHistory
+				{
+					PlayerId = player.PlayerId,
+					FromClubId = null,
+					ToClubId = clubId,
+					TransferAuctionId = null,
+					TransferFee = 0,
+					ContractSignedAt = signedAt
+				});
+
+				historyPlayerIds.Add(player.PlayerId);
+				signedFromFreeAgentCount++;
+			}
+
+			// 2. Перехід із клубу у вільні агенти (+ завершення кар'єри для 3 гравців)
+			var releaseCandidates = activeClubPlayers
+				.Where(p => p.Photo == null &&
+							p.PlayerId != protectedPlayerId &&
+							p.ClubId != protectedHomeClubId &&
+							p.ClubId != protectedAwayClubId &&
+							!lockedInNonFinishedMatches.Contains(p.PlayerId) &&
+							!auctionPlayerIds.Contains(p.PlayerId) &&
+							!historyPlayerIds.Contains(p.PlayerId) &&
+							(!playerMatchDates.TryGetValue(p.PlayerId, out var bounds) || bounds.LatestMatchDate <= now.AddDays(-5)))
+				.OrderBy(_ => _random.Next())
+				.ToList();
+
+			var releasedClubsUsed = new HashSet<int>();
+			var playersToRelease = new List<Player>();
+
+			foreach (var player in releaseCandidates)
+			{
+				if (playersToRelease.Count >= 12) break;
+				int clubId = player.ClubId!.Value;
+
+				if (!releasedClubsUsed.Add(clubId)) continue;
+				if (clubPlayerCounts.GetValueOrDefault(clubId) <= 18) continue;
+				if (player.Position == PlayerPosition.Goalkeeper && clubGkCounts.GetValueOrDefault(clubId) <= 2) continue;
+
+				playersToRelease.Add(player);
+				clubPlayerCounts[clubId]--;
+				if (player.Position == PlayerPosition.Goalkeeper)
+				{
+					clubGkCounts[clubId]--;
+				}
+			}
+
+			// Найстарші 3 гравці серед звільнених завершують кар'єру
+			var orderedToRelease = playersToRelease.OrderBy(p => p.BirthDate).ToList();
+			const int retiredCount = 3;
+
+			for (int i = 0; i < orderedToRelease.Count; i++)
+			{
+				var player = orderedToRelease[i];
+				int oldClubId = player.ClubId!.Value;
+
+				DateTime releaseDate = playerMatchDates.TryGetValue(player.PlayerId, out var bounds)
+					? bounds.LatestMatchDate.AddDays(_random.Next(1, 4))
+					: now.AddDays(-_random.Next(10, 45));
+
+				if (releaseDate > now.AddDays(-1))
+				{
+					releaseDate = now.AddDays(-1);
+				}
+
+				player.ClubId = null;
+				player.Cost = null;
+				player.ContractEndDate = null;
+
+				if (i < retiredCount)
+				{
+					player.DeletedAt = releaseDate.AddHours(12);
+				}
+
+				_context.Set<TransferHistory>().Add(new TransferHistory
+				{
+					PlayerId = player.PlayerId,
+					FromClubId = oldClubId,
+					ToClubId = null,
+					TransferAuctionId = null,
+					TransferFee = 0,
+					ContractSignedAt = releaseDate
+				});
+			}
+
+			await _context.SaveChangesAsync();
+		}
+
+		private async Task<int> LoadJsonDataAsync(string jsonFilePath, HashSet<string> emailFilter, HashSet<(string Name, string Country, string City)> stadiumFilter, HashSet<string> existingClubLogos, int clubFakeLogoCounter)
 		{
 			if (!File.Exists(jsonFilePath)) throw new FileNotFoundException("Файл JSON не знайдено.");
 
@@ -694,12 +1180,17 @@ namespace ADO.Repositories
 
 				if (coachDict.ContainsKey(jsonCoachId) && stadiumDict.ContainsKey(jsonStadiumId))
 				{
+					string? jsonLogo = cl["LogoPhoto"]?.ToString()?.Trim();
+					string clubLogo = !string.IsNullOrWhiteSpace(jsonLogo) && existingClubLogos.Add(jsonLogo)
+						? jsonLogo
+						: NextFakeLogo(existingClubLogos, ref clubFakeLogoCounter);
+
 					var club = new Club
 					{
 						Name = cl["Name"]!.ToString(),
 						Coach = coachDict[jsonCoachId],
 						Stadium = stadiumDict[jsonStadiumId],
-						LogoPhoto = cl["LogoPhoto"]?.ToString() ?? "default.png"
+						LogoPhoto = clubLogo
 					};
 					_context.Clubs.Add(club);
 					clubDict[jsonId] = club;
@@ -718,6 +1209,7 @@ namespace ADO.Repositories
 						FullName = p["FullName"]!.ToString(),
 						Country = p["Country"]!.ToString(),
 						BirthDate = DateOnly.FromDateTime((DateTime)p["BirthDate"]!),
+						Photo = p["Photo"]?.ToString(),
 						Club = clubDict[jsonClubId],
 						Position = (PlayerPosition)(int)p["Position"]!,
 						Cost = (int?)p["Cost"],
@@ -727,9 +1219,10 @@ namespace ADO.Repositories
 				}
 			}
 			await _context.SaveChangesAsync();
+			return clubFakeLogoCounter;
 		}
 
-		private async Task GenerateMissingBaseEntitiesAsync(int target, HashSet<string> emailFilter, HashSet<(string Name, string Country, string City)> stadiumFilter)
+		private async Task<int> GenerateMissingBaseEntitiesAsync(int target, HashSet<string> emailFilter, HashSet<(string Name, string Country, string City)> stadiumFilter, HashSet<string> existingClubLogos, int clubFakeLogoCounter)
 		{
 			await GenerateExtraAccountsAsync(AccountType.Admin, 10, emailFilter);
 			await GenerateExtraAccountsAsync(AccountType.User, 30, emailFilter);
@@ -737,13 +1230,6 @@ namespace ADO.Repositories
 			int current = await _context.Clubs.CountAsync();
 			for (int i = 0; i < (target - current); i++)
 			{
-				string email = $"coach_{Guid.NewGuid().ToString().Substring(0, 8)}@football.ua";
-				var account = new Account { Email = email, Password = HashPassword(DEFAULT_PASSWORD), AccountType = AccountType.Coach };
-				_context.Accounts.Add(account);
-
-				var coach = new Coach { Name = $"{_firstNames[_random.Next(_firstNames.Length)]} {_lastNames[_random.Next(_lastNames.Length)]}", Account = account };
-				_context.Coaches.Add(coach);
-
 				string sCountry = CountryCities.Keys.ElementAt(_random.Next(CountryCities.Count));
 				var citiesInCountry = CountryCities[sCountry];
 				string sCity = citiesInCountry[_random.Next(citiesInCountry.Count)];
@@ -755,6 +1241,20 @@ namespace ADO.Repositories
 					i--;
 					continue;
 				}
+
+				string email;
+				do
+				{
+					email = $"coach_{GenerateSeededHex(8)}@football.ua";
+				}
+				while (emailFilter.Contains(email));
+				emailFilter.Add(email);
+
+				var account = new Account { Email = email, Password = HashPassword(DEFAULT_PASSWORD), AccountType = AccountType.Coach };
+				_context.Accounts.Add(account);
+
+				var coach = new Coach { Name = $"{_firstNames[_random.Next(_firstNames.Length)]} {_lastNames[_random.Next(_lastNames.Length)]}", Account = account };
+				_context.Coaches.Add(coach);
 
 				var stadium = new Stadium
 				{
@@ -771,11 +1271,51 @@ namespace ADO.Repositories
 					Name = $"{_clubNames[_random.Next(_clubNames.Length)]} {sCity} {_random.Next(1, 1000)}",
 					Coach = coach,
 					Stadium = stadium,
-					LogoPhoto = "default.png"
+					LogoPhoto = NextFakeLogo(existingClubLogos, ref clubFakeLogoCounter)
 				};
 				_context.Clubs.Add(club);
 			}
 			await _context.SaveChangesAsync();
+			return clubFakeLogoCounter;
+		}
+
+		private async Task<List<Referee>> GenerateRefereesAsync(int target)
+		{
+			var activeReferees = await _context.Referees
+				.Where(r => r.DeletedAt == null)
+				.ToListAsync();
+
+			int missing = target - activeReferees.Count;
+			if (missing > 0)
+			{
+				var countries = CountryCities.Keys.ToList();
+				for (int i = 0; i < missing; i++)
+				{
+					string fullName = $"{_firstNames[_random.Next(_firstNames.Length)]} {_lastNames[_random.Next(_lastNames.Length)]}";
+					string country = countries[_random.Next(countries.Count)];
+
+					var referee = new Referee
+					{
+						FullName = fullName,
+						Country = country
+					};
+					_context.Referees.Add(referee);
+					activeReferees.Add(referee);
+				}
+
+				await _context.SaveChangesAsync();
+			}
+
+			return activeReferees;
+		}
+
+		private static PlayerPosition GetRealisticSquadPosition(int squadSlotIndex)
+		{
+			int slot = squadSlotIndex % 22;
+			if (slot < 3) return PlayerPosition.Goalkeeper;
+			if (slot < 10) return PlayerPosition.Defender;
+			if (slot < 17) return PlayerPosition.Midfielder;
+			return PlayerPosition.Forward;
 		}
 
 		private async Task GeneratePlayersForClubsAsync(List<Club> clubs)
@@ -789,10 +1329,11 @@ namespace ADO.Repositories
 					{
 						FullName = $"{_firstNames[_random.Next(_firstNames.Length)]} {_lastNames[_random.Next(_lastNames.Length)]}",
 						ShirtName = _lastNames[_random.Next(_lastNames.Length)],
+						Photo = null,
 						Country = CountryCities.Keys.ElementAt(_random.Next(CountryCities.Keys.Count)),
 						BirthDate = DateOnly.FromDateTime(DateTime.UtcNow.AddYears(-_random.Next(18, 35))),
 						ClubId = club.ClubId,
-						Position = (PlayerPosition)(i % 4),
+						Position = GetRealisticSquadPosition(i),
 						Cost = _random.Next(50000, 5000000),
 						ContractEndDate = DateOnly.FromDateTime(DateTime.UtcNow.AddYears(2))
 					});
@@ -801,14 +1342,31 @@ namespace ADO.Repositories
 			await _context.SaveChangesAsync();
 		}
 
-		private async Task GenerateMatchDetailsAsync(Match match, DateTime now)
+		private static int? GetPlayerClubAtDate(
+			Player player,
+			DateTime matchDate,
+			IReadOnlyDictionary<int, (int FromClubId, int ToClubId, DateTime CompletedAt)> historicalTransfers)
 		{
-			var homePlayers = await _context.Players
-				.Where(p => p.ClubId == match.HomeClubId && p.DeletedAt == null)
-				.ToListAsync();
-			var awayPlayers = await _context.Players
-				.Where(p => p.ClubId == match.AwayClubId && p.DeletedAt == null)
-				.ToListAsync();
+			if (historicalTransfers.TryGetValue(player.PlayerId, out var tr))
+			{
+				return matchDate < tr.CompletedAt ? tr.FromClubId : tr.ToClubId;
+			}
+			return player.ClubId;
+		}
+
+		private async Task<int?> GenerateMatchDetailsAsync(
+			Match match,
+			DateTime now,
+			List<Player> allActivePlayers,
+			IReadOnlyDictionary<int, (int FromClubId, int ToClubId, DateTime CompletedAt)> historicalTransfers,
+			int? forcedRedCardClubId = null)
+		{
+			var homePlayers = allActivePlayers
+				.Where(p => GetPlayerClubAtDate(p, match.PlannedDate, historicalTransfers) == match.HomeClubId)
+				.ToList();
+			var awayPlayers = allActivePlayers
+				.Where(p => GetPlayerClubAtDate(p, match.PlannedDate, historicalTransfers) == match.AwayClubId)
+				.ToList();
 
 			var squadTime = match.PlannedDate.AddHours(-2);
 			var homeSquad = GenerateSquad(match, homePlayers, match.HomeClubId, SquadPlayerStatus.Accepted, squadTime);
@@ -822,8 +1380,18 @@ namespace ADO.Repositories
 				await _context.SaveChangesAsync();
 			}
 
+			SquadPlayer? forcedRedCardPlayer = null;
+
 			if (homeSquad.Any() && awaySquad.Any())
 			{
+				if (forcedRedCardClubId.HasValue)
+				{
+					var targetSquad = match.HomeClubId == forcedRedCardClubId.Value ? homeSquad : awaySquad;
+					forcedRedCardPlayer = targetSquad
+						.FirstOrDefault(sp => sp.MatchPlayerType == MatchPlayerType.Starting && sp.MatchPosition != MatchPosition.GK)
+						?? targetSquad.FirstOrDefault(sp => sp.MatchPlayerType == MatchPlayerType.Starting);
+				}
+
 				int maxMinute = match.MatchStatus switch
 				{
 					MatchStatus.Finished => 90,
@@ -833,9 +1401,16 @@ namespace ADO.Repositories
 					_ => 1
 				};
 
-				await GenerateMatchEventsAsync(match, homeSquad, awaySquad, maxMinute);
+				bool leaveUnfilledEvents =
+					(match.MatchStatus == MatchStatus.FirstHalf || match.MatchStatus == MatchStatus.HalfTime)
+					&& (match.HomeGoalsCount ?? 0) == 0
+					&& (match.AwayGoalsCount ?? 0) == 0;
+
+				await GenerateMatchEventsAsync(match, homeSquad, awaySquad, maxMinute, leaveUnfilledEvents, forcedRedCardPlayer);
 				await _context.SaveChangesAsync();
 			}
+
+			return forcedRedCardPlayer?.PlayerId;
 		}
 
 		private async Task GenerateExtraAccountsAsync(AccountType type, int count, HashSet<string> emailFilter)
@@ -847,7 +1422,7 @@ namespace ADO.Repositories
 				string email;
 				do
 				{
-					string uniqueId = Guid.NewGuid().ToString("N").Substring(0, 6);
+					string uniqueId = GenerateSeededHex(6);
 					email = $"{typePrefix}_{uniqueId}@goalasso.com";
 				}
 				while (emailFilter.Contains(email.ToLower()));
@@ -864,15 +1439,52 @@ namespace ADO.Repositories
 			await _context.SaveChangesAsync();
 		}
 
-		private List<SquadPlayer> GenerateSquad(Match match, List<Player> players, int clubId, SquadPlayerStatus status, DateTime changedAt)
+		private static readonly MatchPosition[][] OutfieldFormations = new[]
+		{
+			new[] { MatchPosition.LB, MatchPosition.CB, MatchPosition.CB, MatchPosition.RB, MatchPosition.LM, MatchPosition.CM, MatchPosition.CM, MatchPosition.RM, MatchPosition.ST, MatchPosition.ST },
+			new[] { MatchPosition.LB, MatchPosition.CB, MatchPosition.CB, MatchPosition.RB, MatchPosition.CDM, MatchPosition.CM, MatchPosition.CM, MatchPosition.LW, MatchPosition.ST, MatchPosition.RW },
+			new[] { MatchPosition.LB, MatchPosition.CB, MatchPosition.CB, MatchPosition.RB, MatchPosition.CDM, MatchPosition.CDM, MatchPosition.LM, MatchPosition.CAM, MatchPosition.RM, MatchPosition.ST },
+			new[] { MatchPosition.CB, MatchPosition.CB, MatchPosition.CB, MatchPosition.LWB, MatchPosition.CDM, MatchPosition.CM, MatchPosition.CAM, MatchPosition.RWB, MatchPosition.ST, MatchPosition.ST },
+			new[] { MatchPosition.CB, MatchPosition.CB, MatchPosition.CB, MatchPosition.LM, MatchPosition.CM, MatchPosition.CM, MatchPosition.RM, MatchPosition.LW, MatchPosition.ST, MatchPosition.RW },
+			new[] { MatchPosition.LB, MatchPosition.CB, MatchPosition.CB, MatchPosition.RB, MatchPosition.CDM, MatchPosition.LM, MatchPosition.CM, MatchPosition.CM, MatchPosition.RM, MatchPosition.ST },
+			new[] { MatchPosition.LWB, MatchPosition.CB, MatchPosition.CB, MatchPosition.CB, MatchPosition.RWB, MatchPosition.CM, MatchPosition.CM, MatchPosition.CM, MatchPosition.ST, MatchPosition.ST }
+		};
+
+		private static readonly MatchPosition[] OutfieldPositions = new[]
+		{
+			MatchPosition.LB, MatchPosition.CB, MatchPosition.RB, MatchPosition.LWB, MatchPosition.RWB,
+			MatchPosition.CDM, MatchPosition.CM, MatchPosition.LM, MatchPosition.RM, MatchPosition.CAM,
+			MatchPosition.LW, MatchPosition.RW, MatchPosition.ST
+		};
+
+		private static PlayerPosition GetPreferredPlayerPosition(MatchPosition matchPos)
+		{
+			return matchPos switch
+			{
+				MatchPosition.GK => PlayerPosition.Goalkeeper,
+				MatchPosition.LB or MatchPosition.CB or MatchPosition.RB or MatchPosition.LWB or MatchPosition.RWB => PlayerPosition.Defender,
+				MatchPosition.CDM or MatchPosition.CM or MatchPosition.LM or MatchPosition.RM or MatchPosition.CAM => PlayerPosition.Midfielder,
+				MatchPosition.LW or MatchPosition.RW or MatchPosition.ST => PlayerPosition.Forward,
+				_ => PlayerPosition.Midfielder
+			};
+		}
+
+		private List<SquadPlayer> GenerateSquad(
+			Match match,
+			List<Player> players,
+			int clubId,
+			SquadPlayerStatus status,
+			DateTime changedAt,
+			int startingFieldPlayersCount = 10,
+			bool includeSubstitutes = true)
 		{
 			var squad = new List<SquadPlayer>();
-			if (players.Count < 15) return squad;
+			if (players.Count < startingFieldPlayersCount + 1) return squad;
 
-			var gks = players.Where(p => p.Position == PlayerPosition.Goalkeeper).ToList();
-			var fieldPlayers = players.Where(p => p.Position != PlayerPosition.Goalkeeper).OrderBy(x => _random.Next()).ToList();
+			var gks = players.Where(p => p.Position == PlayerPosition.Goalkeeper).OrderBy(_ => _random.Next()).ToList();
+			var availableFieldPlayers = players.Where(p => p.Position != PlayerPosition.Goalkeeper).OrderBy(_ => _random.Next()).ToList();
 
-			if (!gks.Any()) return squad;
+			if (!gks.Any() || availableFieldPlayers.Count < startingFieldPlayersCount) return squad;
 
 			var usedNumbers = new HashSet<short>();
 			short GetNum()
@@ -884,13 +1496,43 @@ namespace ADO.Repositories
 			}
 
 			squad.Add(CreateSquadPlayer(match, clubId, gks[0], MatchPlayerType.Starting, MatchPosition.GK, true, GetNum(), status, changedAt));
-			for (int i = 0; i < 10; i++)
-				squad.Add(CreateSquadPlayer(match, clubId, fieldPlayers[i], MatchPlayerType.Starting, MatchPosition.CM, false, GetNum(), status, changedAt));
 
-			if (gks.Count > 1)
-				squad.Add(CreateSquadPlayer(match, clubId, gks[1], MatchPlayerType.Substitute, MatchPosition.GK, false, GetNum(), status, changedAt));
-			for (int i = 10; i < Math.Min(15, fieldPlayers.Count); i++)
-				squad.Add(CreateSquadPlayer(match, clubId, fieldPlayers[i], MatchPlayerType.Substitute, MatchPosition.CM, false, GetNum(), status, changedAt));
+			var formation = OutfieldFormations[_random.Next(OutfieldFormations.Length)];
+			int slotsCount = Math.Min(startingFieldPlayersCount, formation.Length);
+
+			for (int i = 0; i < slotsCount; i++)
+			{
+				MatchPosition slotPos = formation[i];
+				PlayerPosition preferredPos = GetPreferredPlayerPosition(slotPos);
+
+				var selectedPlayer = availableFieldPlayers.FirstOrDefault(p => p.Position == preferredPos)
+					?? availableFieldPlayers[0];
+				availableFieldPlayers.Remove(selectedPlayer);
+
+				squad.Add(CreateSquadPlayer(match, clubId, selectedPlayer, MatchPlayerType.Starting, slotPos, false, GetNum(), status, changedAt));
+			}
+
+			if (includeSubstitutes)
+			{
+				Player? subGk = gks.Count > 1 ? gks[1] : null;
+				if (subGk == null && availableFieldPlayers.Count > 0)
+				{
+					subGk = availableFieldPlayers[0];
+					availableFieldPlayers.RemoveAt(0);
+				}
+
+				if (subGk != null)
+				{
+					squad.Add(CreateSquadPlayer(match, clubId, subGk, MatchPlayerType.Substitute, MatchPosition.GK, false, GetNum(), status, changedAt));
+				}
+
+				int subsLimit = Math.Min(5, availableFieldPlayers.Count);
+				for (int i = 0; i < subsLimit; i++)
+				{
+					MatchPosition randomOutfieldPos = OutfieldPositions[_random.Next(OutfieldPositions.Length)];
+					squad.Add(CreateSquadPlayer(match, clubId, availableFieldPlayers[i], MatchPlayerType.Substitute, randomOutfieldPos, false, GetNum(), status, changedAt));
+				}
+			}
 
 			return squad;
 		}
@@ -927,41 +1569,117 @@ namespace ADO.Repositories
 			return sp;
 		}
 
-		private async Task GenerateMatchEventsAsync(Match match, List<SquadPlayer> homeSquad, List<SquadPlayer> awaySquad, int maxMinute)
+		private async Task GenerateMatchEventsAsync(
+			Match match,
+			List<SquadPlayer> homeSquad,
+			List<SquadPlayer> awaySquad,
+			int maxMinute,
+			bool leaveUnfilledEvents = false,
+			SquadPlayer? forcedRedCardPlayer = null)
 		{
-			if (match.HomeGoalsCount > 0) await GenerateGoalsAsync(homeSquad, awaySquad, match.HomeGoalsCount.Value, maxMinute);
-			if (match.AwayGoalsCount > 0) await GenerateGoalsAsync(awaySquad, homeSquad, match.AwayGoalsCount.Value, maxMinute);
+			int? excludedSquadPlayerId = forcedRedCardPlayer?.SquadPlayerId;
+
+			var pitchIntervals = new Dictionary<int, (int EnterMinute, int LeaveMinute)>();
+			foreach (var sp in homeSquad.Concat(awaySquad))
+			{
+				if (sp.MatchPlayerType == MatchPlayerType.Starting)
+				{
+					pitchIntervals[sp.SquadPlayerId] = (1, maxMinute);
+				}
+			}
 
 			if (maxMinute >= 46)
 			{
-				await GenerateSubstitutionsAsync(homeSquad, maxMinute);
-				await GenerateSubstitutionsAsync(awaySquad, maxMinute);
+				GenerateSubstitutionsForTeam(homeSquad, maxMinute, excludedSquadPlayerId, pitchIntervals);
+				GenerateSubstitutionsForTeam(awaySquad, maxMinute, excludedSquadPlayerId, pitchIntervals);
 			}
 
-			await GenerateCardsAsync(homeSquad.Concat(awaySquad).ToList(), maxMinute);
+			if (!leaveUnfilledEvents || forcedRedCardPlayer != null)
+			{
+				GenerateCardsConsistent(homeSquad.Concat(awaySquad).ToList(), maxMinute, forcedRedCardPlayer, pitchIntervals);
+			}
+
+			if (match.HomeGoalsCount > 0)
+			{
+				GenerateGoalsConsistent(homeSquad, awaySquad, match.HomeGoalsCount.Value, maxMinute, pitchIntervals);
+			}
+			if (match.AwayGoalsCount > 0)
+			{
+				GenerateGoalsConsistent(awaySquad, homeSquad, match.AwayGoalsCount.Value, maxMinute, pitchIntervals);
+			}
+
+			await Task.CompletedTask;
 		}
 
-		private async Task GenerateGoalsAsync(List<SquadPlayer> scoringTeam, List<SquadPlayer> concedingTeam, int count, int maxMinute)
+		private void GenerateGoalsConsistent(
+			List<SquadPlayer> scoringTeam,
+			List<SquadPlayer> concedingTeam,
+			int count,
+			int maxMinute,
+			IReadOnlyDictionary<int, (int EnterMinute, int LeaveMinute)> pitchIntervals)
 		{
-			var potentialScorers = scoringTeam.Where(s => s.MatchPosition != MatchPosition.GK).ToList();
-			if (!potentialScorers.Any()) return;
+			var scoringOutfieldActive = scoringTeam
+				.Where(s => s.MatchPosition != MatchPosition.GK && pitchIntervals.ContainsKey(s.SquadPlayerId))
+				.ToList();
+			if (!scoringOutfieldActive.Any()) return;
+
+			var concedingActive = concedingTeam
+				.Where(s => pitchIntervals.ContainsKey(s.SquadPlayerId))
+				.ToList();
+
+			int minGoalBound = 1;
+			int maxGoalBound = Math.Max(1, maxMinute);
 
 			for (int i = 0; i < count; i++)
 			{
-				var scorer = potentialScorers[_random.Next(potentialScorers.Count)];
+				short minute = (short)_random.Next(minGoalBound, maxGoalBound + 1);
 				GoalType gType = _random.Next(0, 10) > 8 ? GoalType.Penalty : GoalType.Normal;
 
-				if (_random.Next(0, 100) > 95 && concedingTeam.Any())
+				var onFieldScorers = scoringOutfieldActive
+					.Where(s =>
+					{
+						var iv = pitchIntervals[s.SquadPlayerId];
+						return iv.EnterMinute <= minute && minute <= iv.LeaveMinute;
+					})
+					.ToList();
+
+				var onFieldConceding = concedingActive
+					.Where(s =>
+					{
+						var iv = pitchIntervals[s.SquadPlayerId];
+						return iv.EnterMinute <= minute && minute <= iv.LeaveMinute;
+					})
+					.ToList();
+
+				SquadPlayer scorer;
+				if (_random.Next(0, 100) > 95 && onFieldConceding.Any())
 				{
 					gType = GoalType.OwnGoal;
-					scorer = concedingTeam[_random.Next(concedingTeam.Count)];
+					scorer = onFieldConceding[_random.Next(onFieldConceding.Count)];
+				}
+				else if (onFieldScorers.Any())
+				{
+					scorer = onFieldScorers[_random.Next(onFieldScorers.Count)];
+				}
+				else
+				{
+					scorer = scoringOutfieldActive[_random.Next(scoringOutfieldActive.Count)];
+					var iv = pitchIntervals[scorer.SquadPlayerId];
+					minute = (short)_random.Next(iv.EnterMinute, iv.LeaveMinute + 1);
 				}
 
 				SquadPlayer? assister = null;
 				if (gType == GoalType.Normal)
 				{
-					var potentialAssisters = potentialScorers.Where(s => s.SquadPlayerId != scorer.SquadPlayerId).ToList();
-					if (potentialAssisters.Any()) assister = potentialAssisters[_random.Next(potentialAssisters.Count)];
+					var potentialAssisters = scoringTeam
+						.Where(s => s.SquadPlayerId != scorer.SquadPlayerId &&
+									pitchIntervals.TryGetValue(s.SquadPlayerId, out var iv) &&
+									iv.EnterMinute <= minute && minute <= iv.LeaveMinute)
+						.ToList();
+					if (potentialAssisters.Any())
+					{
+						assister = potentialAssisters[_random.Next(potentialAssisters.Count)];
+					}
 				}
 
 				_context.Goals.Add(new Goal
@@ -969,54 +1687,99 @@ namespace ADO.Repositories
 					ScorerSquadPlayerId = scorer.SquadPlayerId,
 					AssisterSquadPlayerId = assister?.SquadPlayerId,
 					GoalType = gType,
-					Minute = (short)_random.Next(1, Math.Max(2, maxMinute + 1)),
+					Minute = minute,
 					AddedMinute = null
 				});
 			}
-			await Task.CompletedTask;
 		}
 
-		private async Task GenerateSubstitutionsAsync(List<SquadPlayer> squad, int maxMinute)
+		private void GenerateSubstitutionsForTeam(
+			List<SquadPlayer> squad,
+			int maxMinute,
+			int? excludedSquadPlayerId,
+			Dictionary<int, (int EnterMinute, int LeaveMinute)> pitchIntervals)
 		{
-			var starters = squad.Where(s => s.MatchPlayerType == MatchPlayerType.Starting).ToList();
-			var subs = squad.Where(s => s.MatchPlayerType == MatchPlayerType.Substitute).ToList();
+			var starters = squad
+				.Where(s => s.MatchPlayerType == MatchPlayerType.Starting &&
+							s.MatchPosition != MatchPosition.GK &&
+							s.SquadPlayerId != excludedSquadPlayerId)
+				.ToList();
+			var subs = squad
+				.Where(s => s.MatchPlayerType == MatchPlayerType.Substitute &&
+							s.MatchPosition != MatchPosition.GK &&
+							s.SquadPlayerId != excludedSquadPlayerId)
+				.ToList();
 
 			int subLimit = Math.Min(_random.Next(1, 4), Math.Min(starters.Count, subs.Count));
+			int upperSubMin = Math.Max(46, Math.Min(88, maxMinute));
 
 			for (int i = 0; i < subLimit; i++)
 			{
+				short subMinute = (short)_random.Next(46, upperSubMin + 1);
+
 				_context.Substitutions.Add(new Substitution
 				{
 					SubbedOnSquadPlayerId = subs[i].SquadPlayerId,
 					SubbedOffSquadPlayerId = starters[i].SquadPlayerId,
-					Minute = (short)_random.Next(46, Math.Max(47, maxMinute + 1)),
+					Minute = subMinute,
 					AddedMinute = null
 				});
+
+				pitchIntervals[starters[i].SquadPlayerId] = (1, Math.Max(1, subMinute - 1));
+				pitchIntervals[subs[i].SquadPlayerId] = (subMinute < maxMinute ? subMinute + 1 : subMinute, maxMinute);
 			}
-			await Task.CompletedTask;
 		}
 
-		private async Task GenerateCardsAsync(List<SquadPlayer> allPlayers, int maxMinute)
+		private void GenerateCardsConsistent(
+			List<SquadPlayer> allPlayers,
+			int maxMinute,
+			SquadPlayer? forcedRedCardPlayer,
+			Dictionary<int, (int EnterMinute, int LeaveMinute)> pitchIntervals)
 		{
-			int cardsCount = _random.Next(1, 5);
 			var cardedPlayers = new HashSet<int>();
+
+			if (forcedRedCardPlayer != null && pitchIntervals.TryGetValue(forcedRedCardPlayer.SquadPlayerId, out var forcedInterval))
+			{
+				int minRedMinute = Math.Min(55, Math.Max(forcedInterval.EnterMinute, maxMinute));
+				int maxRedMinute = Math.Min(86, Math.Max(minRedMinute, forcedInterval.LeaveMinute));
+				short redMinute = (short)_random.Next(minRedMinute, maxRedMinute + 1);
+
+				_context.Cards.Add(new Card
+				{
+					ReceiverSquadPlayerId = forcedRedCardPlayer.SquadPlayerId,
+					CardType = CardType.Red,
+					Minute = redMinute,
+					AddedMinute = null,
+					Reason = "Агресивна поведінка"
+				});
+
+				cardedPlayers.Add(forcedRedCardPlayer.SquadPlayerId);
+				pitchIntervals[forcedRedCardPlayer.SquadPlayerId] = (forcedInterval.EnterMinute, Math.Max(forcedInterval.EnterMinute, redMinute - 1));
+			}
+
+			var onFieldCandidates = allPlayers
+				.Where(p => pitchIntervals.ContainsKey(p.SquadPlayerId) && !cardedPlayers.Contains(p.SquadPlayerId))
+				.OrderBy(_ => _random.Next())
+				.ToList();
+
+			int cardsCount = Math.Min(_random.Next(1, 5), onFieldCandidates.Count);
 
 			for (int i = 0; i < cardsCount; i++)
 			{
-				var player = allPlayers[_random.Next(allPlayers.Count)];
-				if (cardedPlayers.Contains(player.SquadPlayerId)) continue;
+				var player = onFieldCandidates[i];
+				var iv = pitchIntervals[player.SquadPlayerId];
+				if (iv.EnterMinute > iv.LeaveMinute) continue;
 
 				_context.Cards.Add(new Card
 				{
 					ReceiverSquadPlayerId = player.SquadPlayerId,
 					CardType = CardType.Yellow,
-					Minute = (short)_random.Next(1, Math.Max(2, maxMinute + 1)),
+					Minute = (short)_random.Next(iv.EnterMinute, iv.LeaveMinute + 1),
 					AddedMinute = null,
 					Reason = "Грубий фол"
 				});
 				cardedPlayers.Add(player.SquadPlayerId);
 			}
-			await Task.CompletedTask;
 		}
 	}
 }

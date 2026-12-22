@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace ADO.Models;
@@ -16,6 +16,8 @@ public partial class Goal
 	public short? AddedMinute { get; set; }
 
 	public GoalType GoalType { get; set; } = GoalType.Normal;
+
+	public bool IsCancelled { get; set; }
 
 	public virtual SquadPlayer? AssisterPlayer { get; set; }
 

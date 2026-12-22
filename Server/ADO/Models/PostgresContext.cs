@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using System;
 using System.Collections.Generic;
@@ -26,9 +26,11 @@ public partial class PostgresContext : DbContext
 	public virtual DbSet<League> Leagues { get; set; }
 	public virtual DbSet<LeagueClub> LeagueClubs { get; set; }
 	public virtual DbSet<MainEntity> MainEntities { get; set; }
+	public virtual DbSet<MainAdminEntity> MainAdminEntities { get; set; }
 	public virtual DbSet<Match> Matches { get; set; }
 	public virtual DbSet<MatchStatusHistory> MatchStatusHistories { get; set; }
 	public virtual DbSet<Player> Players { get; set; }
+	public virtual DbSet<Referee> Referees { get; set; }
 	public virtual DbSet<SquadPlayer> SquadPlayers { get; set; }
 	public virtual DbSet<SquadPlayerStatusHistory> SquadPlayerStatusHistories { get; set; }
 	public virtual DbSet<Stadium> Stadiums { get; set; }
@@ -148,12 +150,26 @@ public partial class PostgresContext : DbContext
 			entity.Property(e => e.DeletedAt).HasColumnName("deleted_at");
 		});
 
+		modelBuilder.Entity<Referee>(entity =>
+		{
+			entity.HasKey(e => e.RefereeId);
+			entity.ToTable("referees");
+
+			entity.Property(e => e.RefereeId)
+				.UseIdentityAlwaysColumn()
+				.HasColumnName("referee_id");
+			entity.Property(e => e.FullName).HasColumnName("full_name");
+			entity.Property(e => e.Country).HasColumnName("country");
+			entity.Property(e => e.DeletedAt).HasColumnName("deleted_at");
+		});
+
 		modelBuilder.Entity<Club>(entity =>
 		{
 			entity.HasKey(e => e.ClubId);
 			entity.ToTable("clubs");
 
 			entity.HasIndex(e => e.CoachId).IsUnique();
+			entity.HasIndex(e => e.LogoPhoto).IsUnique();
 			entity.HasIndex(e => e.StadiumId, "idx_clubs_stadium_id");
 			entity.HasIndex(e => e.Name, "idx_clubs_name_unique_active")
 				.IsUnique()
@@ -164,7 +180,7 @@ public partial class PostgresContext : DbContext
 				.HasColumnName("club_id");
 			entity.Property(e => e.Name).HasColumnName("name");
 			entity.Property(e => e.CoachId).HasColumnName("coach_id");
-			entity.Property(e => e.LogoPhoto).HasColumnName("logo_photo");
+			entity.Property(e => e.LogoPhoto).IsRequired().HasColumnName("logo_photo");
 			entity.Property(e => e.StadiumId).HasColumnName("stadium_id");
 			entity.Property(e => e.DeletedAt).HasColumnName("deleted_at");
 
@@ -192,7 +208,7 @@ public partial class PostgresContext : DbContext
 				.UseIdentityAlwaysColumn()
 				.HasColumnName("league_id");
 			entity.Property(e => e.Name).HasColumnName("name");
-			entity.Property(e => e.LogoPhoto).HasColumnName("logo_photo");
+			entity.Property(e => e.LogoPhoto).IsRequired().HasColumnName("logo_photo");
 			entity.Property(e => e.DateStart).HasColumnName("date_start");
 			entity.Property(e => e.DateEnd).HasColumnName("date_end");
 			entity.Property(e => e.WinnerClubId).HasColumnName("winner_club_id");
@@ -235,6 +251,7 @@ public partial class PostgresContext : DbContext
 			entity.HasIndex(e => e.HomeCoachId, "idx_matches_home_coach_id");
 			entity.HasIndex(e => e.AwayCoachId, "idx_matches_away_coach_id");
 			entity.HasIndex(e => e.StadiumId, "idx_matches_stadium_id");
+			entity.HasIndex(e => e.RefereeId, "idx_matches_referee_id");
 
 			entity.Property(e => e.MatchId)
 				.UseIdentityAlwaysColumn()
@@ -249,7 +266,7 @@ public partial class PostgresContext : DbContext
 			entity.Property(e => e.AwayCoachId).HasColumnName("away_coach_id");
 			entity.Property(e => e.PlannedDate).HasColumnName("planned_date");
 			entity.Property(e => e.StadiumId).HasColumnName("stadium_id");
-			entity.Property(e => e.RefereeFullName).HasColumnName("referee_full_name");
+			entity.Property(e => e.RefereeId).HasColumnName("referee_id");
 			entity.Property(e => e.MatchStatus).HasColumnName("match_status");
 
 			entity.HasOne(d => d.League)
@@ -280,6 +297,11 @@ public partial class PostgresContext : DbContext
 			entity.HasOne(d => d.Stadium)
 				.WithMany()
 				.HasForeignKey(d => d.StadiumId)
+				.OnDelete(DeleteBehavior.Restrict);
+
+			entity.HasOne(d => d.Referee)
+				.WithMany()
+				.HasForeignKey(d => d.RefereeId)
 				.OnDelete(DeleteBehavior.Restrict);
 		});
 
@@ -464,6 +486,9 @@ public partial class PostgresContext : DbContext
 			entity.Property(e => e.ScorerSquadPlayerId).HasColumnName("scorer_squad_player_id");
 			entity.Property(e => e.AssisterSquadPlayerId).HasColumnName("assister_squad_player_id");
 			entity.Property(e => e.GoalType).HasColumnName("goal_type");
+			entity.Property(e => e.IsCancelled)
+				.HasDefaultValue(false)
+				.HasColumnName("is_cancelled");
 			entity.Property(e => e.Minute).HasColumnName("minute");
 			entity.Property(e => e.AddedMinute).HasColumnName("added_minute");
 
@@ -625,6 +650,7 @@ public partial class PostgresContext : DbContext
 			entity.HasOne(d => d.ToClub)
 				.WithMany()
 				.HasForeignKey(d => d.ToClubId)
+				.IsRequired(false)
 				.OnDelete(DeleteBehavior.Restrict);
 
 			entity.HasOne(d => d.TransferAuction)
@@ -633,8 +659,6 @@ public partial class PostgresContext : DbContext
 				.OnDelete(DeleteBehavior.SetNull);
 		});
 
-		// Views
-
 		modelBuilder.Entity<MainEntity>(entity =>
 		{
 			entity.HasNoKey();
@@ -642,6 +666,16 @@ public partial class PostgresContext : DbContext
 
 			entity.Property(e => e.EntityId).HasColumnName("entity_id");
 			entity.Property(e => e.Photo).HasColumnName("photo");
+			entity.Property(e => e.EntityName).HasColumnName("entity_name");
+			entity.Property(e => e.Type).HasColumnName("type");
+		});
+
+		modelBuilder.Entity<MainAdminEntity>(entity =>
+		{
+			entity.HasNoKey();
+			entity.ToView("mainadminentities");
+
+			entity.Property(e => e.EntityId).HasColumnName("entity_id");
 			entity.Property(e => e.EntityName).HasColumnName("entity_name");
 			entity.Property(e => e.Type).HasColumnName("type");
 		});

@@ -1,9 +1,5 @@
 using DTO;
-using Newtonsoft;
 using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
-using System.Collections;
-using System.Net;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -42,29 +38,35 @@ namespace UIElements
 
 		protected override void InitializeStateChildren()
 		{
-			Debug.Log("Called");
-			emailField.value = string.Empty;
-			passwordField.value = string.Empty;
-			passwordConfirmField.value = string.Empty;
+			ClearStateChildren();
 		}
 
-		public override void ClearState()
+		protected override void ClearStateChildren()
 		{
-			emailField.value = string.Empty;
-			passwordField.value = string.Empty;
-			passwordConfirmField.value = string.Empty;
+			if (emailField != null) emailField.value = string.Empty;
+			if (passwordField != null)
+			{
+				passwordField.value = string.Empty;
+				passwordField.isPasswordField = true;
+			}
+			if (passwordConfirmField != null)
+			{
+				passwordConfirmField.value = string.Empty;
+				passwordConfirmField.isPasswordField = true;
+			}
+			passwordEyeButton?.SetActive(false);
+			passwordConfirmEyeButton?.SetActive(false);
+			registrationButton?.SetEnabled(true);
 		}
 
 		protected override void InitializeEvents()
 		{
 			registrationButton.clicked += async () =>
 			{
-				if(!AreFieldsValid())
-				{
-					return;
-				}
-				await Register(emailField.text, passwordField.text);
+				if (!AreFieldsValid()) return;
+				await Register(emailField.value.Trim(), passwordField.value);
 			};
+
 			loginButton.clicked += () => authPage.GoToPanel<LoginPanel>();
 
 			passwordEyeButton.clicked += () =>
@@ -72,6 +74,7 @@ namespace UIElements
 				passwordField.isPasswordField = !passwordField.isPasswordField;
 				passwordEyeButton.SetActive(!passwordField.isPasswordField);
 			};
+
 			passwordConfirmEyeButton.clicked += () =>
 			{
 				passwordConfirmField.isPasswordField = !passwordConfirmField.isPasswordField;
@@ -81,45 +84,37 @@ namespace UIElements
 
 		private bool AreFieldsValid()
 		{
-			if(emailField.text.Length < 3 || emailField.text.Length > 254)
+			string email = emailField.value?.Trim() ?? string.Empty;
+			string password = passwordField.value ?? string.Empty;
+			string confirmPassword = passwordConfirmField.value ?? string.Empty;
+
+			if (email.Length < 3 || email.Length > 254)
 			{
-				pagesContainer.ShowError("Довжина e-mail має бути від 3 до 254 символів");
+				pagesContainer.ShowError("Р”РѕРІР¶РёРЅР° e-mail РјР°С” Р±СѓС‚Рё РІС–Рґ 3 РґРѕ 254 СЃРёРјРІРѕР»С–РІ");
 				return false;
 			}
 
-			if(!Regex.IsMatch(emailField.text, @"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$"))
+			if (!Regex.IsMatch(email, @"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$"))
 			{
-				pagesContainer.ShowError("E-mail введений некоректно");
+				pagesContainer.ShowError("E-mail РІРІРµРґРµРЅРёР№ РЅРµРєРѕСЂРµРєС‚РЅРѕ");
 				return false;
 			}
 
-			if (passwordField.text.Length < 8 || passwordField.text.Length > 64)
+			if (password.Length < 8 || password.Length > 64)
 			{
-				pagesContainer.ShowError("Довжина паролю має бути від 8 до 64 символів");
+				pagesContainer.ShowError("Р”РѕРІР¶РёРЅР° РїР°СЂРѕР»СЋ РјР°С” Р±СѓС‚Рё РІС–Рґ 8 РґРѕ 64 СЃРёРјРІРѕР»С–РІ");
 				return false;
 			}
 
-			if (!Regex.IsMatch(passwordField.text, @"^(?=.*[A-Za-z])(?=.*\d)(?=.*[\W_]).{8,64}$"))
+			if (!Regex.IsMatch(password, @"^(?=.*[A-Za-z])(?=.*\d)(?=.*[\W_]).{8,64}$"))
 			{
-				pagesContainer.ShowError("Пароль повинен містити латинські літери, цифри і спецсимволи");
+				pagesContainer.ShowError("РџР°СЂРѕР»СЊ РїРѕРІРёРЅРµРЅ РјС–СЃС‚РёС‚Рё Р»Р°С‚РёРЅСЃСЊРєС– Р»С–С‚РµСЂРё, С†РёС„СЂРё С– СЃРїРµС†СЃРёРјРІРѕР»Рё");
 				return false;
 			}
 
-			if (passwordConfirmField.text.Length < 8 || passwordConfirmField.text.Length > 64)
+			if (password != confirmPassword)
 			{
-				pagesContainer.ShowError("Довжина паролю має бути від 8 до 64 символів");
-				return false;
-			}
-
-			if (!Regex.IsMatch(passwordConfirmField.text, @"^(?=.*[A-Za-z])(?=.*\d)(?=.*[\W_]).{8,64}$"))
-			{
-				pagesContainer.ShowError("Пароль повинен містити латинські літери, цифри і спецсимволи");
-				return false;
-			}
-
-			if(passwordField.text != passwordConfirmField.text)
-			{
-				pagesContainer.ShowError("Паролі мають співпадати в обох полях");
+				pagesContainer.ShowError("РџР°СЂРѕР»С– РјР°СЋС‚СЊ СЃРїС–РІРїР°РґР°С‚Рё РІ РѕР±РѕС… РїРѕР»СЏС…");
 				return false;
 			}
 
@@ -129,38 +124,43 @@ namespace UIElements
 		private async Task Register(string email, string password)
 		{
 			string url = "https://localhost:7185/goalasso-football/auth/register";
+			string serializedData = JsonConvert.SerializeObject(new AuthPayload { email = email, password = password });
 
-			Temp temp = new Temp() {email = email, password = password };
-
-			string serializedData = JsonConvert.SerializeObject(temp);
+			registrationButton.SetEnabled(false);
 
 			using (UnityWebRequest request = UnityWebRequest.Post(url, serializedData, "application/json"))
 			{
-				UnityWebRequestAsyncOperation operation = request.SendWebRequest();
-
-				while (!operation.isDone)
-				{
-					await Task.Yield();
-				}
+				var operation = request.SendWebRequest();
+				while (!operation.isDone) await Task.Yield();
 
 				if (request.result != UnityWebRequest.Result.Success)
 				{
-					pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text) ? request.error : request.downloadHandler.text);
+					pagesContainer.ShowError(Utils.ExtractErrorMessage(request));
 				}
 				else
 				{
-					Debug.Log("Temp " + request.downloadHandler.text);
-					GetTemp info = JsonConvert.DeserializeObject<GetTemp>(request.downloadHandler.text);
-
-					PlayerPrefs.SetString("accessToken", info.accessToken);
-					if (info.coachId != null)
+					AuthResponse info = JsonConvert.DeserializeObject<AuthResponse>(request.downloadHandler.text);
+					if (info != null && !string.IsNullOrEmpty(info.AccessToken))
 					{
-						await GetCoachInfo(info.coachId.Value);
+						PlayerPrefs.SetString("accessToken", info.AccessToken);
+						Utils.CoachStaticDTO = null;
+
+						if (info.CoachId.HasValue)
+						{
+							await GetCoachInfo(info.CoachId.Value);
+						}
+
+						ClearStateChildren();
+						pagesContainer.GoToPage<MainPage>();
 					}
-					ClearState();
-					pagesContainer.GoToPage<MainPage>();
+					else
+					{
+						pagesContainer.ShowError("РќРµРєРѕСЂРµРєС‚РЅР° РІС–РґРїРѕРІС–РґСЊ СЃРµСЂРІРµСЂР° СЂРµС”СЃС‚СЂР°С†С–С—");
+					}
 				}
 			}
+
+			registrationButton.SetEnabled(true);
 		}
 
 		private async Task<bool> GetCoachInfo(int accountId)
@@ -169,35 +169,31 @@ namespace UIElements
 
 			using (UnityWebRequest request = UnityWebRequest.Get(url))
 			{
-				UnityWebRequestAsyncOperation operation = request.SendWebRequest();
-
-				while (!operation.isDone)
-				{
-					await Task.Yield();
-				}
+				Utils.AttachBearerToken(request);
+				var operation = request.SendWebRequest();
+				while (!operation.isDone) await Task.Yield();
 
 				if (request.result != UnityWebRequest.Result.Success)
 				{
+					Utils.CoachStaticDTO = null;
 					return false;
 				}
-				else
-				{
-					Utils.CoachStaticDTO = JsonConvert.DeserializeObject<CoachStaticDTO>(request.downloadHandler.text);
-					return true;
-				}
+
+				Utils.CoachStaticDTO = JsonConvert.DeserializeObject<CoachStaticDTO>(request.downloadHandler.text);
+				return true;
 			}
 		}
 
-		struct Temp
+		private class AuthPayload
 		{
 			public string email;
 			public string password;
 		}
 
-		struct GetTemp
+		private class AuthResponse
 		{
-			public string accessToken;
-			public int? coachId;
+			public string AccessToken { get; set; }
+			public int? CoachId { get; set; }
 		}
 	}
 }

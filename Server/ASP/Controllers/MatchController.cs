@@ -19,6 +19,7 @@ namespace ASP.Controllers
 		private readonly ClubsRepository _clubsRepository;
 		private readonly CoachesRepository _coachesRepository;
 		private readonly StadiumsRepository _stadiumsRepository;
+		private readonly RefereesRepository _refereesRepository;
 		private readonly PlayersRepository _playersRepository;
 		private readonly SquadsRepository _squadsRepository;
 		private readonly SquadPlayerStatusHistoriesRepository _squadPlayerStatusHistoriesRepository;
@@ -36,6 +37,7 @@ namespace ASP.Controllers
 			ClubsRepository clubsRepository,
 			CoachesRepository coachesRepository,
 			StadiumsRepository stadiumsRepository,
+			RefereesRepository refereesRepository,
 			PlayersRepository playersRepository,
 			SquadsRepository squadsRepository,
 			SquadPlayerStatusHistoriesRepository squadPlayerStatusHistoriesRepository,
@@ -52,6 +54,7 @@ namespace ASP.Controllers
 			_clubsRepository = clubsRepository;
 			_coachesRepository = coachesRepository;
 			_stadiumsRepository = stadiumsRepository;
+			_refereesRepository = refereesRepository;
 			_playersRepository = playersRepository;
 			_squadsRepository = squadsRepository;
 			_squadPlayerStatusHistoriesRepository = squadPlayerStatusHistoriesRepository;
@@ -64,15 +67,18 @@ namespace ASP.Controllers
 
 		[HttpGet("match-previews")]
 		public async Task<IActionResult> GetMatchPreviews(
-			[FromQuery] DateTime date,
-			[FromQuery] MatchStatus? matchStatus,
+			[FromQuery] DateOnly date,
+			[FromQuery] int timezoneOffsetMinutes = 0,
+			[FromQuery] MatchStatus? matchStatus = null,
 			[FromQuery] int page = 1,
 			[FromQuery] int pageSize = 20)
 		{
 			if (page < 1) page = 1;
 			if (pageSize < 1 || pageSize > 100) pageSize = 20;
+			if (timezoneOffsetMinutes < -720 || timezoneOffsetMinutes > 840)
+				return BadRequest("Некоректний зсув часового поясу.");
 
-			DateTime startUtc = DateTime.SpecifyKind(date.Date, DateTimeKind.Utc);
+			DateTime startUtc = date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddMinutes(-timezoneOffsetMinutes);
 			DateTime endUtc = startUtc.AddDays(1);
 
 			var pagedKeys = await _matchesRepository.GetPagedLeagueRoundKeys(startUtc, endUtc, matchStatus, page, pageSize);
@@ -125,6 +131,7 @@ namespace ASP.Controllers
 			var clubs = await _clubsRepository.GetByIds(new[] { match.HomeClubId, match.AwayClubId });
 			var coaches = await _coachesRepository.GetByIds(new[] { match.HomeCoachId, match.AwayCoachId });
 			var stadium = await _stadiumsRepository.GetById(match.StadiumId);
+			var referee = await _refereesRepository.GetById(match.RefereeId);
 			var statusHistories = await _matchStatusHistoriesRepository.GetByMatchId(matchId);
 
 			var acceptedSquad = await _squadsRepository.GetAcceptedByMatch(matchId);
@@ -198,6 +205,7 @@ namespace ASP.Controllers
 
 						return new Event
 						{
+							EventId = g.GoalId,
 							PlayerId = scorerSp.PlayerId,
 							PlayerName = scorerPlayer?.FullName ?? string.Empty,
 							PlayerNumber = scorerSp.ShirtNumber,
@@ -207,6 +215,7 @@ namespace ASP.Controllers
 								GoalType.Penalty => EventType.Penalty,
 								_ => EventType.Autogoal
 							},
+							IsCancelled = g.IsCancelled,
 							Tooltip = tooltip,
 							Minute = g.Minute,
 							AddedMinute = g.AddedMinute
@@ -222,6 +231,7 @@ namespace ASP.Controllers
 
 						return new Event
 						{
+							EventId = c.CardId,
 							PlayerId = receiverSp.PlayerId,
 							PlayerName = receiverPlayer?.FullName ?? string.Empty,
 							PlayerNumber = receiverSp.ShirtNumber,
@@ -231,6 +241,7 @@ namespace ASP.Controllers
 								CardType.Red => EventType.Red,
 								_ => EventType.SecondYellow
 							},
+							IsCancelled = false,
 							Tooltip = c.Reason,
 							Minute = c.Minute,
 							AddedMinute = c.AddedMinute
@@ -251,10 +262,12 @@ namespace ASP.Controllers
 
 						return new Event
 						{
+							EventId = s.SubstitutionId,
 							PlayerId = onSp.PlayerId,
 							PlayerName = onPlayer?.FullName ?? string.Empty,
 							PlayerNumber = onSp.ShirtNumber,
 							EventType = EventType.Substitution,
+							IsCancelled = false,
 							Tooltip = offName,
 							Minute = s.Minute,
 							AddedMinute = s.AddedMinute
@@ -267,6 +280,7 @@ namespace ASP.Controllers
 					ClubName = club.Name,
 					ClubLogo = ImageUrlHelper.ResolveImageUrl(scheme, host, "clubs", club.LogoPhoto, "default_club.png"),
 					GoalsCount = goalsCount,
+					CoachId = coach?.CoachId ?? 0,
 					CoachName = coach?.Name ?? string.Empty,
 					MainSquadPlayers = MapPlayers(MatchPlayerType.Starting),
 					SubSquadPlayers = MapPlayers(MatchPlayerType.Substitute),
@@ -292,162 +306,44 @@ namespace ASP.Controllers
 					Round = match.Round,
 					LogoPhoto = ImageUrlHelper.ResolveImageUrl(scheme, host, "leagues", league?.LogoPhoto, "default_league.png")
 				},
+				StadiumId = match.StadiumId,
 				StadiumName = stadium?.Name ?? string.Empty,
-				RefereeName = match.RefereeFullName,
+				RefereeId = match.RefereeId,
+				RefereeName = referee?.FullName ?? string.Empty,
+				RefereeCountry = referee?.Country ?? string.Empty,
 				HomeClubPreview = BuildClubPreview(homeClub, homeCoach, match.HomeGoalsCount, match.HomeClubId),
 				AwayClubPreview = BuildClubPreview(awayClub, awayCoach, match.AwayGoalsCount, match.AwayClubId)
 			});
 		}
 
-		[HttpPost("create")]
-		[Authorize(Roles = "Admin")]
-		public async Task<IActionResult> CreateMatch([FromBody] MatchCreateDTO dto)
-		{
-			if (dto.HomeTeamId == dto.AwayTeamId)
-				return BadRequest("Команди господарів та гостей мають бути різними.");
-
-			if (string.IsNullOrWhiteSpace(dto.RefereeName))
-				return BadRequest("ПІБ арбітра не може бути порожнім.");
-
-			var league = await _leaguesRepository.GetById(dto.LeagueId);
-			if (league == null) return NotFound("Лігу не знайдено.");
-
-			var clubs = await _clubsRepository.GetByIds(new[] { dto.HomeTeamId, dto.AwayTeamId }, activeOnly: true);
-			if (!clubs.TryGetValue(dto.HomeTeamId, out var homeClub) || !clubs.TryGetValue(dto.AwayTeamId, out var awayClub))
-				return BadRequest("Один або обидва клуби не знайдено або деактивовано.");
-
-			var stadium = await _stadiumsRepository.GetById(dto.StadiumId, activeOnly: true);
-			if (stadium == null) return BadRequest("Обраний стадіон не знайдено або деактивовано.");
-
-			DateTime plannedUtc = dto.StartDate.Kind == DateTimeKind.Utc
-				? dto.StartDate
-				: dto.StartDate.ToUniversalTime();
-
-			DateOnly plannedDay = DateOnly.FromDateTime(plannedUtc);
-			if (plannedDay < league.DateStart || plannedDay > league.DateEnd)
-				return BadRequest("Дата матчу виходить за межі терміну проведення ліги.");
-
-			await using var transaction = await _context.Database.BeginTransactionAsync();
-			try
-			{
-				var match = new Match
-				{
-					LeagueId = dto.LeagueId,
-					Round = (short)dto.Round,
-					HomeClubId = dto.HomeTeamId,
-					HomeCoachId = homeClub.CoachId,
-					AwayClubId = dto.AwayTeamId,
-					AwayCoachId = awayClub.CoachId,
-					StadiumId = dto.StadiumId,
-					RefereeFullName = dto.RefereeName.Trim(),
-					PlannedDate = plannedUtc,
-					MatchStatus = dto.Status,
-					HomeGoalsCount = dto.HomeGoals,
-					AwayGoalsCount = dto.AwayGoals
-				};
-
-				// Тригер БД trg_matches_check_clubs_in_league перевірить участь клубів у лізі
-				await _matchesRepository.CreateMatch(match);
-				await _matchStatusHistoriesRepository.Add(match.MatchId, match.MatchStatus, DateTime.UtcNow);
-
-				if (dto.Status != MatchStatus.Finished && league.WinnerClubId != null)
-				{
-					await _leaguesRepository.SetWinnerClub(league, null);
-				}
-				else if (dto.Status == MatchStatus.Finished)
-				{
-					await _domainHelper.TryUpdateLeagueWinnerIfFinishedAsync(dto.LeagueId);
-				}
-
-				await transaction.CommitAsync();
-				return Ok(match);
-			}
-			catch (Exception ex)
-			{
-				await transaction.RollbackAsync();
-				return BadRequest(DbExceptionHelper.ExtractErrorMessage(ex, "Помилка створення матчу"));
-			}
-		}
-
-		[HttpPut("{matchId}/planned-date")]
-		[Authorize(Roles = "Admin")]
-		public async Task<IActionResult> UpdatePlannedDate(int matchId, [FromBody] MatchPlannedDateUpdateRequest request)
-		{
-			var match = await _matchesRepository.GetById(matchId);
-			if (match == null) return NotFound("Матч не знайдено.");
-
-			if (match.MatchStatus != MatchStatus.Scheduled)
-				return BadRequest("Змінювати дату можна лише для запланованого матчу.");
-
-			var league = await _leaguesRepository.GetById(match.LeagueId);
-			if (league == null) return NotFound("Лігу не знайдено.");
-
-			DateTime newDateUtc = request.PlannedDate.Kind == DateTimeKind.Utc
-				? request.PlannedDate
-				: request.PlannedDate.ToUniversalTime();
-
-			if (newDateUtc <= DateTime.UtcNow)
-				return BadRequest("Нова дата матчу повинна бути в майбутньому.");
-
-			DateOnly newDay = DateOnly.FromDateTime(newDateUtc);
-			if (newDay < league.DateStart || newDay > league.DateEnd)
-				return BadRequest("Нова дата матчу виходить за межі дат проведення ліги.");
-
-			DateTime checkStart = newDateUtc.Date.AddDays(-2);
-			DateTime checkEnd = newDateUtc.Date.AddDays(3);
-
-			var clubConflicts = await _matchesRepository.GetMatchesForClubsInRange(
-				new[] { match.HomeClubId, match.AwayClubId },
-				checkStart,
-				checkEnd,
-				excludeMatchId: matchId);
-
-			if (clubConflicts.Any(cm => Math.Abs((cm.PlannedDate.Date - newDateUtc.Date).Days) <= 2))
-				return BadRequest("Один із клубів вже має інший матч надто близько до обраної дати (потрібно мінімум 2 дні відпочинку).");
-
-			var stadiumConflicts = await _matchesRepository.GetMatchesForStadiumInRange(
-				match.StadiumId,
-				newDateUtc.Date.AddDays(-1),
-				newDateUtc.Date.AddDays(2),
-				excludeMatchId: matchId);
-
-			if (stadiumConflicts.Any(sm => Math.Abs((sm.PlannedDate.Date - newDateUtc.Date).Days) <= 1))
-				return BadRequest("Стадіон зайнятий іншим матчем надто близько до обраної дати.");
-
-			var existingSquad = await _squadsRepository.GetByMatchId(matchId);
-			var activeSquadPlayerIds = existingSquad
-				.Where(sp => sp.PlayerStatus != SquadPlayerStatus.Rejected)
-				.Select(sp => sp.PlayerId)
-				.ToList();
-
-			if (activeSquadPlayerIds.Count > 0)
-			{
-				var squadPlayersInfo = await _playersRepository.GetByIds(activeSquadPlayerIds);
-				foreach (var spPlayer in squadPlayersInfo.Values)
-				{
-					if (!spPlayer.ContractEndDate.HasValue || newDay > spPlayer.ContractEndDate.Value)
-					{
-						return BadRequest($"Неможливо перенести матч на {newDay:dd.MM.yyyy}: контракт гравця '{spPlayer.FullName}' завершується раніше.");
-					}
-				}
-			}
-
-			match.PlannedDate = newDateUtc;
-			await _matchesRepository.SaveChangesAsync();
-
-			return Ok(new { message = "Дату матчу успішно оновлено", plannedDate = match.PlannedDate });
-		}
-
 		[HttpGet("club-players/{clubId}")]
+		[Authorize(Roles = "Admin,Coach")]
 		public async Task<IActionResult> GetClubPlayers(int clubId)
 		{
+			if (!User.IsInRole("Admin"))
+			{
+				var (_, coachClub, authError) = await _domainHelper.GetAuthenticatedCoachAndClubAsync(User);
+				if (authError != null) return StatusCode(403, authError);
+				if (coachClub!.ClubId != clubId)
+					return StatusCode(403, "Доступ дозволено лише до гравців власного клубу");
+			}
+
 			var players = await _playersRepository.GetClubPlayers(clubId);
 			return Ok(players);
 		}
 
 		[HttpGet("existing-squad/{matchId}/{clubId}")]
+		[Authorize(Roles = "Admin,Coach")]
 		public async Task<IActionResult> GetExistingSquad(int matchId, int clubId)
 		{
+			if (!User.IsInRole("Admin"))
+			{
+				var (_, coachClub, authError) = await _domainHelper.GetAuthenticatedCoachAndClubAsync(User);
+				if (authError != null) return StatusCode(403, authError);
+				if (coachClub!.ClubId != clubId)
+					return StatusCode(403, "Доступ дозволено лише до заявки власного клубу");
+			}
+
 			var squadEntries = await _squadsRepository.GetByMatchAndClub(matchId, clubId);
 			var players = await _playersRepository.GetByIds(squadEntries.Select(sp => sp.PlayerId));
 
@@ -497,6 +393,8 @@ namespace ASP.Controllers
 			if (clubPlayers.Count != incomingPlayerIds.Count || clubPlayers.Values.Any(p => p.ClubId != squad.ClubId))
 				return BadRequest("У заявці містяться неіснуючі гравці або гравці, які не належать вашому клубу.");
 
+			var suspendedPlayerIds = await GetSuspendedPlayerIdsAsync(match, squad.ClubId, incomingPlayerIds);
+
 			DateOnly matchDay = DateOnly.FromDateTime(match.PlannedDate);
 			foreach (var player in clubPlayers.Values)
 			{
@@ -505,12 +403,76 @@ namespace ASP.Controllers
 
 				if (await _transferAuctionsRepository.HasBlockingAuctionForPlayer(player.PlayerId))
 					return BadRequest($"Неможливо подати гравця '{player.FullName}': він зараз виставлений на трансферний аукціон.");
+
+				if (suspendedPlayerIds.Contains(player.PlayerId))
+					return BadRequest($"Неможливо подати гравця '{player.FullName}': гравець дискваліфікований через червону або другу жовту картку у попередньому матчі ліги.");
 			}
 
 			await using var transaction = await _context.Database.BeginTransactionAsync();
 			try
 			{
 				var existingDbPlayers = await _squadsRepository.GetByMatchAndClub(squad.MatchId, squad.ClubId);
+				var acceptedDbByPlayerId = existingDbPlayers
+					.Where(db => db.PlayerStatus == SquadPlayerStatus.Accepted)
+					.ToDictionary(db => db.PlayerId);
+				var acceptedDb = acceptedDbByPlayerId.Values.ToList();
+				var incomingEditable = squad.Squad
+					.Where(m => !acceptedDbByPlayerId.ContainsKey(m.PlayerId))
+					.ToList();
+
+				string? validationError = null;
+				int effectiveStartingCount = acceptedDb.Count(p => p.MatchPlayerType == MatchPlayerType.Starting)
+					+ incomingEditable.Count(m => m.IsStarting);
+				int effectiveStartingGkCount = acceptedDb.Count(p => p.MatchPlayerType == MatchPlayerType.Starting && p.MatchPosition == MatchPosition.GK)
+					+ incomingEditable.Count(m => m.IsStarting && m.Position == MatchPosition.GK);
+				bool hasAcceptedCaptain = acceptedDb.Any(p => p.IsCaptain);
+				int incomingCaptainCount = incomingEditable.Count(m => m.IsCaptain);
+
+				if (effectiveStartingCount > 11)
+				{
+					validationError = $"У стартовому складі не може бути більше 11 гравців (передано {effectiveStartingCount}).";
+				}
+				else if (incomingEditable.Any(m => m.ShirtNumber <= 0 || m.ShirtNumber >= 100))
+				{
+					validationError = "Номери футболок мають бути в межах від 1 до 99.";
+				}
+				else
+				{
+					var allShirtNumbers = acceptedDb.Select(p => (int)p.ShirtNumber)
+						.Concat(incomingEditable.Select(m => m.ShirtNumber))
+						.ToList();
+					if (allShirtNumbers.Distinct().Count() != allShirtNumbers.Count)
+					{
+						validationError = "Номери футболок мають бути унікальними.";
+					}
+					else if (effectiveStartingGkCount > 1)
+					{
+						validationError = "У стартовому складі може бути лише один воротар.";
+					}
+					else if (effectiveStartingCount == 11 && effectiveStartingGkCount == 0)
+					{
+						validationError = "Відсутній воротар у стартовому складі.";
+					}
+					else if (hasAcceptedCaptain && incomingCaptainCount > 0)
+					{
+						validationError = "Неможливо змінити капітана: капітан команди вже затверджений.";
+					}
+					else if (incomingEditable.Any(m => m.IsCaptain && !m.IsStarting))
+					{
+						validationError = "Капітаном може бути лише гравець стартового складу.";
+					}
+					else if (incomingCaptainCount > 1)
+					{
+						validationError = "У команді може бути лише один капітан.";
+					}
+				}
+
+				if (validationError != null)
+				{
+					await transaction.RollbackAsync();
+					return BadRequest(validationError);
+				}
+
 				var incomingSet = incomingPlayerIds.ToHashSet();
 
 				var playersToRemove = existingDbPlayers
@@ -555,7 +517,6 @@ namespace ASP.Controllers
 
 				if (existingUpdates.Count > 0)
 				{
-					// Звільняємо обмеження унікальних індексів (капітан, основний воротар, номери) перед фінальним оновленням
 					var usedNumbers = existingDbPlayers
 						.Where(db => !playersToRemove.Contains(db))
 						.Select(db => db.ShirtNumber)
@@ -665,11 +626,17 @@ namespace ASP.Controllers
 						PlayerId = s.PlayerId,
 						PlayerName = player?.FullName ?? string.Empty,
 						Position = s.MatchPosition,
+						PlayerType = s.MatchPlayerType,
 						MatchId = s.MatchId,
 						MatchName = $"{homeName} - {awayName}",
+						MatchPlannedDate = match?.PlannedDate ?? default,
 						PlayerStatus = s.PlayerStatus
 					};
-				}).ToList();
+				})
+				.OrderBy(r => r.MatchPlannedDate)
+				.ThenBy(r => r.MatchId)
+				.ThenBy(r => r.PlayerName)
+				.ToList();
 
 			return Ok(requests);
 		}
@@ -693,16 +660,6 @@ namespace ASP.Controllers
 			if (error != null) return BadRequest(error);
 
 			return Ok();
-		}
-
-		[HttpPut("review-squad-player")]
-		[Authorize(Roles = "Admin")]
-		public async Task<IActionResult> ReviewSquadPlayer([FromBody] SquadPlayerStatusUpdateDTO dto)
-		{
-			var error = await ApplySquadStatusUpdatesAsync(new[] { dto });
-			if (error != null) return BadRequest(error);
-
-			return Ok(new { message = "Статус заявки гравця оновлено" });
 		}
 
 		[HttpPost("{matchId}/start")]
@@ -731,13 +688,6 @@ namespace ASP.Controllers
 		public async Task<IActionResult> EndMatch(int matchId, [FromQuery] DateTime? occurredAt = null)
 		{
 			return await TransitionMatchStatusAsync(matchId, MatchStatus.Finished, occurredAt);
-		}
-
-		[HttpPut("update-status")]
-		[Authorize(Roles = "Admin")]
-		public async Task<IActionResult> UpdateMatchStatus([FromBody] MatchStatusUpdateDTO dto)
-		{
-			return await TransitionMatchStatusAsync(dto.MatchId, dto.NewStatus, null);
 		}
 
 		private async Task<IActionResult> TransitionMatchStatusAsync(int matchId, MatchStatus newStatus, DateTime? occurredAt)
@@ -771,13 +721,37 @@ namespace ASP.Controllers
 					var squadPlayers = await _squadsRepository.GetByMatchId(matchId);
 					var squadHistories = new List<SquadPlayerStatusHistory>();
 
-					foreach (var sp in squadPlayers.Where(p => p.PlayerStatus == SquadPlayerStatus.InReview))
+					var inReviewPlayers = squadPlayers.Where(p => p.PlayerStatus == SquadPlayerStatus.InReview).ToList();
+					var homeSuspended = await GetSuspendedPlayerIdsAsync(
+						match,
+						match.HomeClubId,
+						inReviewPlayers.Where(p => p.ClubId == match.HomeClubId).Select(p => p.PlayerId));
+					var awaySuspended = await GetSuspendedPlayerIdsAsync(
+						match,
+						match.AwayClubId,
+						inReviewPlayers.Where(p => p.ClubId == match.AwayClubId).Select(p => p.PlayerId));
+
+					bool clearedSuspendedCaptain = false;
+					foreach (var sp in inReviewPlayers)
 					{
-						sp.PlayerStatus = SquadPlayerStatus.Accepted;
+						bool isSuspended = (sp.ClubId == match.HomeClubId && homeSuspended.Contains(sp.PlayerId))
+										   || (sp.ClubId == match.AwayClubId && awaySuspended.Contains(sp.PlayerId));
+
+						var targetStatus = isSuspended ? SquadPlayerStatus.Rejected : SquadPlayerStatus.Accepted;
+						sp.PlayerStatus = targetStatus;
+						if (isSuspended)
+						{
+							if (sp.IsCaptain)
+							{
+								clearedSuspendedCaptain = true;
+							}
+							sp.IsCaptain = false;
+						}
+
 						squadHistories.Add(new SquadPlayerStatusHistory
 						{
 							SquadPlayerId = sp.SquadPlayerId,
-							SquadPlayerStatus = SquadPlayerStatus.Accepted,
+							SquadPlayerStatus = targetStatus,
 							ChangedAt = timestamp
 						});
 					}
@@ -817,7 +791,7 @@ namespace ASP.Controllers
 					bool hadRejectedCaptain = ClearRejectedCaptains(
 						squadPlayers.Where(p => p.ClubId == match.HomeClubId || p.ClubId == match.AwayClubId));
 
-					if (hadRejectedCaptain)
+					if (hadRejectedCaptain || clearedSuspendedCaptain)
 					{
 						await _squadsRepository.SaveChangesAsync();
 					}
@@ -843,7 +817,6 @@ namespace ASP.Controllers
 					match.AwayGoalsCount ??= 0;
 				}
 
-				// Тригер БД trg_matches_check_status_transition перевіряє коректність переходу статусів
 				match.MatchStatus = newStatus;
 				await _matchesRepository.SaveChangesAsync();
 				await _matchStatusHistoriesRepository.Add(matchId, newStatus, timestamp);
@@ -887,6 +860,40 @@ namespace ASP.Controllers
 				DateTime now = DateTime.UtcNow;
 				var histories = new List<SquadPlayerStatusHistory>();
 
+				var acceptedGroups = entities
+					.Where(e => updateMap[e.SquadPlayerId] == SquadPlayerStatus.Accepted)
+					.GroupBy(e => (e.MatchId, e.ClubId))
+					.ToList();
+
+				if (acceptedGroups.Count > 0)
+				{
+					var playersMap = await _playersRepository.GetByIds(
+						acceptedGroups.SelectMany(g => g.Select(e => e.PlayerId)));
+
+					foreach (var group in acceptedGroups)
+					{
+						if (!matches.TryGetValue(group.Key.MatchId, out var groupMatch))
+						{
+							continue;
+						}
+
+						var suspendedIds = await GetSuspendedPlayerIdsAsync(
+							groupMatch,
+							group.Key.ClubId,
+							group.Select(e => e.PlayerId));
+
+						var suspendedEntity = group.FirstOrDefault(e => suspendedIds.Contains(e.PlayerId));
+						if (suspendedEntity != null)
+						{
+							string playerName = playersMap.TryGetValue(suspendedEntity.PlayerId, out var p)
+								? p.FullName
+								: $"#{suspendedEntity.PlayerId}";
+							await transaction.RollbackAsync();
+							return $"Неможливо прийняти заявку гравця '{playerName}': гравець дискваліфікований через червону або другу жовту картку у попередньому матчі ліги.";
+						}
+					}
+				}
+
 				foreach (var entity in entities)
 				{
 					if (matches.TryGetValue(entity.MatchId, out var match) && match.MatchStatus != MatchStatus.Scheduled)
@@ -923,6 +930,15 @@ namespace ASP.Controllers
 				await transaction.RollbackAsync();
 				return DbExceptionHelper.ExtractErrorMessage(ex, "Виникла помилка при збереженні статусів заявок.");
 			}
+		}
+
+		private async Task<HashSet<int>> GetSuspendedPlayerIdsAsync(Match match, int clubId, IEnumerable<int> playerIds)
+		{
+			var ids = playerIds.Distinct().ToList();
+			if (ids.Count == 0) return new HashSet<int>();
+
+			var previousClubMatch = await _matchesRepository.GetPreviousMatchForClubInLeague(match, clubId);
+			return await _cardsRepository.GetSuspendedPlayerIdsForMatch(match, clubId, previousClubMatch, ids);
 		}
 
 		private static void MapSquadMemberToEntity(SquadPlayer entity, SquadMemberModel model)

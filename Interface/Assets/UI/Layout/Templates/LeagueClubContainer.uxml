@@ -1,7 +1,7 @@
 <ui:UXML xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" noNamespaceSchemaLocation="../../UIElementsSchema/UIElements.xsd" editor-extension-mode="False">
     <ui:Button name="LeagueClubContainer" class="light-black" style="flex-grow: 0; flex-shrink: 0; width: 100%; border-radius: 18px; flex-direction: row; justify-content: space-between; align-items: center; padding: 15px 20px; overflow: hidden;">
         <ui:VisualElement style="flex-grow: 0; flex-direction: row; flex-shrink: 0; align-items: center;">
-            <ui:Image name="HomeClubImage" source="project://database/Assets/UI/Images/Wireframe.png?fileID=2800000&amp;guid=e7c5a0d313294a040814c8005011eed8&amp;type=3#Wireframe" style="width: 48px; height: 48px; flex-shrink: 0;"/>
+            <ui:Image name="HomeClubImage" picking-mode="Ignore" scale-mode="ScaleToFit" source="project://database/Assets/UI/Images/Wireframe.png?fileID=2800000&amp;guid=e7c5a0d313294a040814c8005011eed8&amp;type=3#Wireframe" style="width: 48px; height: 48px; flex-shrink: 0;"/>
             <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; height: 100%; width: 15px;"/>
             <ui:Label text="Клуб" name="ClubNameLabel" class="highlighted white" style="margin: 0; padding: 0; font-size: 24px; -unity-text-align: middle-left;"/>
         </ui:VisualElement>

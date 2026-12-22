@@ -13,6 +13,8 @@ namespace DTO
 	{
 		public int MatchId { get; set; }
 
+		public short Round { get; set; }
+
 		public int? HomeGoalsCount { get; set; }
 
 		public int? AwayGoalsCount { get; set; }

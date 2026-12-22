@@ -2,6 +2,7 @@ using ADO.Models;
 using ADO.Repositories;
 using ASP.Utilities;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
@@ -47,6 +48,7 @@ builder.Services.AddDbContext<PostgresContext>(options => options.UseNpgsql(data
 builder.Services.AddScoped<AccountsRepository>();
 builder.Services.AddScoped<CoachesRepository>();
 builder.Services.AddScoped<StadiumsRepository>();
+builder.Services.AddScoped<RefereesRepository>();
 builder.Services.AddScoped<ClubsRepository>();
 builder.Services.AddScoped<PlayersRepository>();
 builder.Services.AddScoped<LeaguesRepository>();
@@ -87,12 +89,33 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 builder.Services.AddAuthorization();
 
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+	.ConfigureApiBehaviorOptions(options =>
+	{
+		options.InvalidModelStateResponseFactory = _ =>
+			new BadRequestObjectResult(new
+			{
+				message = "Передано некоректні або неповні дані запиту"
+			});
+	});
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
+
+app.UseExceptionHandler(errorApp =>
+{
+	errorApp.Run(async context =>
+	{
+		context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+		context.Response.ContentType = "application/json; charset=utf-8";
+		await context.Response.WriteAsJsonAsync(new
+		{
+			message = "Внутрішня помилка сервера. Спробуйте пізніше."
+		});
+	});
+});
 
 if (app.Environment.IsDevelopment())
 {

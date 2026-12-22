@@ -75,6 +75,14 @@
                             <ui:VisualElement name="Gap" style="flex-grow: 0; width: 15px; height: 100%; flex-shrink: 0;"/>
                             <ui:Label text="Аналітика"/>
                         </ui:Button>
+                        <ui:VisualElement name="CoachClubContainer" style="flex-grow: 0; flex-shrink: 0;">
+                            <ui:VisualElement name="Gap" style="flex-grow: 0; width: 100%; height: 22px; flex-shrink: 0;"/>
+                            <ui:Button name="CoachClubTabButton" class="custom-button" style="flex-direction: row; align-items: center; margin: 0; padding: 0; background-color: rgba(188, 188, 188, 0); border-width: 0;">
+                                <ui:Image source="project://database/Assets/UI/Images/Club.png?fileID=2800000&amp;guid=3a7860d6584925449a3ac0b1e7368734&amp;type=3#Club" style="background-color: rgba(0, 0, 0, 0); flex-shrink: 0;"/>
+                                <ui:VisualElement name="Gap" style="flex-grow: 0; width: 15px; height: 100%; flex-shrink: 0;"/>
+                                <ui:Label text="Клуб"/>
+                            </ui:Button>
+                        </ui:VisualElement>
                     </ui:VisualElement>
                     <ui:VisualElement name="AdminPanel" style="flex-grow: 1; flex-shrink: 0;">
                         <ui:VisualElement name="Gap" style="flex-grow: 0; width: 100%; height: 22px; flex-shrink: 0;"/>
@@ -119,6 +127,12 @@
                             <ui:VisualElement name="Gap" style="flex-grow: 0; width: 15px; height: 100%; flex-shrink: 0;"/>
                             <ui:Label text="Стадіон"/>
                         </ui:Button>
+                        <ui:VisualElement name="Gap" style="flex-grow: 0; width: 100%; height: 22px; flex-shrink: 0;"/>
+                        <ui:Button name="RefereeTabButton" class="custom-button" style="flex-direction: row; align-items: center; margin: 0; padding: 0; background-color: rgba(188, 188, 188, 0); border-width: 0;">
+                            <ui:Image source="project://database/Assets/UI/Images/Stadium.png?fileID=2800000&amp;guid=256e8d620959dfa46aa9656904a421d3&amp;type=3#Stadium" style="background-color: rgba(0, 0, 0, 0); flex-shrink: 0;"/>
+                            <ui:VisualElement name="Gap" style="flex-grow: 0; width: 15px; height: 100%; flex-shrink: 0;"/>
+                            <ui:Label text="Суддя"/>
+                        </ui:Button>
                     </ui:VisualElement>
                 </ui:VisualElement>
                 <ui:VisualElement name="LowerContainer" style="flex-grow: 0; flex-shrink: 0; flex-direction: row; justify-content: space-between;">
@@ -138,6 +152,7 @@
                 <UIElements.MainPanel name="MainPanel" league-container="project://database/Assets/UI/Layout/Templates/LeagueContainer.uxml?fileID=9197481963319205126&amp;guid=3c3b2b42d03b76c40af7a83596e1ee7b&amp;type=3#LeagueContainer" match-container="project://database/Assets/UI/Layout/Templates/MatchContainer.uxml?fileID=9197481963319205126&amp;guid=38311a03a74c0364c9d95e9cdfb9d60a&amp;type=3#MatchContainer" default-image="project://database/Assets/UI/Images/Wireframe.png?fileID=2800000&amp;guid=e7c5a0d313294a040814c8005011eed8&amp;type=3#Wireframe" class="dark-black custom-element" style="flex-grow: 1; height: 100%; flex-shrink: 0; align-items: flex-start; border-radius: 30px; padding: 35px; flex-direction: column-reverse; justify-content: flex-end; display: flex; overflow: hidden;">
                     <ui:Button name="LoadMoreButton" text="Завантажити більше" class="my-button primary-btn" style="margin: 0;"/>
                     <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 20px;"/>
+                    <ui:Label name="EmptyMatchesLabel" text="Матчів за обраним фільтром немає" class="grey" style="display: none; width: 100%; font-size: 24px; -unity-text-align: middle-center; margin-top: 30px;"/>
                     <ui:ListView name="LeaguesListView" horizontal-scroller-visibility="Hidden" selection-type="None" class="dark-black my-list-view" style="flex-shrink: 1; width: 100%; flex-grow: 1; overflow: visible; height: auto;"/>
                     <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 35px;"/>
                     <ui:VisualElement name="TopContainer" style="flex-grow: 0; flex-direction: row; justify-content: space-between; align-items: center; flex-shrink: 0; width: 100%;">
@@ -159,8 +174,8 @@
                     </ui:VisualElement>
                 </UIElements.MainPanel>
                 <UIElements.MatchPanel name="MatchPanel" default-image="project://database/Assets/UI/Images/Wireframe.png?fileID=2800000&amp;guid=e7c5a0d313294a040814c8005011eed8&amp;type=3#Wireframe" class="dark-black custom-element" style="flex-grow: 1; height: 100%; flex-shrink: 0; align-items: flex-start; border-radius: 30px; padding: 35px; flex-direction: column; justify-content: flex-start; display: flex; overflow: hidden;">
-                    <ui:VisualElement name="HeaderContainer" style="flex-grow: 0; flex-shrink: 0; width: 100%; flex-direction: row; justify-content: space-between; align-items: center;">
-                        <ui:VisualElement style="flex-grow: 1; flex-direction: row; align-items: center;">
+                    <ui:VisualElement name="HeaderContainer" style="flex-grow: 0; flex-shrink: 0; width: 100%; flex-direction: row; justify-content: space-between; align-items: flex-start;">
+                        <ui:VisualElement style="flex-grow: 1; flex-direction: row; align-items: flex-start;">
                             <ui:Button text="" name="BackButton" icon-image="project://database/Assets/UI/Images/Back%20Arrow.png?fileID=2800000&amp;guid=d521b5df8d2c28b44a2624b3e971d7e7&amp;type=3#Back Arrow" style="aspect-ratio: 1; width: 46px; height: 46px; margin: 0; padding: 0; background-color: rgba(188, 188, 188, 0); flex-shrink: 0;"/>
                             <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 12px;"/>
                             <ui:Button text="" name="LeagueButton" style="padding: 0; margin: 0; background-color: rgba(188, 188, 188, 0); flex-direction: row; align-items: center;">
@@ -205,7 +220,16 @@
                             </ui:Button>
                         </ui:VisualElement>
                         <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 22px;"/>
-                        <ui:Label text="Стадіон: Стадіон; Суддя: Суддя" name="MatchStadiumAndRefereeLabel" class="grey" style="-unity-text-align: middle-center; padding: 0; margin: 0; font-size: 24px;"/>
+                        <ui:VisualElement name="MatchStadiumAndRefereeContainer" style="flex-grow: 0; flex-shrink: 0; flex-direction: row; align-items: center; justify-content: center; flex-wrap: wrap;">
+                            <ui:Label text="Стадіон: " class="grey" style="-unity-text-align: middle-center; padding: 0; margin: 0; font-size: 24px;"/>
+                            <ui:Button name="MatchStadiumButton" style="background-color: transparent; border-width: 0; padding: 0; margin: 0;">
+                                <ui:Label text="Стадіон" name="MatchStadiumNameLabel" class="grey" style="-unity-text-align: middle-center; padding: 0; margin: 0; font-size: 24px;"/>
+                            </ui:Button>
+                            <ui:Label text="; Суддя: " class="grey" style="-unity-text-align: middle-center; padding: 0; margin: 0; font-size: 24px;"/>
+                            <ui:Button name="MatchRefereeButton" style="background-color: transparent; border-width: 0; padding: 0; margin: 0;">
+                                <ui:Label text="Суддя" name="MatchRefereeLabel" class="grey" style="-unity-text-align: middle-center; padding: 0; margin: 0; font-size: 24px;"/>
+                            </ui:Button>
+                        </ui:VisualElement>
                         <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 22px;"/>
                         <ui:Button name="ChangeMatchStatusButton" text="Розпочати матч" class="header-action-btn"/>
                     </ui:VisualElement>
@@ -243,7 +267,7 @@
                                 <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; height: 12px; width: 100%;"/>
                                 <ui:VisualElement name="SquadContainer" style="flex-grow: 0; flex-shrink: 0; flex-direction: row; justify-content: space-between;">
                                     <ui:VisualElement name="MainHomeSquadContainer" style="flex-grow: 0; flex-shrink: 0; align-items: flex-start;"/>
-                                    <ui:VisualElement name="MainAwaySquadContainer" style="flex-grow: 0; flex-shrink: 0; align-items: flex-end; align-self: flex-end;"/>
+                                    <ui:VisualElement name="MainAwaySquadContainer" style="flex-grow: 0; flex-shrink: 0; align-items: flex-end; align-self: auto;"/>
                                 </ui:VisualElement>
                             </ui:VisualElement>
                             <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 22px;"/>
@@ -253,7 +277,7 @@
                                 <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; height: 12px; width: 100%;"/>
                                 <ui:VisualElement name="SquadContainer" style="flex-grow: 0; flex-shrink: 0; flex-direction: row; justify-content: space-between;">
                                     <ui:VisualElement name="SubHomeSquadContainer" style="flex-grow: 0; flex-shrink: 0; align-items: flex-start;"/>
-                                    <ui:VisualElement name="SubAwaySquadContainer" style="flex-grow: 0; flex-shrink: 0; align-items: flex-end; align-self: flex-end;"/>
+                                    <ui:VisualElement name="SubAwaySquadContainer" style="flex-grow: 0; flex-shrink: 0; align-items: flex-end; align-self: auto;"/>
                                 </ui:VisualElement>
                             </ui:VisualElement>
                             <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 22px;"/>
@@ -263,22 +287,26 @@
                                 <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; height: 12px; width: 100%;"/>
                                 <ui:VisualElement name="Container" style="flex-grow: 0; flex-shrink: 0; flex-direction: row; justify-content: space-between;">
                                     <ui:VisualElement name="HomeCoach" style="flex-grow: 0; flex-direction: row; flex-shrink: 0; align-items: center; justify-content: flex-start;">
-                                        <ui:Label text="" name="HomeCoachLabel" class="white" style="margin: 0; padding: 0; font-size: 25px; -unity-text-align: middle-left;"/>
+                                        <ui:Button name="HomeCoachButton" style="background-color: transparent; border-width: 0; padding: 0; margin: 0;">
+                                            <ui:Label text="" name="HomeCoachLabel" class="white" style="margin: 0; padding: 0; font-size: 25px; -unity-text-align: middle-left;"/>
+                                        </ui:Button>
                                     </ui:VisualElement>
                                     <ui:VisualElement name="AwayTrainer" style="flex-grow: 0; flex-direction: row-reverse; flex-shrink: 0; align-items: center; justify-content: flex-start;">
-                                        <ui:Label text="" name="AwayCoachLabel" class="white" style="margin: 0; padding: 0; font-size: 25px; -unity-text-align: middle-right;"/>
+                                        <ui:Button name="AwayCoachButton" style="background-color: transparent; border-width: 0; padding: 0; margin: 0;">
+                                            <ui:Label text="" name="AwayCoachLabel" class="white" style="margin: 0; padding: 0; font-size: 25px; -unity-text-align: middle-right;"/>
+                                        </ui:Button>
                                     </ui:VisualElement>
                                 </ui:VisualElement>
                             </ui:VisualElement>
                         </ui:ScrollView>
                     </UIElements.MatchSquadsSubPanel>
                 </UIElements.MatchPanel>
-                <UIElements.LeaguePanel name="LeaguePanel" class="dark-black custom-element" style="flex-grow: 1; height: 100%; flex-shrink: 0; align-items: flex-start; border-radius: 30px; padding: 35px; flex-direction: column; justify-content: flex-start; display: flex; overflow: hidden;">
+                <UIElements.LeaguePanel name="LeaguePanel" default-logo="project://database/Assets/UI/Images/Wireframe.png?fileID=2800000&amp;guid=e7c5a0d313294a040814c8005011eed8&amp;type=3#Wireframe" class="dark-black custom-element" style="flex-grow: 1; height: 100%; flex-shrink: 0; align-items: flex-start; border-radius: 30px; padding: 35px; flex-direction: column; justify-content: flex-start; display: flex; overflow: hidden;">
                     <ui:VisualElement name="HeaderContainer" style="flex-grow: 0; flex-shrink: 0; width: 100%; flex-direction: row; justify-content: space-between; align-items: flex-start;">
-                        <ui:VisualElement name="LeagueInfoContainer" style="flex-grow: 1; flex-direction: row; flex-shrink: 0; align-items: center;">
+                        <ui:VisualElement name="LeagueInfoContainer" style="flex-grow: 1; flex-direction: row; flex-shrink: 0; align-items: flex-start;">
                             <ui:Button text="" name="BackButton" icon-image="project://database/Assets/UI/Images/Back%20Arrow.png?fileID=2800000&amp;guid=d521b5df8d2c28b44a2624b3e971d7e7&amp;type=3#Back Arrow" style="aspect-ratio: 1; width: 46px; height: 46px; margin: 0; padding: 0; background-color: rgba(188, 188, 188, 0); flex-shrink: 0;"/>
                             <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 12px;"/>
-                            <ui:Image name="LeagueLogoImage" source="project://database/Assets/UI/Images/Wireframe.png?fileID=2800000&amp;guid=e7c5a0d313294a040814c8005011eed8&amp;type=3#Wireframe" scale-mode="ScaleToFit" style="aspect-ratio: 1; flex-shrink: 0; height: 120px; width: 120px; border-radius: 15px;"/>
+                            <ui:Image name="LeagueLogoImage" source="project://database/Assets/UI/Images/Wireframe.png?fileID=2800000&amp;guid=e7c5a0d313294a040814c8005011eed8&amp;type=3#Wireframe" scale-mode="ScaleToFit" style="aspect-ratio: 1; flex-shrink: 0; height: 100px; width: 100px; border-radius: 15px;"/>
                             <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 20px;"/>
                             <ui:VisualElement style="flex-grow: 0; flex-shrink: 0;">
                                 <ui:Label text="Ліга Націй" name="LeagueNameLabel" class="panel-title"/>
@@ -296,7 +324,9 @@
                                 <ui:VisualElement name="WinnerContainer" style="flex-grow: 0; flex-direction: row; align-items: center; margin-top: 4px;">
                                     <ui:Label text="Переможець:" class="info-label"/>
                                     <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 6px;"/>
-                                    <ui:Label text="Динамо Київ" name="WinnerLabel" class="yellow" style="font-size: 24px; margin: 0; padding: 0;"/>
+                                    <ui:Button name="WinnerButton" style="background-color: transparent; border-width: 0; padding: 0; margin: 0;">
+                                        <ui:Label text="Динамо Київ" name="WinnerLabel" class="yellow" style="font-size: 24px; margin: 0; padding: 0;"/>
+                                    </ui:Button>
                                 </ui:VisualElement>
                             </ui:VisualElement>
                         </ui:VisualElement>
@@ -308,13 +338,13 @@
                     </ui:VisualElement>
                     <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 32px;"/>
                     <ui:VisualElement name="LeagueTabs" style="flex-grow: 0; flex-direction: row; flex-shrink: 0; flex-wrap: wrap; width: auto; align-items: stretch;">
-                        <ui:Button name="MatchesTabButton" text="Матчі" class="tab" style="flex-grow: 0; flex-shrink: 0;"/>
-                        <ui:VisualElement name="Gap" style="flex-grow: 0; height: 100%; width: 20px; flex-shrink: 0;"/>
                         <ui:Button name="TableTabButton" text="Таблиця" class="tab" style="flex-grow: 0; flex-shrink: 0;"/>
+                        <ui:VisualElement name="Gap" style="flex-grow: 0; height: 100%; width: 20px; flex-shrink: 0;"/>
+                        <ui:Button name="MatchesTabButton" text="Матчі" class="tab" style="flex-grow: 0; flex-shrink: 0;"/>
                     </ui:VisualElement>
                     <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 22px;"/>
-                    <UIElements.LeagueMatchesSubPanel name="LeagueMatchesSubPanel" match-container="project://database/Assets/UI/Layout/Templates/MatchContainer.uxml?fileID=9197481963319205126&amp;guid=38311a03a74c0364c9d95e9cdfb9d60a&amp;type=3#MatchContainer" style="flex-grow: 1; flex-shrink: 0; width: 100%; display: flex;">
-                        <ui:ScrollView horizontal-scroller-visibility="Hidden" name="MatchesPanel" style="flex-grow: 1; width: 100%; display: flex;"/>
+                    <UIElements.LeagueMatchesSubPanel name="LeagueMatchesSubPanel" league-container="project://database/Assets/UI/Layout/Templates/LeagueContainer.uxml?fileID=9197481963319205126&amp;guid=3c3b2b42d03b76c40af7a83596e1ee7b&amp;type=3#LeagueContainer" match-container="project://database/Assets/UI/Layout/Templates/MatchContainer.uxml?fileID=9197481963319205126&amp;guid=38311a03a74c0364c9d95e9cdfb9d60a&amp;type=3#MatchContainer" style="flex-grow: 1; flex-shrink: 1; min-height: 0; width: 100%; display: flex; overflow: hidden;">
+                        <ui:ScrollView horizontal-scroller-visibility="Hidden" name="MatchesPanel" style="flex-grow: 1; flex-shrink: 1; min-height: 0; width: 100%;"/>
                     </UIElements.LeagueMatchesSubPanel>
                     <UIElements.LeagueStandingsSubPanel name="LeagueStandingsSubPanel" class="dark-black custom-element" style="flex-grow: 1; width: 100%; flex-shrink: 0; display: none;">
                         <ui:VisualElement name="TableHeader" class="table-header">
@@ -333,20 +363,22 @@
                         <ui:ScrollView name="StandingsScrollView" style="flex-grow: 1; background-color: rgba(0, 0, 0, 0.2); margin: 0; padding: 0; border-radius: 0 0 10px 10px;"/>
                     </UIElements.LeagueStandingsSubPanel>
                 </UIElements.LeaguePanel>
-                <UIElements.PlayerPanel name="PlayerPanel" class="dark-black custom-element" style="flex-grow: 1; height: 100%; flex-shrink: 0; align-items: flex-start; border-radius: 30px; padding: 35px; flex-direction: column; justify-content: flex-start; display: flex; overflow: hidden;">
+                <UIElements.PlayerPanel name="PlayerPanel" default-photo="project://database/Assets/UI/Images/Wireframe.png?fileID=2800000&amp;guid=e7c5a0d313294a040814c8005011eed8&amp;type=3#Wireframe" class="dark-black custom-element" style="flex-grow: 1; height: 100%; flex-shrink: 0; align-items: flex-start; border-radius: 30px; padding: 35px; flex-direction: column; justify-content: flex-start; display: flex; overflow: hidden;">
                     <ui:VisualElement name="HeaderContainer" style="flex-grow: 0; flex-shrink: 0; width: 100%; flex-direction: row; justify-content: space-between; align-items: flex-start;">
-                        <ui:VisualElement name="PlayerInfoContainer" style="flex-grow: 1; flex-direction: row; flex-shrink: 0; align-items: center;">
+                        <ui:VisualElement name="PlayerInfoContainer" style="flex-grow: 1; flex-direction: row; flex-shrink: 0; align-items: flex-start;">
                             <ui:Button text="" name="BackButton" icon-image="project://database/Assets/UI/Images/Back%20Arrow.png?fileID=2800000&amp;guid=d521b5df8d2c28b44a2624b3e971d7e7&amp;type=3#Back Arrow" style="aspect-ratio: 1; width: 46px; height: 46px; margin: 0; padding: 0; background-color: rgba(188, 188, 188, 0); flex-shrink: 0;"/>
                             <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 12px;"/>
-                            <ui:Image name="PlayerPhotoImage" source="project://database/Assets/UI/Images/Wireframe.png?fileID=2800000&amp;guid=e7c5a0d313294a040814c8005011eed8&amp;type=3#Wireframe" scale-mode="ScaleToFit" style="aspect-ratio: 1; flex-shrink: 0; height: 150px; width: 150px; border-radius: 15px;"/>
+                            <ui:Image name="PlayerPhotoImage" source="project://database/Assets/UI/Images/Wireframe.png?fileID=2800000&amp;guid=e7c5a0d313294a040814c8005011eed8&amp;type=3#Wireframe" scale-mode="ScaleToFit" style="aspect-ratio: 1; flex-shrink: 0; height: 115px; width: 115px; border-radius: 15px;"/>
                             <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 20px;"/>
                             <ui:VisualElement style="flex-grow: 0; flex-shrink: 0;">
                                 <ui:Label text="Олександр Зінченко" name="PlayerNameLabel" class="panel-title"/>
                                 <ui:VisualElement name="Gap" style="height: 8px;"/>
                                 <ui:VisualElement name="ClubContainer" style="flex-grow: 0; flex-direction: row; align-items: center;">
-                                    <ui:Label text="Клуб:" class="info-label"/>
+                                    <ui:Label name="ClubTitleLabel" text="Клуб:" class="info-label"/>
                                     <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 6px;"/>
-                                    <ui:Label text="Аякс" name="ClubLabel" class="info-value"/>
+                                    <ui:Button name="ClubButton" style="background-color: transparent; border-width: 0; padding: 0; margin: 0;">
+                                        <ui:Label text="Аякс" name="ClubLabel" class="info-value"/>
+                                    </ui:Button>
                                 </ui:VisualElement>
                                 <ui:VisualElement style="flex-grow: 0; flex-direction: row; align-items: center; margin-top: 3px;">
                                     <ui:Label text="Позиція:" class="info-label"/>
@@ -386,7 +418,7 @@
                         <ui:Button name="TransfersTabButton" text="Історія трансферів" class="tab" style="flex-grow: 0; flex-shrink: 0;"/>
                     </ui:VisualElement>
                     <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 22px;"/>
-                    <UIElements.PlayerTransfersSubPanel name="PlayerTransfersSubPanel" transfer-history-container="project://database/Assets/UI/Layout/Templates/TransferHistoryContainer.uxml?fileID=9197481963319205126&amp;guid=d730b858bdda4989890dd1cc9ee7f8d&amp;type=3#TransferHistoryContainer" style="flex-grow: 1; width: 100%; display: flex; flex-direction: column;">
+                    <UIElements.PlayerTransfersSubPanel name="PlayerTransfersSubPanel" transfer-history-container="" style="flex-grow: 1; width: 100%; display: flex; flex-direction: column;">
                         <ui:VisualElement name="TransfersTableHeader" class="table-header">
                             <ui:Label text="Дата" style="flex: 1.5; -unity-text-align: middle-left;"/>
                             <ui:VisualElement style="width: 10px;"/>
@@ -404,10 +436,10 @@
                 </UIElements.PlayerPanel>
                 <UIElements.ClubPanel name="ClubPanel" default-logo="project://database/Assets/UI/Images/Wireframe.png?fileID=2800000&amp;guid=e7c5a0d313294a040814c8005011eed8&amp;type=3#Wireframe" class="dark-black custom-element" style="flex-grow: 1; height: 100%; flex-shrink: 0; align-items: flex-start; border-radius: 30px; padding: 35px; flex-direction: column; justify-content: flex-start; display: flex; overflow: hidden;">
                     <ui:VisualElement name="HeaderContainer" style="flex-grow: 0; flex-shrink: 0; width: 100%; flex-direction: row; justify-content: space-between; align-items: flex-start;">
-                        <ui:VisualElement name="ClubInfoContainer" style="flex-grow: 1; flex-direction: row; flex-shrink: 0; align-items: center;">
+                        <ui:VisualElement name="ClubInfoContainer" style="flex-grow: 1; flex-direction: row; flex-shrink: 0; align-items: flex-start;">
                             <ui:Button text="" name="BackButton" icon-image="project://database/Assets/UI/Images/Back%20Arrow.png?fileID=2800000&amp;guid=d521b5df8d2c28b44a2624b3e971d7e7&amp;type=3#Back Arrow" style="aspect-ratio: 1; width: 46px; height: 46px; margin: 0; padding: 0; background-color: rgba(188, 188, 188, 0); flex-shrink: 0;"/>
                             <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 12px;"/>
-                            <ui:Image name="ClubLogoImage" source="project://database/Assets/UI/Images/Wireframe.png?fileID=2800000&amp;guid=e7c5a0d313294a040814c8005011eed8&amp;type=3#Wireframe" scale-mode="ScaleToFit" style="aspect-ratio: 1; flex-shrink: 0; height: 150px; width: 150px; border-radius: 15px;"/>
+                            <ui:Image name="ClubLogoImage" source="project://database/Assets/UI/Images/Wireframe.png?fileID=2800000&amp;guid=e7c5a0d313294a040814c8005011eed8&amp;type=3#Wireframe" scale-mode="ScaleToFit" style="aspect-ratio: 1; flex-shrink: 0; height: 115px; width: 115px; border-radius: 15px;"/>
                             <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 20px;"/>
                             <ui:VisualElement style="flex-grow: 0; flex-shrink: 0;">
                                 <ui:Label text="Клуб" name="ClubNameLabel" class="panel-title"/>
@@ -422,7 +454,9 @@
                                 <ui:VisualElement style="flex-grow: 0; flex-direction: row; align-items: center; margin-top: 4px;">
                                     <ui:Label text="Стадіон:" class="info-label"/>
                                     <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 6px;"/>
-                                    <ui:Label text="Стадіон" name="StadiumNameLabel" class="info-value"/>
+                                    <ui:Button name="StadiumButton" style="background-color: transparent; border-width: 0; padding: 0; margin: 0;">
+                                        <ui:Label text="Стадіон" name="StadiumNameLabel" class="info-value"/>
+                                    </ui:Button>
                                 </ui:VisualElement>
                                 <ui:VisualElement style="flex-grow: 0; flex-direction: row; align-items: center; margin-top: 4px;">
                                     <ui:Label text="Вміщує:" class="info-label"/>
@@ -459,7 +493,7 @@
                         <ui:ScrollView horizontal-scroller-visibility="Hidden" name="ResultsScrollView" style="flex-grow: 1; width: 100%;"/>
                         <ui:Label name="EmptyResultsLabel" text="Зіграних матчів немає" class="grey" style="display: none; font-size: 24px; -unity-text-align: middle-center; margin-top: 25px;"/>
                     </UIElements.ClubResultsSubPanel>
-                    <UIElements.ClubTeamSubPanel name="ClubTeamSubPanel" club-player-container="project://database/Assets/UI/Layout/Templates/ClubPlayerContainer.uxml?fileID=9197481963319205126&amp;guid=fa475ac0455043c581b3ac0ddff39d06&amp;type=3#ClubPlayerContainer" style="flex-grow: 1; width: 100%; display: none; flex-direction: column;">
+                    <UIElements.ClubTeamSubPanel name="ClubTeamSubPanel" club-player-container="" style="flex-grow: 1; width: 100%; display: none; flex-direction: column;">
                         <ui:VisualElement name="TeamTableHeader" class="table-header">
                             <ui:Label text="Гравець" style="flex: 3; -unity-text-align: middle-left;"/>
                             <ui:Label text="Позиція" style="flex: 1.5; -unity-text-align: middle-right;"/>
@@ -468,35 +502,22 @@
                         <ui:ScrollView horizontal-scroller-visibility="Hidden" name="TeamPlayersScrollView" style="flex-grow: 1; width: 100%;"/>
                     </UIElements.ClubTeamSubPanel>
                 </UIElements.ClubPanel>
-                <UIElements.SearchPanel name="SearchPanel" entity-container="project://database/Assets/UI/Layout/Templates/EntityContainer.uxml?fileID=9197481963319205126&amp;guid=accb9b403c19d5645a28f59aaa64a4c3&amp;type=3#EntityContainer" class="dark-black custom-element" style="flex-grow: 1; height: 100%; flex-shrink: 0; align-items: flex-start; border-radius: 30px; padding: 35px; flex-direction: column; justify-content: flex-start; display: none; overflow: hidden;">
+                <UIElements.SearchPanel name="SearchPanel" entity-container="project://database/Assets/UI/Layout/Templates/EntityContainer.uxml?fileID=9197481963319205126&amp;guid=accb9b403c19d5645a28f59aaa64a4c3&amp;type=3#EntityContainer" default-image="project://database/Assets/UI/Images/Wireframe.png?fileID=2800000&amp;guid=e7c5a0d313294a040814c8005011eed8&amp;type=3#Wireframe" class="dark-black custom-element" style="flex-grow: 1; height: 100%; flex-shrink: 0; align-items: flex-start; border-radius: 30px; padding: 35px; flex-direction: column; justify-content: flex-start; display: none; overflow: hidden;">
+                    <ui:VisualElement name="SearchFilterTabs" style="flex-grow: 0; flex-direction: row; flex-shrink: 0; flex-wrap: wrap; width: 100%; align-items: stretch;">
+                        <ui:Button name="AllEntitiesTabButton" text="Всі" class="tab" style="margin-right: 12px; margin-bottom: 10px;"/>
+                        <ui:Button name="ClubEntitiesTabButton" text="Клуб" class="tab" style="margin-right: 12px; margin-bottom: 10px;"/>
+                        <ui:Button name="PlayerEntitiesTabButton" text="Гравець" class="tab" style="margin-right: 12px; margin-bottom: 10px;"/>
+                        <ui:Button name="LeagueEntitiesTabButton" text="Ліга" class="tab" style="margin-right: 12px; margin-bottom: 10px;"/>
+                        <ui:Button name="CoachEntitiesTabButton" text="Тренер" class="tab" style="margin-right: 12px; margin-bottom: 10px; display: none;"/>
+                        <ui:Button name="StadiumEntitiesTabButton" text="Стадіон" class="tab" style="margin-right: 12px; margin-bottom: 10px; display: none;"/>
+                        <ui:Button name="RefereeEntitiesTabButton" text="Суддя" class="tab" style="margin-bottom: 10px; display: none;"/>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 15px;"/>
                     <ui:ListView horizontal-scroller-visibility="Hidden" name="SearchListView" class="my-list-view" style="flex-grow: 1; width: 100%; display: flex;"/>
+                    <ui:Label name="EmptySearchLabel" text="Нічого не знайдено за таким пошуковим запитом" class="grey" style="display: none; width: 100%; font-size: 24px; -unity-text-align: middle-center; margin-top: 30px;"/>
                     <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 20px;"/>
                     <ui:Button name="LoadMoreButton" text="Завантажити більше" class="my-button primary-btn" style="margin: 0;"/>
                 </UIElements.SearchPanel>
-                <UIElements.CoachPanel name="CoachPanel" class="dark-black custom-element" style="flex-grow: 1; height: 100%; flex-shrink: 0; align-items: flex-start; border-radius: 30px; padding: 35px; flex-direction: column; justify-content: flex-start; display: flex; overflow: hidden;">
-                    <ui:VisualElement name="HeaderContainer" style="flex-grow: 0; flex-shrink: 0; width: 100%; flex-direction: row; justify-content: space-between; align-items: flex-start;">
-                        <ui:VisualElement name="CoachInfoContainer" style="flex-grow: 1; flex-direction: row; flex-shrink: 0; align-items: center;">
-                            <ui:Button text="" name="BackButton" icon-image="project://database/Assets/UI/Images/Back%20Arrow.png?fileID=2800000&amp;guid=d521b5df8d2c28b44a2624b3e971d7e7&amp;type=3#Back Arrow" style="aspect-ratio: 1; width: 46px; height: 46px; margin: 0; padding: 0; background-color: rgba(188, 188, 188, 0); flex-shrink: 0;"/>
-                            <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 12px;"/>
-                            <ui:VisualElement style="flex-grow: 0; flex-shrink: 0;">
-                                <ui:Label text="Тренер" name="CoachNameLabel" class="panel-title"/>
-                                <ui:VisualElement name="Gap" style="height: 8px;"/>
-                                <ui:VisualElement name="ClubContainer" style="flex-grow: 0; flex-direction: row; align-items: center;">
-                                    <ui:Label text="Поточний клуб:" class="info-label"/>
-                                    <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 6px;"/>
-                                    <ui:Button name="ClubButton" style="background-color: transparent; border-width: 0; padding: 0; margin: 0;">
-                                        <ui:Label text="Не в клубі" name="ClubLabel" class="info-value"/>
-                                    </ui:Button>
-                                </ui:VisualElement>
-                            </ui:VisualElement>
-                        </ui:VisualElement>
-                        <ui:VisualElement style="flex-grow: 0; flex-shrink: 0;">
-                            <ui:Button name="EditCoachButton" class="header-action-btn">
-                                <ui:Label text="Редагувати"/>
-                            </ui:Button>
-                        </ui:VisualElement>
-                    </ui:VisualElement>
-                </UIElements.CoachPanel>
                 <UIElements.CreateClubPanel name="CreateClubPanel" class="dark-black custom-element" style="flex-grow: 1; height: 100%; flex-shrink: 0; align-items: stretch; border-radius: 30px; padding: 35px; flex-direction: column; justify-content: flex-start; display: flex; overflow: hidden;">
                     <ui:VisualElement name="HeaderContainer" style="flex-grow: 0; flex-shrink: 0; width: 100%; flex-direction: row; justify-content: flex-start; margin: 0;">
                         <ui:Label text="Створення нового клубу" name="TitleLabel" class="panel-title"/>
@@ -563,7 +584,7 @@
                                     <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 10px;"/>
                                     <ui:VisualElement class="currency-container" style="flex-direction: row; align-items: center;">
                                         <ui:IntegerField label="" value="0" name="MarketValueField" class="my-input-field" style="flex-grow: 1; padding-right: 55px;">
-                                            <ui:Image name="CurrencyIcon" style="width: 34px; height: 34px; position: absolute; right: 12px; background-image: url(&quot;project://database/Assets/UI/Images/Dollar.png?fileID=2800000&amp;guid=8b138fd1a61259544972636dd12031b1&amp;type=3#Dollar&quot;);"/>
+                                            <ui:Image name="CurrencyIcon" picking-mode="Ignore" style="width: 34px; height: 34px; position: absolute; right: 12px; top: 50%; margin-top: -17px; background-image: url(&quot;project://database/Assets/UI/Images/Dollar.png?fileID=2800000&amp;guid=8b138fd1a61259544972636dd12031b1&amp;type=3#Dollar&quot;);"/>
                                         </ui:IntegerField>
                                     </ui:VisualElement>
                                 </ui:VisualElement>
@@ -600,7 +621,7 @@
                             <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 22px;"/>
                             <ui:VisualElement style="flex-direction: row; justify-content: space-between;">
                                 <ui:VisualElement style="flex-grow: 1; flex-shrink: 0; flex-basis: 0; flex-direction: column-reverse; justify-content: flex-end;">
-                                    <OMG.UI.DatePickerUITK.DatePicker name="BirthDateCalendar" min-year="1000" style="position: absolute; right: 0; top: 120%; color: rgb(255, 255, 255); display: none; z-index: 100;"/>
+                                    <OMG.UI.DatePickerUITK.DatePicker name="BirthDateCalendar" min-year="1900" style="position: absolute; right: 0; top: 120%; color: rgb(255, 255, 255); display: none; z-index: 100;"/>
                                     <ui:Button name="BirthDateButton" class="date-picker-btn">
                                         <ui:Image source="project://database/Assets/UI/Images/Calendar.png?fileID=2800000&amp;guid=ec183202da727644c95eb2096a3f0b19&amp;type=3#Calendar"/>
                                         <ui:VisualElement name="Gap" style="flex-grow: 0; height: 100%; flex-shrink: 0; width: 10px;"/>
@@ -638,57 +659,67 @@
                         <ui:Button name="CreateButton" text="Створити гравця" class="my-button primary-btn"/>
                     </ui:VisualElement>
                 </UIElements.CreatePlayerPanel>
-                <UIElements.CreateLeaguePanel name="CreateLeaguePanel" league-club-preview-container="project://database/Assets/UI/Layout/Templates/LeagueClubContainer.uxml?fileID=9197481963319205126&amp;guid=926f8e86dff999c4a8b6add06a8798ec&amp;type=3#LeagueClubContainer" class="dark-black custom-element" style="flex-grow: 1; height: 100%; flex-shrink: 0; align-items: stretch; border-radius: 30px; padding: 35px; flex-direction: column-reverse; display: flex; overflow: hidden; justify-content: flex-end;">
+                <UIElements.CreateLeaguePanel name="CreateLeaguePanel" league-club-preview-container="project://database/Assets/UI/Layout/Templates/LeagueClubContainer.uxml?fileID=9197481963319205126&amp;guid=926f8e86dff999c4a8b6add06a8798ec&amp;type=3#LeagueClubContainer" class="dark-black custom-element" style="flex-grow: 1; height: 100%; flex-shrink: 0; align-items: stretch; border-radius: 30px; padding: 35px; flex-direction: column; justify-content: flex-start; display: flex; overflow: hidden;">
+                    <ui:VisualElement name="HeaderContainer" style="flex-grow: 0; flex-shrink: 0; width: 100%; flex-direction: row; justify-content: flex-start; margin: 0;">
+                        <ui:Label text="Створення нової ліги" class="panel-title"/>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 28px;"/>
+                    <ui:ScrollView horizontal-scroller-visibility="Hidden" name="FormScrollView" style="flex-grow: 1; width: 100%; display: flex;">
+                        <ui:VisualElement style="flex-grow: 1; flex-direction: column-reverse; justify-content: flex-end;">
+                            <ui:VisualElement name="ClubsContainer" style="flex-grow: 0; flex-shrink: 0; flex-direction: column-reverse; justify-content: flex-end;"/>
+                            <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 15px;"/>
+                            <ui:VisualElement name="FormGroup_Clubs" style="flex-direction: column; flex-shrink: 0; margin: 0; position: relative;">
+                                <ui:Label text="Виберіть команди" class="field-label"/>
+                                <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 10px;"/>
+                                <ui:TextField name="ClubSearchInput" placeholder-text="Почніть вводити..." class="my-input-field"/>
+                                <ui:ListView name="ClubResultList" fixed-item-height="45" virtualization-method="FixedHeight" class="autocomplete-list" style="top: 90px;"/>
+                            </ui:VisualElement>
+                            <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 22px;"/>
+                            <ui:VisualElement name="FormGroup_Logo" style="flex-direction: column; flex-shrink: 0; margin: 0;">
+                                <ui:Label text="Логотип ліги" class="field-label"/>
+                                <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 10px;"/>
+                                <ui:VisualElement style="flex-direction: row; align-items: center; margin: 0;">
+                                    <ui:Image name="LogoPreview" scale-mode="ScaleToFit" style="width: 100px; height: 100px; border-radius: 15px; background-color: rgb(48, 48, 48); margin: 0; padding: 5px;"/>
+                                    <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 20px; height: 100%;"/>
+                                    <ui:Button name="UploadLogoButton" text="Завантажити логотип" class="my-button secondary-btn" style="margin: 0;"/>
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+                            <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 22px;"/>
+                            <ui:VisualElement style="flex-direction: row;">
+                                <ui:VisualElement style="flex-grow: 1; flex-basis: 0; flex-shrink: 0; flex-direction: column-reverse; justify-content: flex-end;">
+                                    <OMG.UI.DatePickerUITK.DatePicker min-year="2000" month-label-format="Full" name="StartDateCalendar" style="position: absolute; right: 0; top: 120%; color: rgb(255, 255, 255); display: none; z-index: 100;"/>
+                                    <ui:Button name="StartDateButton" class="date-picker-btn">
+                                        <ui:Image source="project://database/Assets/UI/Images/Calendar.png?fileID=2800000&amp;guid=ec183202da727644c95eb2096a3f0b19&amp;type=3#Calendar"/>
+                                        <ui:VisualElement name="Gap" style="flex-grow: 0; height: 100%; flex-shrink: 0; width: 10px;"/>
+                                        <ui:Label text="01.01.2026"/>
+                                    </ui:Button>
+                                    <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 10px;"/>
+                                    <ui:Label text="Дата початку" class="field-label"/>
+                                </ui:VisualElement>
+                                <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 25px; height: 100%;"/>
+                                <ui:VisualElement style="flex-grow: 1; flex-basis: 0; flex-shrink: 0; flex-direction: column-reverse; justify-content: flex-end;">
+                                    <OMG.UI.DatePickerUITK.DatePicker min-year="2000" month-label-format="Full" name="EndDateCalendar" style="position: absolute; right: 0; top: 120%; color: rgb(255, 255, 255); display: none; z-index: 100;"/>
+                                    <ui:Button name="EndDateButton" class="date-picker-btn">
+                                        <ui:Image source="project://database/Assets/UI/Images/Calendar.png?fileID=2800000&amp;guid=ec183202da727644c95eb2096a3f0b19&amp;type=3#Calendar"/>
+                                        <ui:VisualElement name="Gap" style="flex-grow: 0; height: 100%; flex-shrink: 0; width: 10px;"/>
+                                        <ui:Label text="01.01.2026"/>
+                                    </ui:Button>
+                                    <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 10px;"/>
+                                    <ui:Label text="Дата завершення" class="field-label"/>
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+                            <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 22px;"/>
+                            <ui:VisualElement name="FormGroup_Name" style="flex-direction: column; flex-shrink: 0; margin: 0;">
+                                <ui:Label text="Назва ліги" class="field-label"/>
+                                <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 10px;"/>
+                                <ui:TextField name="LeagueNameField" class="my-input-field"/>
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                    </ui:ScrollView>
+                    <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 20px;"/>
                     <ui:VisualElement name="FooterContainer" style="flex-grow: 0; flex-shrink: 0; width: 100%; flex-direction: row; justify-content: flex-end; margin: 0;">
                         <ui:Button name="CreateButton" text="Створити лігу" class="my-button primary-btn"/>
                     </ui:VisualElement>
-                    <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 20px;"/>
-                    <ui:ScrollView horizontal-scroller-visibility="Hidden" style="flex-grow: 1; width: 100%; flex-shrink: 0; height: 0%;">
-                        <ui:VisualElement name="ClubsContainer" style="flex-grow: 1; flex-direction: column-reverse; justify-content: flex-end;"/>
-                    </ui:ScrollView>
-                    <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 22px;"/>
-                    <ui:VisualElement style="flex-grow: 0; flex-direction: column-reverse; justify-content: flex-end;">
-                        <ui:VisualElement style="flex-grow: 0; flex-shrink: 0;">
-                            <ui:TextField name="ClubSearchInput" placeholder-text="Почніть вводити..." class="my-input-field"/>
-                            <ui:ListView name="ClubResultList" fixed-item-height="45" virtualization-method="FixedHeight" class="autocomplete-list" style="top: 60px;"/>
-                        </ui:VisualElement>
-                        <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 10px;"/>
-                        <ui:Label text="Виберіть команди" class="field-label"/>
-                        <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 22px;"/>
-                        <ui:VisualElement style="flex-direction: row;">
-                            <ui:VisualElement style="flex-grow: 1; flex-basis: 0; flex-shrink: 0; flex-direction: column-reverse; justify-content: flex-end;">
-                                <OMG.UI.DatePickerUITK.DatePicker min-year="2000" month-label-format="Full" name="StartDateCalendar" style="position: absolute; right: 0; top: 120%; color: rgb(255, 255, 255); display: none; z-index: 100;"/>
-                                <ui:Button name="StartDateButton" class="date-picker-btn">
-                                    <ui:Image source="project://database/Assets/UI/Images/Calendar.png?fileID=2800000&amp;guid=ec183202da727644c95eb2096a3f0b19&amp;type=3#Calendar"/>
-                                    <ui:VisualElement name="Gap" style="flex-grow: 0; height: 100%; flex-shrink: 0; width: 10px;"/>
-                                    <ui:Label text="01.01.2026"/>
-                                </ui:Button>
-                                <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 10px;"/>
-                                <ui:Label text="Дата початку" class="field-label"/>
-                            </ui:VisualElement>
-                            <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 25px; height: 100%;"/>
-                            <ui:VisualElement style="flex-grow: 1; flex-basis: 0; flex-shrink: 0; flex-direction: column-reverse; justify-content: flex-end;">
-                                <OMG.UI.DatePickerUITK.DatePicker min-year="2000" month-label-format="Full" name="EndDateCalendar" style="position: absolute; right: 0; top: 120%; color: rgb(255, 255, 255); display: none; z-index: 100;"/>
-                                <ui:Button name="EndDateButton" class="date-picker-btn">
-                                    <ui:Image source="project://database/Assets/UI/Images/Calendar.png?fileID=2800000&amp;guid=ec183202da727644c95eb2096a3f0b19&amp;type=3#Calendar"/>
-                                    <ui:VisualElement name="Gap" style="flex-grow: 0; height: 100%; flex-shrink: 0; width: 10px;"/>
-                                    <ui:Label text="01.01.2026"/>
-                                </ui:Button>
-                                <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 10px;"/>
-                                <ui:Label text="Дата завершення" class="field-label"/>
-                            </ui:VisualElement>
-                        </ui:VisualElement>
-                        <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 22px;"/>
-                        <ui:TextField name="LeagueLogoInput" placeholder-text="Назва або URL логотипу (опціонально)..." class="my-input-field"/>
-                        <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 10px;"/>
-                        <ui:Label text="Логотип ліги" class="field-label"/>
-                        <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 22px;"/>
-                        <ui:TextField name="LeagueNameField" class="my-input-field"/>
-                        <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 10px;"/>
-                        <ui:Label text="Назва ліги" class="field-label"/>
-                    </ui:VisualElement>
-                    <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 28px;"/>
-                    <ui:Label text="Створення нової ліги" class="panel-title"/>
                 </UIElements.CreateLeaguePanel>
                 <UIElements.CreateCoachPanel name="CreateCoachPanel" class="dark-black custom-element" style="flex-grow: 1; height: 100%; border-radius: 30px; padding: 35px; flex-direction: column; display: flex; overflow: hidden; flex-shrink: 0;">
                     <ui:Label text="Реєстрація акаунта тренера" class="panel-title"/>
@@ -751,7 +782,31 @@
                         <ui:Button name="CreateButton" text="Створити стадіон" class="my-button primary-btn"/>
                     </ui:VisualElement>
                 </UIElements.CreateStadiumPanel>
-                <UIElements.UpdateClubPanel name="UpdateClubPanel" class="dark-black custom-element" style="flex-grow: 1; height: 100%; flex-shrink: 0; align-items: stretch; border-radius: 30px; padding: 35px; flex-direction: column; justify-content: flex-start; display: flex; overflow: hidden;">
+                <UIElements.CreateRefereePanel name="CreateRefereePanel" class="dark-black custom-element" style="flex-grow: 1; height: 100%; flex-shrink: 0; align-items: stretch; border-radius: 30px; padding: 35px; flex-direction: column; justify-content: flex-start; display: flex; overflow: hidden;">
+                    <ui:VisualElement name="HeaderContainer" style="flex-grow: 0; flex-shrink: 0; width: 100%; flex-direction: row; justify-content: flex-start;">
+                        <ui:Label text="Створення нового судді" class="panel-title"/>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 28px;"/>
+                    <ui:ScrollView horizontal-scroller-visibility="Hidden" name="FormScrollView" style="flex-grow: 1; width: 100%; display: flex; flex-direction: column;">
+                        <ui:VisualElement style="flex-grow: 1; flex-direction: column-reverse; justify-content: flex-end;">
+                            <ui:VisualElement style="flex-direction: column-reverse; justify-content: flex-end; position: relative;">
+                                <ui:ListView name="CountryResultList" fixed-item-height="45" virtualization-method="FixedHeight" class="autocomplete-list" style="top: 90px;"/>
+                                <ui:TextField name="CountrySearchInput" placeholder-text="Почніть вводити..." class="my-input-field"/>
+                                <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 10px;"/>
+                                <ui:Label text="Країна" class="field-label"/>
+                            </ui:VisualElement>
+                            <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 22px;"/>
+                            <ui:TextField name="RefereeFullNameField" class="my-input-field"/>
+                            <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 10px;"/>
+                            <ui:Label text="ПІБ" class="field-label"/>
+                        </ui:VisualElement>
+                    </ui:ScrollView>
+                    <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 20px;"/>
+                    <ui:VisualElement name="FooterContainer" style="flex-grow: 0; flex-shrink: 0; width: 100%; flex-direction: row; justify-content: flex-end; margin: 0;">
+                        <ui:Button name="CreateButton" text="Створити суддю" class="my-button primary-btn"/>
+                    </ui:VisualElement>
+                </UIElements.CreateRefereePanel>
+                <UIElements.UpdateClubPanel name="UpdateClubPanel" default-logo="project://database/Assets/UI/Images/Wireframe.png?fileID=2800000&amp;guid=e7c5a0d313294a040814c8005011eed8&amp;type=3#Wireframe" class="dark-black custom-element" style="flex-grow: 1; height: 100%; flex-shrink: 0; align-items: stretch; border-radius: 30px; padding: 35px; flex-direction: column; justify-content: flex-start; display: flex; overflow: hidden;">
                     <ui:VisualElement name="HeaderContainer" style="flex-grow: 0; flex-shrink: 0; width: 100%; flex-direction: row; justify-content: flex-start; margin: 0;">
                         <ui:Label text="Редагування клубу" name="TitleLabel" class="panel-title"/>
                     </ui:VisualElement>
@@ -798,7 +853,7 @@
                         <ui:Button name="UpdateClubButton" text="Зберегти зміни" class="my-button primary-btn"/>
                     </ui:VisualElement>
                 </UIElements.UpdateClubPanel>
-                <UIElements.UpdatePlayerPanel name="UpdatePlayerPanel" class="dark-black custom-element" style="flex-grow: 1; height: 100%; flex-shrink: 0; align-items: stretch; border-radius: 30px; padding: 35px; flex-direction: column; justify-content: flex-start; display: flex; overflow: hidden;">
+                <UIElements.UpdatePlayerPanel name="UpdatePlayerPanel" default-logo="project://database/Assets/UI/Images/Wireframe.png?fileID=2800000&amp;guid=e7c5a0d313294a040814c8005011eed8&amp;type=3#Wireframe" class="dark-black custom-element" style="flex-grow: 1; height: 100%; flex-shrink: 0; align-items: stretch; border-radius: 30px; padding: 35px; flex-direction: column; justify-content: flex-start; display: flex; overflow: hidden;">
                     <ui:VisualElement name="HeaderContainer" style="flex-grow: 0; flex-shrink: 0; width: 100%; flex-direction: row; justify-content: flex-start; margin: 0;">
                         <ui:Label text="Редагування гравця" name="TitleLabel" class="panel-title"/>
                     </ui:VisualElement>
@@ -821,7 +876,7 @@
                                     <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 10px;"/>
                                     <ui:VisualElement class="currency-container" style="flex-direction: row; align-items: center;">
                                         <ui:IntegerField label="" value="0" name="MarketValueField" class="my-input-field" style="flex-grow: 1; padding-right: 55px;">
-                                            <ui:Image name="CurrencyIcon" style="width: 34px; height: 34px; position: absolute; right: 12px; background-image: url(&quot;project://database/Assets/UI/Images/Dollar.png?fileID=2800000&amp;guid=8b138fd1a61259544972636dd12031b1&amp;type=3#Dollar&quot;);"/>
+                                            <ui:Image name="CurrencyIcon" picking-mode="Ignore" style="width: 34px; height: 34px; position: absolute; right: 12px; top: 50%; margin-top: -17px; background-image: url(&quot;project://database/Assets/UI/Images/Dollar.png?fileID=2800000&amp;guid=8b138fd1a61259544972636dd12031b1&amp;type=3#Dollar&quot;);"/>
                                         </ui:IntegerField>
                                     </ui:VisualElement>
                                 </ui:VisualElement>
@@ -920,7 +975,7 @@
                     <ui:VisualElement name="FooterContainer" style="flex-grow: 0; flex-shrink: 0; width: 100%; flex-direction: row; justify-content: flex-end; align-items: center; margin: 0;">
                         <ui:Button name="CancelButton" text="Скасувати" class="my-button secondary-btn"/>
                         <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 12px; height: 100%;"/>
-                        <ui:Button name="DeactivateCoachButton" text="Деактивувати" class="my-button secondary-btn red"/>
+                        <ui:Button name="DeactivateCoachButton" text="Видалити" class="my-button secondary-btn red"/>
                         <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 12px; height: 100%;"/>
                         <ui:Button name="UpdateCoachButton" text="Зберегти зміни" class="my-button primary-btn"/>
                     </ui:VisualElement>
@@ -931,29 +986,38 @@
                     <ui:ScrollView horizontal-scroller-visibility="Hidden" style="flex-grow: 1;">
                         <ui:VisualElement style="flex-grow: 1; flex-direction: column-reverse; justify-content: flex-end;">
                             <ui:VisualElement name="SubstitutionExtraFields" style="display: none;">
+                                <ui:VisualElement name="Gap" style="height: 22px;"/>
                                 <ui:Label text="Гравця замінить (хто виходить)" class="field-label"/>
                                 <ui:VisualElement name="Gap" style="height: 10px;"/>
                                 <ui:VisualElement style="position: relative;">
                                     <ui:TextField name="SubInPlayerSearchField" placeholder-text="Пошук гравця на заміну..." class="my-input-field"/>
                                     <ui:ListView name="SubInListView" fixed-item-height="45" class="autocomplete-list" style="top: 60px;"/>
                                 </ui:VisualElement>
-                                <ui:VisualElement name="Gap" style="height: 22px;"/>
                             </ui:VisualElement>
                             <ui:VisualElement name="CardExtraFields" style="display: none;">
+                                <ui:VisualElement name="Gap" style="height: 22px;"/>
                                 <ui:Label text="Причина картки" class="field-label"/>
                                 <ui:VisualElement name="Gap" style="height: 10px;"/>
                                 <ui:TextField name="CardReasonField" class="my-input-field"/>
-                                <ui:VisualElement name="Gap" style="height: 22px;"/>
                             </ui:VisualElement>
                             <ui:VisualElement name="GoalExtraFields" style="display: none;">
+                                <ui:VisualElement name="Gap" style="height: 22px;"/>
                                 <ui:Label text="Асистуючий гравець (опціонально)" class="field-label"/>
                                 <ui:VisualElement name="Gap" style="height: 10px;"/>
                                 <ui:VisualElement style="flex-grow: 1; position: relative;">
                                     <ui:TextField name="AssistantPlayerSearchField" placeholder-text="Почніть вводити прізвище..." class="my-input-field"/>
                                     <ui:ListView name="AssistantPlayerListView" fixed-item-height="45" class="autocomplete-list" style="top: 60px;"/>
                                 </ui:VisualElement>
-                                <ui:VisualElement name="Gap" style="height: 22px;"/>
                             </ui:VisualElement>
+                            <ui:VisualElement style="flex-grow: 0; flex-direction: column-reverse;">
+                                <ui:VisualElement style="flex-grow: 1; position: relative;">
+                                    <ui:TextField name="MainPlayerSearchField" placeholder-text="Почніть вводити прізвище..." class="my-input-field"/>
+                                    <ui:ListView name="MainPlayerListView" fixed-item-height="45" class="autocomplete-list" style="top: 60px;"/>
+                                </ui:VisualElement>
+                                <ui:VisualElement name="Gap" style="height: 10px;"/>
+                                <ui:Label text="Гравець (основна дійова особа)" class="field-label"/>
+                            </ui:VisualElement>
+                            <ui:VisualElement name="Gap" style="height: 22px;"/>
                             <ui:VisualElement name="TimeFieldsContainer" style="flex-direction: row; justify-content: space-between;">
                                 <ui:VisualElement style="flex-grow: 1; flex-shrink: 0; flex-basis: 0;">
                                     <ui:Label text="Хвилина матчу (1–90)" class="field-label"/>
@@ -964,17 +1028,8 @@
                                 <ui:VisualElement style="flex-grow: 1; flex-shrink: 0; flex-basis: 0;">
                                     <ui:Label text="Додана хвилина (для 45/90, опц.)" class="field-label"/>
                                     <ui:VisualElement name="Gap" style="height: 10px;"/>
-                                    <ui:IntegerField name="AddedMinuteField" value="0" max-length="2" class="my-input-field"/>
+                                    <ui:IntegerField name="AddedMinuteField" value="0" class="my-input-field"/>
                                 </ui:VisualElement>
-                            </ui:VisualElement>
-                            <ui:VisualElement name="Gap" style="height: 22px;"/>
-                            <ui:VisualElement style="flex-grow: 0; flex-direction: column-reverse;">
-                                <ui:VisualElement style="flex-grow: 1; position: relative;">
-                                    <ui:TextField name="MainPlayerSearchField" placeholder-text="Почніть вводити прізвище..." class="my-input-field"/>
-                                    <ui:ListView name="MainPlayerListView" fixed-item-height="45" class="autocomplete-list" style="top: 60px;"/>
-                                </ui:VisualElement>
-                                <ui:VisualElement name="Gap" style="height: 10px;"/>
-                                <ui:Label text="Гравець (основна дійова особа)" class="field-label"/>
                             </ui:VisualElement>
                             <ui:VisualElement name="Gap" style="height: 22px;"/>
                             <ui:DropdownField name="TeamDropdown" class="my-input-field"/>
@@ -993,7 +1048,7 @@
                         <ui:Button name="SaveEventButton" text="Зберегти подію" class="my-button primary-btn"/>
                     </ui:VisualElement>
                 </UIElements.UpdateMatchPanel>
-                <UIElements.UpdateLeaguePanel name="UpdateLeaguePanel" class="dark-black custom-element" style="width: auto; padding: 35px; border-radius: 30px; margin: 0; flex-grow: 1; flex-shrink: 0; height: 100%; display: flex;">
+                <UIElements.UpdateLeaguePanel name="UpdateLeaguePanel" default-logo="project://database/Assets/UI/Images/Wireframe.png?fileID=2800000&amp;guid=e7c5a0d313294a040814c8005011eed8&amp;type=3#Wireframe" class="dark-black custom-element" style="width: auto; padding: 35px; border-radius: 30px; margin: 0; flex-grow: 1; flex-shrink: 0; height: 100%; display: flex;">
                     <ui:VisualElement style="flex-grow: 1;">
                         <ui:Label text="Редагування ліги" class="panel-title"/>
                         <ui:VisualElement name="Gap" style="height: 28px;"/>
@@ -1002,15 +1057,21 @@
                             <ui:VisualElement name="Gap" style="height: 10px;"/>
                             <ui:TextField name="LeagueNameField" class="my-input-field"/>
                             <ui:VisualElement name="Gap" style="height: 22px;"/>
-                            <ui:Label text="Логотип ліги (опціонально)" class="field-label"/>
-                            <ui:VisualElement name="Gap" style="height: 10px;"/>
-                            <ui:TextField name="LeagueLogoInput" placeholder-text="Назва файлу або URL логотипу..." class="my-input-field"/>
+                            <ui:VisualElement name="FormGroup_Logo" style="flex-direction: column; flex-shrink: 0; margin: 0;">
+                                <ui:Label text="Логотип ліги (опціонально)" class="field-label"/>
+                                <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 10px;"/>
+                                <ui:VisualElement style="flex-direction: row; align-items: center; margin: 0;">
+                                    <ui:Image name="LogoPreview" scale-mode="ScaleToFit" style="width: 100px; height: 100px; border-radius: 15px; background-color: rgb(48, 48, 48); margin: 0; padding: 5px;"/>
+                                    <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 20px; height: 100%;"/>
+                                    <ui:Button name="UploadLogoButton" text="Змінити логотип" class="my-button secondary-btn"/>
+                                </ui:VisualElement>
+                            </ui:VisualElement>
                         </ui:VisualElement>
                     </ui:VisualElement>
                     <ui:VisualElement name="Actions" style="flex-direction: row; justify-content: flex-end; align-items: center; margin: 0;">
                         <ui:Button name="CancelButton" text="Скасувати" class="my-button secondary-btn"/>
                         <ui:VisualElement name="Gap" style="width: 12px;"/>
-                        <ui:Button name="DeleteLeagueButton" text="Деактивувати" class="my-button secondary-btn red"/>
+                        <ui:Button name="DeleteLeagueButton" text="Видалити" class="my-button secondary-btn red"/>
                         <ui:VisualElement name="Gap" style="width: 12px;"/>
                         <ui:Button name="SaveLeagueButton" text="Зберегти зміни" class="my-button primary-btn"/>
                     </ui:VisualElement>
@@ -1032,11 +1093,36 @@
                     <ui:VisualElement name="Actions" style="flex-direction: row; justify-content: flex-end; align-items: center; margin: 0;">
                         <ui:Button name="CancelButton" text="Скасувати" class="my-button secondary-btn"/>
                         <ui:VisualElement name="Gap" style="width: 12px;"/>
-                        <ui:Button name="DeleteStadiumButton" text="Деактивувати" class="my-button secondary-btn red"/>
+                        <ui:Button name="DeleteStadiumButton" text="Видалити" class="my-button secondary-btn red"/>
                         <ui:VisualElement name="Gap" style="width: 12px;"/>
                         <ui:Button name="SaveStadiumButton" text="Зберегти зміни" class="my-button primary-btn"/>
                     </ui:VisualElement>
                 </UIElements.UpdateStadiumPanel>
+                <UIElements.UpdateRefereePanel name="UpdateRefereePanel" class="dark-black custom-element" style="width: auto; padding: 35px; border-radius: 30px; margin: 0; flex-grow: 1; flex-shrink: 0; height: 100%; display: flex;">
+                    <ui:VisualElement style="flex-grow: 1;">
+                        <ui:Label text="Редагування судді" class="panel-title"/>
+                        <ui:VisualElement name="Gap" style="height: 28px;"/>
+                        <ui:VisualElement style="flex-grow: 1; flex-direction: column-reverse; justify-content: flex-end;">
+                            <ui:VisualElement style="flex-direction: column-reverse; justify-content: flex-end; position: relative;">
+                                <ui:ListView name="CountryResultList" fixed-item-height="45" virtualization-method="FixedHeight" class="autocomplete-list" style="top: 90px;"/>
+                                <ui:TextField name="CountrySearchInput" placeholder-text="Почніть вводити..." class="my-input-field"/>
+                                <ui:VisualElement name="Gap" style="height: 10px;"/>
+                                <ui:Label text="Країна" class="field-label"/>
+                            </ui:VisualElement>
+                            <ui:VisualElement name="Gap" style="height: 22px;"/>
+                            <ui:TextField name="RefereeFullNameField" class="my-input-field"/>
+                            <ui:VisualElement name="Gap" style="height: 10px;"/>
+                            <ui:Label text="ПІБ" class="field-label"/>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="Actions" style="flex-direction: row; justify-content: flex-end; align-items: center; margin: 0;">
+                        <ui:Button name="CancelButton" text="Скасувати" class="my-button secondary-btn"/>
+                        <ui:VisualElement name="Gap" style="width: 12px;"/>
+                        <ui:Button name="DeleteRefereeButton" text="Видалити" class="my-button secondary-btn red"/>
+                        <ui:VisualElement name="Gap" style="width: 12px;"/>
+                        <ui:Button name="SaveRefereeButton" text="Зберегти зміни" class="my-button primary-btn"/>
+                    </ui:VisualElement>
+                </UIElements.UpdateRefereePanel>
                 <UIElements.MatchSchedulePanel name="MatchSchedulePanel" scheduled-match-container="project://database/Assets/UI/Layout/Templates/ScheduledMatchContainer.uxml?fileID=9197481963319205126&amp;guid=48f4922c612f239498f3ea9b6a9a7520&amp;type=3#ScheduledMatchContainer" class="dark-black custom-element" style="flex-grow: 1; padding: 35px; border-radius: 30px; display: flex; height: 100%; flex-shrink: 0; width: auto; overflow: visible; visibility: visible; margin: 0;">
                     <ui:Label text="Налаштування розкладу матчів" class="panel-title"/>
                     <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 100%; height: 22px;"/>
@@ -1076,6 +1162,7 @@
                                 <ui:VisualElement name="GKHeader" class="table-header" style="background-color: rgba(255, 255, 255, 0.1);">
                                     <ui:Label text="Воротар" style="flex: 3; -unity-text-align: middle-left;"/>
                                     <ui:Label text="Матчі" style="flex: 1; -unity-text-align: middle-center;"/>
+                                    <ui:Label text="Хвилини" style="flex: 1; -unity-text-align: middle-center;"/>
                                     <ui:Label text="ПГ" style="flex: 1; -unity-text-align: middle-center;"/>
                                     <ui:Label text="Сухі" style="flex: 1; -unity-text-align: middle-center;"/>
                                 </ui:VisualElement>
@@ -1114,7 +1201,7 @@
                             <ui:Button name="RunAnalyticsButton" text="Провести статистику" class="my-button primary-btn"/>
                         </ui:VisualElement>
                         <ui:VisualElement name="Gap" style="height: 22px; width: 100%; flex-shrink: 0;"/>
-                        <ui:Label text="Аналітика клубу" class="panel-title"/>
+                        <ui:Label name="TitleLabel" text="Аналітика клубу" class="panel-title"/>
                     </ui:VisualElement>
                 </UIElements.PlayerStatisticsPanel>
                 <UIElements.CreateSquadPanel name="CreateSquadPanel" default-image="project://database/Assets/UI/Images/Wireframe.png?fileID=2800000&amp;guid=e7c5a0d313294a040814c8005011eed8&amp;type=3#Wireframe" squad-row-template="project://database/Assets/UI/Layout/Templates/SquadPlayerContainer.uxml?fileID=9197481963319205126&amp;guid=133b38becabc8c44bb4d55d68f62e7d7&amp;type=3#SquadPlayerContainer" class="dark-black custom-element" style="flex-grow: 1; padding: 35px; border-radius: 30px; margin: 0; flex-shrink: 0; height: 100%; display: flex; flex-direction: column-reverse; justify-content: flex-end;">
@@ -1124,44 +1211,64 @@
                         <ui:Button name="SubmitSquadButton" text="Зберегти склад" class="my-button primary-btn"/>
                     </ui:VisualElement>
                     <ui:VisualElement name="Gap" style="height: 20px; width: 100%; flex-shrink: 0;"/>
-                    <ui:ScrollView name="SquadList" style="flex-grow: 1; background-color: rgba(0, 0, 0, 0.2); margin: 0; padding: 0; border-radius: 0 0 15px 15px;"/>
-                    <ui:VisualElement class="table-header">
-                        <ui:Label text="Гравець" style="flex: 2.5; -unity-text-align: middle-left;"/>
-                        <ui:Label text="Номер" style="flex: 1.2; -unity-text-align: middle-center;"/>
+                    <ui:ScrollView name="SquadList" style="flex-grow: 1; flex-shrink: 1; min-height: 0; background-color: rgba(0, 0, 0, 0.2); margin: 0; padding: 0; border-radius: 0 0 15px 15px;"/>
+                    <ui:VisualElement name="SquadTableHeader" class="table-header" style="flex-shrink: 0;">
+                        <ui:Label text="Гравець" style="flex: 2.5; -unity-text-align: middle-left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"/>
+                        <ui:VisualElement name="Gap" style="width: 10px; height: 100%; flex-shrink: 0;"/>
+                        <ui:Label text="Номер" style="flex-grow: 0; flex-shrink: 0; width: 95px; -unity-text-align: middle-center;"/>
+                        <ui:VisualElement name="Gap" style="width: 10px; height: 100%; flex-shrink: 0;"/>
                         <ui:Label text="Позиція" style="flex: 1.2; -unity-text-align: middle-center;"/>
                         <ui:VisualElement name="Gap" style="width: 16px; height: 100%; flex-shrink: 0;"/>
                         <ui:Label text="Склад" style="flex: 1.2; -unity-text-align: middle-center;"/>
                         <ui:VisualElement name="Gap" style="width: 16px; height: 100%; flex-shrink: 0;"/>
-                        <ui:Label text="Статус" style="flex: 1.5; -unity-text-align: middle-center; max-width: 201px;"/>
+                        <ui:Label text="Статус" style="flex: 1.5; -unity-text-align: middle-center;"/>
                         <ui:VisualElement name="Gap" style="width: 16px; height: 100%; flex-shrink: 0;"/>
-                        <ui:Label text="Кап." style="flex: 0.5; -unity-text-align: middle-center;"/>
+                        <ui:Label text="Кап." style="flex-grow: 0; flex-shrink: 0; width: 85px; -unity-text-align: middle-center;"/>
                         <ui:VisualElement name="Gap" style="width: 42px; height: 100%; flex-shrink: 0;"/>
                     </ui:VisualElement>
                     <ui:VisualElement name="Gap" style="height: 20px; width: 100%; flex-shrink: 0;"/>
-                    <ui:VisualElement name="SearchSection" style="margin: 0; padding: 0; position: relative;">
+                    <ui:VisualElement name="SearchSection" style="margin: 0; padding: 0; position: relative; flex-shrink: 0;">
                         <ui:TextField name="PlayerSearchField" label="" placeholder-text="Пошук гравця за ім&apos;ям..." class="my-input-field"/>
                         <ui:ListView name="PlayerResultList" fixed-item-height="45" class="autocomplete-list" style="top: 60px;"/>
                     </ui:VisualElement>
                     <ui:VisualElement name="Gap" style="height: 24px; width: 100%; flex-shrink: 0;"/>
                     <ui:Label text="Формування заявки на матч" class="panel-title"/>
                 </UIElements.CreateSquadPanel>
-                <UIElements.AcceptSquadPanel name="AcceptSquadPanel" pending-player-row-template="project://database/Assets/UI/Layout/Templates/PendingPlayerContainer.uxml?fileID=9197481963319205126&amp;guid=2eefc613bf5deb446a9bb60f5e46989c&amp;type=3#PendingPlayerContainer" class="dark-black custom-element" style="flex-grow: 1; padding: 35px; border-radius: 30px; margin: 0; display: flex; flex-shrink: 0; height: 100%;">
-                    <ui:Label text="Розгляд заявок на матчі" class="panel-title"/>
-                    <ui:VisualElement name="Gap" style="height: 24px; width: 100%; flex-shrink: 0;"/>
-                    <ui:VisualElement class="table-header">
-                        <ui:Label text="Гравець" style="flex: 2.5; -unity-text-align: middle-left;"/>
-                        <ui:VisualElement name="Gap" style="width: 10px; height: 100%; flex-shrink: 0;"/>
-                        <ui:Label text="Позиція" style="flex: 1; -unity-text-align: middle-center;"/>
-                        <ui:VisualElement name="Gap" style="width: 10px; height: 100%; flex-shrink: 0;"/>
-                        <ui:Label text="Матч" style="flex: 2; -unity-text-align: middle-left;"/>
-                        <ui:VisualElement name="Gap" style="width: 10px; height: 100%; flex-shrink: 0;"/>
-                        <ui:Label text="Статус рішення" style="flex: 2; -unity-text-align: middle-center;"/>
-                    </ui:VisualElement>
-                    <ui:ScrollView name="PendingPlayersList" style="flex-grow: 1; background-color: rgba(0, 0, 0, 0.2); margin: 0; padding: 0; border-radius: 0 0 15px 15px;"/>
-                    <ui:VisualElement name="Gap" style="height: 22px; width: 100%; flex-shrink: 0;"/>
+                <UIElements.AcceptSquadPanel name="AcceptSquadPanel" pending-player-row-template="project://database/Assets/UI/Layout/Templates/PendingPlayerContainer.uxml?fileID=9197481963319205126&amp;guid=2eefc613bf5deb446a9bb60f5e46989c&amp;type=3#PendingPlayerContainer" class="dark-black custom-element" style="flex-grow: 1; padding: 35px; border-radius: 30px; margin: 0; display: flex; flex-shrink: 0; height: 100%; flex-direction: column-reverse; justify-content: flex-end; overflow: hidden;">
                     <ui:VisualElement name="FooterContainer" style="flex-grow: 0; flex-shrink: 0; width: 100%; flex-direction: row; justify-content: flex-end; align-items: center; margin: 0;">
                         <ui:Button name="ConfirmButton" text="Підтвердити рішення" class="my-button primary-btn"/>
                     </ui:VisualElement>
+                    <ui:VisualElement name="Gap" style="height: 22px; width: 100%; flex-shrink: 0;"/>
+                    <ui:ScrollView name="PendingPlayersList" style="flex-grow: 1; flex-shrink: 1; min-height: 0; background-color: rgba(0, 0, 0, 0.2); margin: 0; padding: 0; border-radius: 0 0 15px 15px;"/>
+                    <ui:VisualElement name="PendingTableHeader" class="table-header" style="flex-shrink: 0;">
+                        <ui:Label text="Гравець" style="flex: 1.5; min-width: 0; -unity-text-align: middle-left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"/>
+                        <ui:VisualElement name="Gap" style="width: 10px; height: 100%; flex-shrink: 0;"/>
+                        <ui:Label text="Поз." style="flex: 0.7; min-width: 0; -unity-text-align: middle-center;"/>
+                        <ui:VisualElement name="Gap" style="width: 10px; height: 100%; flex-shrink: 0;"/>
+                        <ui:Label text="Склад" style="flex: 0.85; min-width: 0; -unity-text-align: middle-center;"/>
+                        <ui:VisualElement name="Gap" style="width: 10px; height: 100%; flex-shrink: 0;"/>
+                        <ui:Label text="Матч" style="flex: 2.95; min-width: 0; -unity-text-align: middle-left;"/>
+                        <ui:VisualElement name="Gap" style="width: 10px; height: 100%; flex-shrink: 0;"/>
+                        <ui:Label text="Статус рішення" style="flex: 1.8; min-width: 0; -unity-text-align: middle-center;"/>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="Gap" style="height: 18px; width: 100%; flex-shrink: 0;"/>
+                    <ui:VisualElement name="SearchFiltersContainer" style="flex-direction: row; align-items: center; flex-shrink: 0; width: 100%; margin: 0; position: relative;">
+                        <ui:TextField name="PlayerSearchField" label="" placeholder-text="Пошук за гравцем..." class="my-input-field" style="flex-grow: 1; flex-basis: 0; min-width: 0;"/>
+                        <ui:VisualElement name="Gap" style="width: 14px; height: 100%; flex-shrink: 0;"/>
+                        <ui:TextField name="MatchSearchField" label="" placeholder-text="Пошук за матчем..." class="my-input-field" style="flex-grow: 1; flex-basis: 0; min-width: 0;"/>
+                        <ui:VisualElement name="Gap" style="width: 14px; height: 100%; flex-shrink: 0;"/>
+                        <ui:Button name="CalendarButton" class="date-picker-btn">
+                            <ui:Image source="project://database/Assets/UI/Images/Calendar.png?fileID=2800000&amp;guid=ec183202da727644c95eb2096a3f0b19&amp;type=3#Calendar" style="flex-shrink: 0;"/>
+                            <ui:VisualElement name="Gap" style="flex-grow: 0; height: 100%; flex-shrink: 0; width: 10px;"/>
+                            <ui:Label text="Усі дати" class="white"/>
+                        </ui:Button>
+                        <ui:Button name="ClearDateButton" class="my-button secondary-btn" style="display: none; margin-left: 10px; width: 55px; min-width: 55px; padding-left: 0; padding-right: 0; align-items: center; justify-content: center; flex-shrink: 0;">
+                            <ui:Image source="project://database/Assets/UI/Images/Cross.png?fileID=2800000&amp;guid=977457933fb9a6141ae3dd3ca65db351&amp;type=3#Cross" picking-mode="Ignore" style="width: 24px; height: 24px;"/>
+                        </ui:Button>
+                        <OMG.UI.DatePickerUITK.DatePicker min-year="2000" month-label-format="Full" name="DateFilterCalendar" style="position: absolute; right: 0; top: 120%; color: rgb(255, 255, 255); display: none; z-index: 100;"/>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="Gap" style="height: 24px; width: 100%; flex-shrink: 0;"/>
+                    <ui:Label text="Розгляд заявок на матчі" class="panel-title"/>
                 </UIElements.AcceptSquadPanel>
                 <UIElements.TransferWindowsPanel name="TransferWindowsPanel" auction-container="project://database/Assets/UI/Layout/Templates/TransferAuctionContainer.uxml?fileID=9197481963319205126&amp;guid=0508c1c65a9a4cfb9a04076fe342cc45&amp;type=3#TransferAuctionContainer" default-image="project://database/Assets/UI/Images/Wireframe.png?fileID=2800000&amp;guid=e7c5a0d313294a040814c8005011eed8&amp;type=3#Wireframe" class="dark-black custom-element" style="flex-grow: 1; height: 100%; flex-shrink: 0; border-radius: 30px; padding: 35px; flex-direction: column; justify-content: flex-start; display: flex; overflow: hidden;">
                     <ui:VisualElement name="HeaderContainer" style="flex-grow: 0; flex-shrink: 0; width: 100%; flex-direction: row; justify-content: space-between; align-items: center;">
@@ -1176,7 +1283,7 @@
                         <ui:Label text="Відкрити нове трансферне вікно" class="field-label"/>
                         <ui:VisualElement name="Gap" style="height: 10px;"/>
                         <ui:VisualElement style="flex-direction: row; align-items: center;">
-                            <ui:TextField name="NewWindowNameField" placeholder-text="Наприклад: Зимове трансферне вікно 2026..." class="my-input-field" style="flex-grow: 1;"/>
+                            <ui:TextField name="NewWindowNameField" placeholder-text="Наприклад: Зимове трансферне вікно..." class="my-input-field" style="flex-grow: 1;"/>
                             <ui:VisualElement name="Gap" style="width: 15px; flex-shrink: 0;"/>
                             <ui:Button name="OpenWindowButton" text="Відкрити вікно" class="my-button primary-btn"/>
                         </ui:VisualElement>
@@ -1186,7 +1293,7 @@
                             <ui:Label text="Вікно:" class="info-label" style="margin-right: 12px;"/>
                             <ui:DropdownField name="WindowSelectDropdown" class="my-input-field" style="flex-grow: 1;"/>
                             <ui:VisualElement name="Gap" style="width: 12px; flex-shrink: 0;"/>
-                            <ui:Button name="RefreshWindowsButton" text="Оновити" class="my-button secondary-btn"/>
+                            <ui:Button name="RefreshWindowsButton" text="Оновити" class="my-button secondary-btn" style="display: none;"/>
                         </ui:VisualElement>
                         <ui:VisualElement name="Gap" style="height: 14px;"/>
                         <ui:VisualElement style="flex-direction: row; justify-content: space-between; flex-wrap: wrap; align-items: center;">
@@ -1207,12 +1314,18 @@
                         <ui:Button name="CompletedAuctionsTabButton" text="Завершені" class="tab" style="margin-right: 12px; margin-bottom: 10px;"/>
                         <ui:Button name="CancelledAuctionsTabButton" text="Скасовані" class="tab" style="margin-bottom: 10px;"/>
                     </ui:VisualElement>
+                    <ui:VisualElement name="CoachAuctionScopeContainer" style="display: none; flex-grow: 0; flex-direction: row; flex-shrink: 0; flex-wrap: wrap; width: 100%; align-items: center; margin-top: 4px; padding-top: 12px; border-top-width: 1px; border-top-color: rgba(255, 255, 255, 0.12);">
+                        <ui:Label text="Показати:" class="info-label" style="font-size: 22px; margin-right: 12px; margin-bottom: 10px;"/>
+                        <ui:Button name="ScopeAllAuctionsTabButton" text="Всі" class="tab" style="margin-right: 12px; margin-bottom: 10px;"/>
+                        <ui:Button name="ScopeMyBidsTabButton" text="Мої ставки" class="tab" style="margin-right: 12px; margin-bottom: 10px;"/>
+                        <ui:Button name="ScopeMyAuctionsTabButton" text="Мої аукціони" class="tab" style="margin-bottom: 10px;"/>
+                    </ui:VisualElement>
                     <ui:VisualElement name="Gap" style="height: 12px; flex-shrink: 0;"/>
                     <ui:ScrollView name="AuctionsScrollView" horizontal-scroller-visibility="Hidden" style="flex-grow: 1; width: 100%;"/>
                     <ui:Label name="EmptyAuctionsLabel" text="У цьому трансферному вікні немає аукціонів за обраним фільтром" class="grey" style="display: none; font-size: 24px; -unity-text-align: middle-center; margin-top: 30px;"/>
                 </UIElements.TransferWindowsPanel>
                 <UIElements.CreateAuctionPanel name="CreateAuctionPanel" class="dark-black custom-element" style="flex-grow: 1; height: 100%; flex-shrink: 0; border-radius: 30px; padding: 35px; flex-direction: column; justify-content: flex-start; display: flex; overflow: hidden;">
-                    <ui:VisualElement name="HeaderContainer" style="flex-grow: 0; flex-shrink: 0; width: 100%; flex-direction: row; align-items: center;">
+                    <ui:VisualElement name="HeaderContainer" style="flex-grow: 0; flex-shrink: 0; width: 100%; flex-direction: row; align-items: flex-start;">
                         <ui:Button text="" name="BackButton" icon-image="project://database/Assets/UI/Images/Back%20Arrow.png?fileID=2800000&amp;guid=d521b5df8d2c28b44a2624b3e971d7e7&amp;type=3#Back Arrow" style="aspect-ratio: 1; width: 46px; height: 46px; margin: 0; padding: 0; background-color: rgba(188, 188, 188, 0); flex-shrink: 0;"/>
                         <ui:VisualElement name="Gap" style="width: 12px; flex-shrink: 0;"/>
                         <ui:Label text="Виставити гравця на аукціон" class="panel-title"/>
@@ -1225,7 +1338,7 @@
                                 <ui:VisualElement name="Gap" style="height: 10px;"/>
                                 <ui:VisualElement class="currency-container" style="flex-direction: row; align-items: center;">
                                     <ui:IntegerField label="" value="0" name="StartingPriceField" class="my-input-field" style="flex-grow: 1; padding-right: 55px;">
-                                        <ui:Image name="CurrencyIcon" style="width: 34px; height: 34px; position: absolute; right: 12px; background-image: url(&quot;project://database/Assets/UI/Images/Dollar.png?fileID=2800000&amp;guid=8b138fd1a61259544972636dd12031b1&amp;type=3#Dollar&quot;);"/>
+                                        <ui:Image name="CurrencyIcon" picking-mode="Ignore" style="width: 34px; height: 34px; position: absolute; right: 12px; top: 50%; margin-top: -17px; background-image: url(&quot;project://database/Assets/UI/Images/Dollar.png?fileID=2800000&amp;guid=8b138fd1a61259544972636dd12031b1&amp;type=3#Dollar&quot;);"/>
                                     </ui:IntegerField>
                                 </ui:VisualElement>
                             </ui:VisualElement>
@@ -1247,12 +1360,12 @@
                         <ui:Button name="CreateAuctionSubmitButton" text="Виставити на аукціон" class="my-button primary-btn"/>
                     </ui:VisualElement>
                 </UIElements.CreateAuctionPanel>
-                <UIElements.TransferAuctionPanel name="TransferAuctionPanel" bid-container="project://database/Assets/UI/Layout/Templates/TransferBidContainer.uxml?fileID=9197481963319205126&amp;guid=651f9cc840704dacac742621e7ca78d0&amp;type=3#TransferBidContainer" default-image="project://database/Assets/UI/Images/Wireframe.png?fileID=2800000&amp;guid=e7c5a0d313294a040814c8005011eed8&amp;type=3#Wireframe" class="dark-black custom-element" style="flex-grow: 1; height: 100%; flex-shrink: 0; border-radius: 30px; padding: 35px; flex-direction: column; justify-content: flex-start; display: flex; overflow: hidden;">
+                <UIElements.TransferAuctionPanel name="TransferAuctionPanel" default-image="project://database/Assets/UI/Images/Wireframe.png?fileID=2800000&amp;guid=e7c5a0d313294a040814c8005011eed8&amp;type=3#Wireframe" class="dark-black custom-element" style="flex-grow: 1; height: 100%; flex-shrink: 0; border-radius: 30px; padding: 35px; flex-direction: column; justify-content: flex-start; display: flex; overflow: hidden;">
                     <ui:VisualElement name="HeaderContainer" style="flex-grow: 0; flex-shrink: 0; width: 100%; flex-direction: row; justify-content: space-between; align-items: flex-start;">
-                        <ui:VisualElement style="flex-grow: 1; flex-direction: row; align-items: center;">
+                        <ui:VisualElement style="flex-grow: 1; flex-direction: row; align-items: flex-start;">
                             <ui:Button text="" name="BackButton" icon-image="project://database/Assets/UI/Images/Back%20Arrow.png?fileID=2800000&amp;guid=d521b5df8d2c28b44a2624b3e971d7e7&amp;type=3#Back Arrow" style="aspect-ratio: 1; width: 46px; height: 46px; margin: 0; padding: 0; background-color: rgba(188, 188, 188, 0); flex-shrink: 0;"/>
                             <ui:VisualElement name="Gap" style="width: 12px; flex-shrink: 0;"/>
-                            <ui:Image name="PlayerPhotoImage" source="project://database/Assets/UI/Images/Wireframe.png?fileID=2800000&amp;guid=e7c5a0d313294a040814c8005011eed8&amp;type=3#Wireframe" scale-mode="ScaleToFit" style="width: 130px; height: 130px; border-radius: 15px; flex-shrink: 0;"/>
+                            <ui:Image name="PlayerPhotoImage" source="project://database/Assets/UI/Images/Wireframe.png?fileID=2800000&amp;guid=e7c5a0d313294a040814c8005011eed8&amp;type=3#Wireframe" scale-mode="ScaleToFit" style="aspect-ratio: 1; flex-shrink: 0; height: 115px; width: 115px; border-radius: 15px;"/>
                             <ui:VisualElement name="Gap" style="width: 20px; flex-shrink: 0;"/>
                             <ui:VisualElement style="flex-grow: 1;">
                                 <ui:Button name="PlayerButton" style="background-color: transparent; border-width: 0; padding: 0; margin: 0; align-self: flex-start;">
@@ -1260,9 +1373,8 @@
                                 </ui:Button>
                                 <ui:VisualElement name="Gap" style="height: 6px;"/>
                                 <ui:VisualElement style="flex-direction: row; align-items: center;">
-                                    <ui:Label text="Півзахисник" name="PositionLabel" class="info-label"/>
-                                    <ui:Label text=" • " class="info-label"/>
-                                    <ui:Label text="Зимове вікно 2026" name="TransferWindowLabel" class="info-value"/>
+                                    <ui:Label text="Позиція:" class="info-label" style="margin-right: 8px;"/>
+                                    <ui:Label text="Півзахисник" name="PositionLabel" class="info-value"/>
                                 </ui:VisualElement>
                                 <ui:VisualElement style="flex-direction: row; align-items: center; margin-top: 6px;">
                                     <ui:Label text="Продавець:" class="info-label" style="margin-right: 8px;"/>
@@ -1271,10 +1383,12 @@
                                         <ui:Label text="Клуб-продавець" name="SellerClubNameLabel" class="info-value"/>
                                     </ui:Button>
                                 </ui:VisualElement>
-                                <ui:VisualElement style="flex-direction: row; align-items: center; margin-top: 6px; flex-wrap: wrap;">
-                                    <ui:Label text="Старт: 500 000 $" name="StartingPriceLabel" class="info-value" style="margin-right: 20px;"/>
-                                    <ui:Label text="Найвища ставка: —" name="CurrentHighestBidLabel" class="yellow" style="font-size: 24px; -unity-font-style: bold; margin-right: 20px;"/>
-                                    <ui:Label text="Активний" name="StatusLabel" class="status-badge status-active"/>
+                                <ui:VisualElement style="flex-direction: column; margin-top: 6px;">
+                                    <ui:Label text="Старт: 500 000 $" name="StartingPriceLabel" class="info-value"/>
+                                    <ui:VisualElement style="flex-direction: row; align-items: center; flex-wrap: wrap; margin-top: 4px;">
+                                        <ui:Label text="Найвища ставка: -" name="CurrentHighestBidLabel" class="yellow" style="font-size: 24px; -unity-font-style: bold; margin-right: 20px; margin-top: 0; margin-bottom: 0; margin-left: 0; padding-top: 0; padding-right: 0; padding-bottom: 0; padding-left: 0;"/>
+                                        <ui:Label text="Активний" name="StatusLabel" class="status-badge status-active" style="margin-top: 0; margin-right: 0; margin-bottom: 0; margin-left: 0; padding-top: 0; padding-right: 0; padding-bottom: 0; padding-left: 0;"/>
+                                    </ui:VisualElement>
                                 </ui:VisualElement>
                                 <ui:Label text="Створено: 26.11.2026 12:00" name="CreatedAtLabel" class="grey" style="font-size: 20px; margin-top: 4px;"/>
                             </ui:VisualElement>
@@ -1289,59 +1403,73 @@
                         </ui:VisualElement>
                     </ui:VisualElement>
                     <ui:VisualElement name="Gap" style="height: 22px; flex-shrink: 0;"/>
-                    <ui:ScrollView horizontal-scroller-visibility="Hidden" style="flex-grow: 1; width: 100%;">
-                        <ui:VisualElement name="PlaceBidContainer" class="info-card" style="display: none; margin-bottom: 20px;">
-                            <ui:Label text="Зробити ставку" class="section-title"/>
-                            <ui:VisualElement name="Gap" style="height: 12px;"/>
-                            <ui:VisualElement style="flex-direction: row; align-items: center;">
-                                <ui:IntegerField label="" value="0" name="BidAmountField" class="my-input-field" style="flex-grow: 1; padding-right: 55px;">
-                                    <ui:Image name="CurrencyIcon" style="width: 34px; height: 34px; position: absolute; right: 12px; background-image: url(&quot;project://database/Assets/UI/Images/Dollar.png?fileID=2800000&amp;guid=8b138fd1a61259544972636dd12031b1&amp;type=3#Dollar&quot;);"/>
+                    <ui:VisualElement name="PlaceBidContainer" class="info-card" style="display: none; flex-shrink: 0; margin-bottom: 20px;">
+                        <ui:Label text="Зробити ставку" class="section-title"/>
+                        <ui:VisualElement name="Gap" style="height: 12px;"/>
+                        <ui:VisualElement style="flex-direction: row; align-items: center;">
+                            <ui:IntegerField label="" value="0" name="BidAmountField" class="my-input-field" style="flex-grow: 1; padding-right: 55px;">
+                                <ui:Image name="CurrencyIcon" picking-mode="Ignore" style="width: 34px; height: 34px; position: absolute; right: 12px; top: 50%; margin-top: -17px; background-image: url(&quot;project://database/Assets/UI/Images/Dollar.png?fileID=2800000&amp;guid=8b138fd1a61259544972636dd12031b1&amp;type=3#Dollar&quot;);"/>
+                            </ui:IntegerField>
+                            <ui:VisualElement name="Gap" style="width: 15px; flex-shrink: 0;"/>
+                            <ui:Button name="PlaceBidButton" text="Подати ставку" class="my-button primary-btn"/>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="CompleteTransferContainer" class="info-card" style="display: none; flex-shrink: 0; margin-bottom: 20px; overflow: visible; z-index: 20;">
+                        <ui:Label text="Підписання контракту переможцем" class="section-title yellow"/>
+                        <ui:VisualElement name="Gap" style="height: 14px;"/>
+                        <ui:VisualElement style="flex-direction: row; justify-content: space-between; overflow: visible;">
+                            <ui:VisualElement style="flex-grow: 1; flex-basis: 0; flex-direction: column-reverse; justify-content: flex-end; overflow: visible;">
+                                <OMG.UI.DatePickerUITK.DatePicker min-year="2025" month-label-format="Full" name="ContractEndCalendar" style="position: absolute; left: 0; top: 105%; color: rgb(255, 255, 255); display: none; z-index: 150;"/>
+                                <ui:Button name="ContractEndDateButton" class="date-picker-btn">
+                                    <ui:Image source="project://database/Assets/UI/Images/Calendar.png?fileID=2800000&amp;guid=ec183202da727644c95eb2096a3f0b19&amp;type=3#Calendar"/>
+                                    <ui:VisualElement name="Gap" style="width: 10px; flex-shrink: 0;"/>
+                                    <ui:Label text="01.01.2028"/>
+                                </ui:Button>
+                                <ui:VisualElement name="Gap" style="height: 10px;"/>
+                                <ui:Label text="Дата завершення контракту" class="field-label"/>
+                            </ui:VisualElement>
+                            <ui:VisualElement name="Gap" style="width: 25px; flex-shrink: 0;"/>
+                            <ui:VisualElement style="flex-grow: 1; flex-basis: 0;">
+                                <ui:Label text="Нова вартість гравця (опціонально)" class="field-label"/>
+                                <ui:VisualElement name="Gap" style="height: 10px;"/>
+                                <ui:IntegerField label="" value="0" name="NewCostField" class="my-input-field" style="padding-right: 55px;">
+                                    <ui:Image name="CurrencyIcon" picking-mode="Ignore" style="width: 34px; height: 34px; position: absolute; right: 12px; top: 50%; margin-top: -17px; background-image: url(&quot;project://database/Assets/UI/Images/Dollar.png?fileID=2800000&amp;guid=8b138fd1a61259544972636dd12031b1&amp;type=3#Dollar&quot;);"/>
                                 </ui:IntegerField>
-                                <ui:VisualElement name="Gap" style="width: 15px; flex-shrink: 0;"/>
-                                <ui:Button name="PlaceBidButton" text="Подати ставку" class="my-button primary-btn"/>
                             </ui:VisualElement>
                         </ui:VisualElement>
-                        <ui:VisualElement name="CompleteTransferContainer" class="info-card" style="display: none; margin-bottom: 20px; overflow: visible;">
-                            <ui:Label text="Підписання контракту переможцем" class="section-title yellow"/>
-                            <ui:VisualElement name="Gap" style="height: 14px;"/>
-                            <ui:VisualElement style="flex-direction: row; justify-content: space-between; overflow: visible;">
-                                <ui:VisualElement style="flex-grow: 1; flex-basis: 0; flex-direction: column-reverse; justify-content: flex-end; overflow: visible;">
-                                    <OMG.UI.DatePickerUITK.DatePicker min-year="2025" month-label-format="Full" name="ContractEndCalendar" style="position: absolute; left: 0; top: 105%; color: rgb(255, 255, 255); display: none; z-index: 150;"/>
-                                    <ui:Button name="ContractEndDateButton" class="date-picker-btn">
-                                        <ui:Image source="project://database/Assets/UI/Images/Calendar.png?fileID=2800000&amp;guid=ec183202da727644c95eb2096a3f0b19&amp;type=3#Calendar"/>
-                                        <ui:VisualElement name="Gap" style="width: 10px; flex-shrink: 0;"/>
-                                        <ui:Label text="01.01.2028"/>
-                                    </ui:Button>
-                                    <ui:VisualElement name="Gap" style="height: 10px;"/>
-                                    <ui:Label text="Дата завершення контракту" class="field-label"/>
+                        <ui:VisualElement name="Gap" style="height: 18px;"/>
+                        <ui:VisualElement style="flex-direction: row; justify-content: flex-end;">
+                            <ui:Button name="CompleteTransferButton" text="Підписати контракт" class="my-button primary-btn"/>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="AuctionTabs" style="flex-grow: 0; flex-direction: row; flex-shrink: 0; flex-wrap: wrap; width: auto; align-items: stretch;">
+                        <ui:Button name="AuctionBidsTabButton" text="Ставки" class="tab" style="flex-grow: 0; flex-shrink: 0;"/>
+                        <ui:VisualElement name="Gap" style="flex-grow: 0; height: 100%; width: 20px; flex-shrink: 0;"/>
+                        <ui:Button name="AuctionStatusHistoryTabButton" text="Історія статусів" class="tab" style="flex-grow: 0; flex-shrink: 0;"/>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="Gap" style="height: 20px; flex-shrink: 0;"/>
+                    <UIElements.AuctionBidsSubPanel name="AuctionBidsSubPanel" bid-container="project://database/Assets/UI/Layout/Templates/TransferBidContainer.uxml?fileID=9197481963319205126&amp;guid=bfe1c2b5da9b9e9469760986cfce22e3&amp;type=3#TransferBidContainer" default-image="project://database/Assets/UI/Images/Wireframe.png?fileID=2800000&amp;guid=e7c5a0d313294a040814c8005011eed8&amp;type=3#Wireframe" style="flex-grow: 1; width: 100%; display: flex;">
+                        <ui:ScrollView horizontal-scroller-visibility="Hidden" style="flex-grow: 1; width: 100%;">
+                            <ui:VisualElement name="BidsHistoryCard" class="info-card" style="flex-grow: 1;">
+                                <ui:VisualElement name="BidsTableHeader" class="table-header">
+                                    <ui:Label text="Клуб-претендент" style="flex: 3; -unity-text-align: middle-left;"/>
+                                    <ui:Label text="Сума" style="flex: 2; -unity-text-align: middle-center;"/>
+                                    <ui:Label text="Час ставки" style="flex: 2; -unity-text-align: middle-center;"/>
+                                    <ui:Label text="Статус" style="flex: 1.5; -unity-text-align: middle-center;"/>
                                 </ui:VisualElement>
-                                <ui:VisualElement name="Gap" style="width: 25px; flex-shrink: 0;"/>
-                                <ui:VisualElement style="flex-grow: 1; flex-basis: 0;">
-                                    <ui:Label text="Нова вартість гравця (опціонально)" class="field-label"/>
-                                    <ui:VisualElement name="Gap" style="height: 10px;"/>
-                                    <ui:IntegerField label="" value="0" name="NewCostField" class="my-input-field" style="padding-right: 55px;">
-                                        <ui:Image name="CurrencyIcon" style="width: 34px; height: 34px; position: absolute; right: 12px; background-image: url(&quot;project://database/Assets/UI/Images/Dollar.png?fileID=2800000&amp;guid=8b138fd1a61259544972636dd12031b1&amp;type=3#Dollar&quot;);"/>
-                                    </ui:IntegerField>
-                                </ui:VisualElement>
+                                <ui:VisualElement name="BidsListContainer" style="flex-grow: 1;"/>
+                                <ui:Label name="EmptyBidsLabel" text="Ставок ще не зроблено" class="grey" style="display: none; font-size: 22px; -unity-text-align: middle-center; margin-top: 20px;"/>
                             </ui:VisualElement>
-                            <ui:VisualElement name="Gap" style="height: 18px;"/>
-                            <ui:VisualElement style="flex-direction: row; justify-content: flex-end;">
-                                <ui:Button name="CompleteTransferButton" text="Підписати контракт" class="my-button primary-btn"/>
+                        </ui:ScrollView>
+                    </UIElements.AuctionBidsSubPanel>
+                    <UIElements.AuctionStatusHistorySubPanel name="AuctionStatusHistorySubPanel" style="flex-grow: 1; width: 100%; display: none;">
+                        <ui:ScrollView horizontal-scroller-visibility="Hidden" style="flex-grow: 1; width: 100%;">
+                            <ui:VisualElement name="StatusHistoryCard" class="info-card" style="flex-grow: 1;">
+                                <ui:VisualElement name="StatusHistoryListContainer" style="flex-direction: column;"/>
+                                <ui:Label name="EmptyStatusHistoryLabel" text="Історія статусів порожня" class="grey" style="display: none; font-size: 22px; -unity-text-align: middle-center; margin-top: 20px;"/>
                             </ui:VisualElement>
-                        </ui:VisualElement>
-                        <ui:VisualElement name="BidsHistoryCard" class="info-card" style="flex-grow: 1;">
-                            <ui:Label text="Історія ставок" class="section-title"/>
-                            <ui:VisualElement name="Gap" style="height: 12px;"/>
-                            <ui:VisualElement name="BidsTableHeader" class="table-header">
-                                <ui:Label text="Клуб-претендент" style="flex: 3; -unity-text-align: middle-left;"/>
-                                <ui:Label text="Сума" style="flex: 2; -unity-text-align: middle-center;"/>
-                                <ui:Label text="Час ставки" style="flex: 2; -unity-text-align: middle-center;"/>
-                                <ui:Label text="Статус" style="flex: 1.5; -unity-text-align: middle-center;"/>
-                            </ui:VisualElement>
-                            <ui:VisualElement name="BidsListContainer" style="flex-grow: 1;"/>
-                            <ui:Label name="EmptyBidsLabel" text="Ставок ще не зроблено" class="grey" style="display: none; font-size: 22px; -unity-text-align: middle-center; margin-top: 20px;"/>
-                        </ui:VisualElement>
-                    </ui:ScrollView>
+                        </ui:ScrollView>
+                    </UIElements.AuctionStatusHistorySubPanel>
                 </UIElements.TransferAuctionPanel>
             </UIElements.PanelsContainer>
         </UIElements.MainPage>

@@ -18,15 +18,6 @@ namespace ADO.Repositories
 			await _context.SaveChangesAsync();
 		}
 
-		public async Task<List<int>> GetClubIdsByLeagueId(int leagueId)
-		{
-			return await _context.LeagueClubs
-				.AsNoTracking()
-				.Where(lc => lc.LeagueId == leagueId)
-				.Select(lc => lc.ClubId)
-				.ToListAsync();
-		}
-
 		public async Task<bool> HasAnyForClub(int clubId)
 		{
 			return await _context.LeagueClubs.AnyAsync(lc => lc.ClubId == clubId);

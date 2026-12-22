@@ -67,6 +67,13 @@ namespace ADO.Repositories
 			return Result<Coach>.Ok(coach);
 		}
 
+		public async Task<Result<bool>> RemoveCoach(Coach coach)
+		{
+			_context.Coaches.Remove(coach);
+			await _context.SaveChangesAsync();
+			return Result<bool>.Ok(true);
+		}
+
 		public async Task<Result<bool>> SoftDeleteCoach(Coach coach)
 		{
 			coach.DeletedAt = DateTime.UtcNow;

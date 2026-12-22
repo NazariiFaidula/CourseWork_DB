@@ -19,9 +19,15 @@ namespace DTO
 
 		public DateTime? CurrentStatusChangedAt { get; set; }
 
+		public int StadiumId { get; set; }
+
 		public string StadiumName { get; set; }
 
+		public int RefereeId { get; set; }
+
 		public string RefereeName { get; set; }
+
+		public string RefereeCountry { get; set; }
 	}
 
 	public struct MatchClubPreview
@@ -33,6 +39,8 @@ namespace DTO
 		public string ClubLogo { get; set; }
 
 		public int? GoalsCount { get; set; }
+
+		public int CoachId { get; set; }
 
 		public string CoachName { get; set; }
 
@@ -60,6 +68,8 @@ namespace DTO
 
 	public struct Event
 	{
+		public int EventId { get; set; }
+
 		public int PlayerId { get; set; }
 
 		public string PlayerName { get; set; }
@@ -67,6 +77,8 @@ namespace DTO
 		public int PlayerNumber { get; set; }
 
 		public EventType EventType { get; set; }
+
+		public bool IsCancelled { get; set; }
 
 		public string Tooltip { get; set; }
 

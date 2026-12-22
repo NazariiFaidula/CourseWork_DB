@@ -10,7 +10,7 @@ public partial class TransferHistory
 
 	public int? FromClubId { get; set; }
 
-	public int ToClubId { get; set; }
+	public int? ToClubId { get; set; }
 
 	public int? TransferAuctionId { get; set; }
 
@@ -22,7 +22,7 @@ public partial class TransferHistory
 
 	public virtual Club? FromClub { get; set; }
 
-	public virtual Club ToClub { get; set; } = null!;
+	public virtual Club? ToClub { get; set; }
 
 	public virtual TransferAuction? TransferAuction { get; set; }
 }

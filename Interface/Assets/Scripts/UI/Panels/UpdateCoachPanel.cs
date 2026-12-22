@@ -46,7 +46,7 @@ namespace UIElements
 		public override async void InitializeEntity(int entityId)
 		{
 			_currentCoachId = entityId;
-			ClearState();
+			ClearStateChildren();
 
 			await LoadCurrentCoachData(entityId);
 		}
@@ -75,7 +75,7 @@ namespace UIElements
 			}
 			else
 			{
-				pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text) ? request.error : request.downloadHandler.text);
+				pagesContainer.ShowError(Utils.ExtractErrorMessage(request));
 			}
 		}
 
@@ -119,7 +119,7 @@ namespace UIElements
 
 				if (request.result != UnityWebRequest.Result.Success)
 				{
-					pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text) ? request.error : request.downloadHandler.text);
+					pagesContainer.ShowError(Utils.ExtractErrorMessage(request));
 				}
 				else
 				{
@@ -144,30 +144,32 @@ namespace UIElements
 
 				if (request.result != UnityWebRequest.Result.Success)
 				{
-					pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text) ? request.error : request.downloadHandler.text);
+					pagesContainer.ShowError(Utils.ExtractErrorMessage(request));
 					deactivateButton.SetEnabled(true);
 				}
 				else
 				{
-					pagesContainer.ShowSuccess("Тренера деактивовано");
-					panelsContainer.GoBack(true);
+					string responseText = request.downloadHandler?.text;
+					bool wasDeleted = Utils.WasEntityDeleted(responseText);
+					string successMsg = Utils.ExtractMessage(responseText, wasDeleted ? "Тренера успішно видалено" : "Тренера деактивовано");
+					pagesContainer.ShowSuccess(successMsg);
+					panelsContainer.GoBackAfterDelete<UpdateCoachPanel>(_currentCoachId, wasDeleted);
 				}
 			}
 		}
 
 		private bool AreFieldsValid()
 		{
-			string coachName = coachNameInput.value?.Trim() ?? string.Empty;
 			string email = coachEmailInput.value?.Trim() ?? string.Empty;
 
-			if (coachName.Length < 3 || coachName.Length > 50)
+			if (!Utils.ValidatePersonName(
+				coachNameInput.value,
+				3,
+				50,
+				"Довжина ПІБ тренера має бути від 3 до 50 символів",
+				"Ім'я тренера введено некоректно (латиниця та цифри заборонені)",
+				pagesContainer))
 			{
-				pagesContainer.ShowError("Довжина ПІБ тренера має бути від 3 до 50 символів");
-				return false;
-			}
-			if (!Regex.IsMatch(coachName, @"^[А-Яа-яІіЇїЄє '-]+$"))
-			{
-				pagesContainer.ShowError("Ім'я тренера введено некоректно (дозволено лише кирилицю)");
 				return false;
 			}
 
@@ -194,7 +196,7 @@ namespace UIElements
 			return true;
 		}
 
-		public override void ClearState()
+		protected override void ClearStateChildren()
 		{
 			if (coachNameInput != null) coachNameInput.value = string.Empty;
 			if (coachEmailInput != null) coachEmailInput.value = string.Empty;

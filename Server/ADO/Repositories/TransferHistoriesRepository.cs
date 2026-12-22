@@ -18,6 +18,7 @@ namespace ADO.Repositories
 				.AsNoTracking()
 				.Where(th => th.PlayerId == playerId)
 				.OrderByDescending(th => th.ContractSignedAt)
+				.ThenByDescending(th => th.TransferHistoryId)
 				.ToListAsync();
 		}
 
@@ -37,6 +38,15 @@ namespace ADO.Repositories
 			await _context.TransferHistories.AddAsync(history);
 			await _context.SaveChangesAsync();
 			return history;
+		}
+
+		public async Task CreateRange(IEnumerable<TransferHistory> histories)
+		{
+			var list = histories.ToList();
+			if (list.Count == 0) return;
+
+			await _context.TransferHistories.AddRangeAsync(list);
+			await _context.SaveChangesAsync();
 		}
 	}
 }

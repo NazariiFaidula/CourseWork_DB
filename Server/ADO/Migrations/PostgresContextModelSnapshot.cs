@@ -116,6 +116,7 @@ namespace ADO.Migrations
                         .HasColumnName("deleted_at");
 
                     b.Property<string>("LogoPhoto")
+                        .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("logo_photo");
 
@@ -131,6 +132,9 @@ namespace ADO.Migrations
                     b.HasKey("ClubId");
 
                     b.HasIndex("CoachId")
+                        .IsUnique();
+
+                    b.HasIndex("LogoPhoto")
                         .IsUnique();
 
                     b.HasIndex(new[] { "Name" }, "idx_clubs_name_unique_active")
@@ -252,6 +256,12 @@ namespace ADO.Migrations
                         .HasColumnType("goal_type")
                         .HasColumnName("goal_type");
 
+                    b.Property<bool>("IsCancelled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_cancelled");
+
                     b.Property<short>("Minute")
                         .HasColumnType("smallint")
                         .HasColumnName("minute");
@@ -338,6 +348,7 @@ namespace ADO.Migrations
                         .HasColumnName("date_start");
 
                     b.Property<string>("LogoPhoto")
+                        .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("logo_photo");
 
@@ -378,6 +389,25 @@ namespace ADO.Migrations
                     b.HasIndex(new[] { "ClubId" }, "idx_league_clubs_club_id");
 
                     b.ToTable("leagueclubs", (string)null);
+                });
+
+            modelBuilder.Entity("ADO.Models.MainAdminEntity", b =>
+                {
+                    b.Property<int?>("EntityId")
+                        .HasColumnType("integer")
+                        .HasColumnName("entity_id");
+
+                    b.Property<string>("EntityName")
+                        .HasColumnType("text")
+                        .HasColumnName("entity_name");
+
+                    b.Property<string>("Type")
+                        .HasColumnType("text")
+                        .HasColumnName("type");
+
+                    b.ToTable((string)null);
+
+                    b.ToView("mainadminentities", (string)null);
                 });
 
             modelBuilder.Entity("ADO.Models.MainEntity", b =>
@@ -448,10 +478,9 @@ namespace ADO.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("planned_date");
 
-                    b.Property<string>("RefereeFullName")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("referee_full_name");
+                    b.Property<int>("RefereeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("referee_id");
 
                     b.Property<short>("Round")
                         .HasColumnType("smallint")
@@ -472,6 +501,8 @@ namespace ADO.Migrations
                     b.HasIndex(new[] { "HomeCoachId" }, "idx_matches_home_coach_id");
 
                     b.HasIndex(new[] { "LeagueId" }, "idx_matches_league_id");
+
+                    b.HasIndex(new[] { "RefereeId" }, "idx_matches_referee_id");
 
                     b.HasIndex(new[] { "StadiumId" }, "idx_matches_stadium_id");
 
@@ -571,6 +602,34 @@ namespace ADO.Migrations
                     b.HasIndex(new[] { "ClubId" }, "idx_players_club_id");
 
                     b.ToTable("players", (string)null);
+                });
+
+            modelBuilder.Entity("ADO.Models.Referee", b =>
+                {
+                    b.Property<int>("RefereeId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("referee_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<int>("RefereeId"));
+
+                    b.Property<string>("Country")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("country");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("full_name");
+
+                    b.HasKey("RefereeId");
+
+                    b.ToTable("referees", (string)null);
                 });
 
             modelBuilder.Entity("ADO.Models.SquadPlayer", b =>
@@ -927,7 +986,7 @@ namespace ADO.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("player_id");
 
-                    b.Property<int>("ToClubId")
+                    b.Property<int?>("ToClubId")
                         .HasColumnType("integer")
                         .HasColumnName("to_club_id");
 
@@ -1109,6 +1168,12 @@ namespace ADO.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("ADO.Models.Referee", "Referee")
+                        .WithMany()
+                        .HasForeignKey("RefereeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("ADO.Models.Stadium", "Stadium")
                         .WithMany()
                         .HasForeignKey("StadiumId")
@@ -1124,6 +1189,8 @@ namespace ADO.Migrations
                     b.Navigation("HomeCoach");
 
                     b.Navigation("League");
+
+                    b.Navigation("Referee");
 
                     b.Navigation("Stadium");
                 });
@@ -1298,8 +1365,7 @@ namespace ADO.Migrations
                     b.HasOne("ADO.Models.Club", "ToClub")
                         .WithMany()
                         .HasForeignKey("ToClubId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("ADO.Models.TransferAuction", "TransferAuction")
                         .WithOne("TransferHistory")

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine.UIElements;
@@ -7,6 +8,11 @@ namespace UIElements
 	[UxmlElement]
 	public partial class PagesContainer : MyVisualElement
 	{
+		private const long MinStatusDurationMs = 3000;
+		private const long MaxStatusDurationMs = 12000;
+		private const int BaseStatusLength = 35;
+		private const long MsPerExtraChar = 60;
+
 		private List<Page> pages = new List<Page>();
 		private Page currentPage;
 
@@ -33,7 +39,7 @@ namespace UIElements
 			GoToPage<AuthPage>();
 		}
 
-		public override void ClearState()
+		protected override void ClearStateChildren()
 		{
 			
 		}
@@ -50,24 +56,27 @@ namespace UIElements
 
 		private void PrepareStatus(string text, string addClass, string removeClass)
 		{
-			// 1. ЌалаштовуЇмо в≥зуал
 			messageStatusContainer.RemoveFromClassList(removeClass);
 			messageStatusContainer.AddToClassList(addClass);
 
-			// якщо у тебе всередин≥ контейнера Ї Label дл€ тексту, не забудь його оновити:
 			messageStatusContainer.Q<Label>().text = text;
 
 			messageStatusContainer.Display(true);
 
-			// 2.  еруванн€ таймером
-			// якщо пов≥домленн€ вже висить ≥ ми викликали нове Ч скидаЇмо старий таймер
 			_statusTimer?.Pause();
 
-			// «апускаЇмо виконанн€ коду через 3000 м≥л≥секунд (3 секунди)
+			long durationMs = CalculateStatusDurationMs(text);
 			_statusTimer = messageStatusContainer.schedule.Execute(() =>
 			{
 				messageStatusContainer.Display(false);
-			}).StartingIn(3000);
+			}).StartingIn(durationMs);
+		}
+
+		private static long CalculateStatusDurationMs(string text)
+		{
+			int length = text?.Trim().Length ?? 0;
+			long duration = MinStatusDurationMs + Math.Max(0, length - BaseStatusLength) * MsPerExtraChar;
+			return Math.Clamp(duration, MinStatusDurationMs, MaxStatusDurationMs);
 		}
 
 		public void GoToPage<T>() where T : Page

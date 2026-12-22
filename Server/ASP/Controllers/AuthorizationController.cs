@@ -1,4 +1,5 @@
-﻿using ADO.Models;
+﻿using ADO.Helpers;
+using ADO.Models;
 using ADO.Repositories;
 using ASP.Utilities;
 using Microsoft.AspNetCore.Mvc;
@@ -23,42 +24,56 @@ namespace ASP.Controllers
 		[HttpPost("register")]
 		public async Task<IActionResult> Register([FromBody] AuthRequest request)
 		{
-			var result = await _accountsRepository.CreateAccount(request.email, request.password, AccountType.User);
-
-			if (result.ErrorMessage != null)
+			try
 			{
-				return Conflict(result.ErrorMessage);
-			}
+				var result = await _accountsRepository.CreateAccount(request.email, request.password, AccountType.User);
 
-			string token = JWTManager.GenerateToken(result.Entity!.Email, result.Entity.AccountType.ToString());
-			int? coachId = result.Entity.AccountType == AccountType.Coach ? result.Entity.AccountId : null;
-			return Ok(new { AccessToken = token, CoachId = coachId });
+				if (result.ErrorMessage != null)
+				{
+					return Conflict(result.ErrorMessage);
+				}
+
+				string token = JWTManager.GenerateToken(result.Entity!.Email, result.Entity.AccountType.ToString());
+				int? coachId = result.Entity.AccountType == AccountType.Coach ? result.Entity.AccountId : null;
+				return Ok(new { AccessToken = token, CoachId = coachId });
+			}
+			catch (Exception ex)
+			{
+				return Conflict(DbExceptionHelper.ExtractErrorMessage(ex, "Помилка реєстрації"));
+			}
 		}
 
 		[HttpPost("login")]
 		public async Task<IActionResult> Login([FromBody] AuthRequest request)
 		{
-			var result = await _accountsRepository.GetAccount(request.email, request.password);
-
-			if (result.ErrorMessage != null)
+			try
 			{
-				return Conflict(result.ErrorMessage);
-			}
+				var result = await _accountsRepository.GetAccount(request.email, request.password);
 
-			var account = result.Entity!;
-
-			if (account.AccountType == AccountType.Coach)
-			{
-				var coach = await _coachesRepository.GetByAccountId(account.AccountId, activeOnly: false);
-				if (coach != null && coach.DeletedAt != null)
+				if (result.ErrorMessage != null)
 				{
-					return Conflict("Акаунт тренера видалено");
+					return Conflict(result.ErrorMessage);
 				}
-			}
 
-			string token = JWTManager.GenerateToken(account.Email, account.AccountType.ToString());
-			int? coachId = account.AccountType == AccountType.Coach ? account.AccountId : null;
-			return Ok(new { AccessToken = token, CoachId = coachId });
+				var account = result.Entity!;
+
+				if (account.AccountType == AccountType.Coach)
+				{
+					var coach = await _coachesRepository.GetByAccountId(account.AccountId, activeOnly: false);
+					if (coach != null && coach.DeletedAt != null)
+					{
+						return Conflict("Акаунт тренера видалено");
+					}
+				}
+
+				string token = JWTManager.GenerateToken(account.Email, account.AccountType.ToString());
+				int? coachId = account.AccountType == AccountType.Coach ? account.AccountId : null;
+				return Ok(new { AccessToken = token, CoachId = coachId });
+			}
+			catch (Exception ex)
+			{
+				return Conflict(DbExceptionHelper.ExtractErrorMessage(ex, "Помилка авторизації"));
+			}
 		}
 
 		public record TokenRequest(string token);

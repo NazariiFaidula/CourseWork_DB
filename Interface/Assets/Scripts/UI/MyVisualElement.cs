@@ -12,7 +12,7 @@ namespace UIElements
 		protected MyVisualElement()
 		{
 #if UNITY_EDITOR
-			if(!EditorApplication.isPlaying)
+			if (!EditorApplication.isPlaying)
 			{
 				return;
 			}
@@ -46,6 +46,16 @@ namespace UIElements
 
 		protected abstract void InitializeStateChildren();
 
-		public abstract void ClearState();
+		public void ClearState()
+		{
+			if (!isReferencesInitialized)
+			{
+				return;
+			}
+
+			ClearStateChildren();
+		}
+
+		protected abstract void ClearStateChildren();
 	}
 }

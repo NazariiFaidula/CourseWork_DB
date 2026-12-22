@@ -19,6 +19,7 @@ namespace ADO.Controllers
 		private readonly StandingsRepository _standingsRepository;
 		private readonly ClubsRepository _clubsRepository;
 		private readonly StadiumsRepository _stadiumsRepository;
+		private readonly RefereesRepository _refereesRepository;
 		private readonly MatchesRepository _matchesRepository;
 		private readonly MatchStatusHistoriesRepository _matchStatusHistoriesRepository;
 		private readonly DomainHelper _domainHelper;
@@ -30,6 +31,7 @@ namespace ADO.Controllers
 			StandingsRepository standingsRepository,
 			ClubsRepository clubsRepository,
 			StadiumsRepository stadiumsRepository,
+			RefereesRepository refereesRepository,
 			MatchesRepository matchesRepository,
 			MatchStatusHistoriesRepository matchStatusHistoriesRepository,
 			DomainHelper domainHelper)
@@ -40,6 +42,7 @@ namespace ADO.Controllers
 			_standingsRepository = standingsRepository;
 			_clubsRepository = clubsRepository;
 			_stadiumsRepository = stadiumsRepository;
+			_refereesRepository = refereesRepository;
 			_matchesRepository = matchesRepository;
 			_matchStatusHistoriesRepository = matchStatusHistoriesRepository;
 			_domainHelper = domainHelper;
@@ -101,7 +104,19 @@ namespace ADO.Controllers
 			.ThenByDescending(s => s.GoalsScored)
 			.ToList();
 
-			var matchPreviews = _domainHelper.BuildMatchPreviews(matches, clubs, statusHistories, scheme, host);
+			var matchPreviews = matches
+				.GroupBy(m => m.Round)
+				.OrderBy(g => g.Key)
+				.Select(g =>
+				{
+					var roundMatches = g.OrderBy(m => m.PlannedDate).ToList();
+					return new RoundMatchPreviewDTO
+					{
+						Round = g.Key,
+						Matches = _domainHelper.BuildMatchPreviews(roundMatches, clubs, statusHistories, scheme, host)
+					};
+				})
+				.ToList();
 
 			return Ok(new LeagueDTO
 			{
@@ -109,6 +124,7 @@ namespace ADO.Controllers
 				LeagueName = league.Name,
 				StartDate = league.DateStart,
 				EndDate = league.DateEnd,
+				WinnerClubId = league.WinnerClubId,
 				Winner = winnerName,
 				LogoPhoto = ImageUrlHelper.ResolveImageUrl(scheme, host, "leagues", league.LogoPhoto, "default_league.png"),
 				Standings = standingDtos,
@@ -116,22 +132,16 @@ namespace ADO.Controllers
 			});
 		}
 
-		[HttpGet("previews")]
-		public async Task<IActionResult> GetAllLeagues([FromQuery] bool isActive = true)
-		{
-			var result = await _leaguesRepository.GetAllLeagues(isActive);
-			return result.ErrorMessage != null ? Conflict(result.ErrorMessage) : Ok(result.Entity);
-		}
-
 		[HttpPost("generate-draft-schedule")]
 		[Authorize(Roles = "Admin")]
 		public async Task<IActionResult> GenerateDraft([FromBody] LeagueGenerateRequest request)
 		{
-			if (string.IsNullOrWhiteSpace(request.LeagueName))
-				return BadRequest("Назва ліги не може бути порожньою");
+			string? nameError = InputValidationHelper.ValidateLeagueName(request.LeagueName);
+			if (nameError != null)
+				return BadRequest(nameError);
 
 			string leagueName = request.LeagueName.Trim();
-			DateTime utcStart = DateTime.SpecifyKind(request.StartDate.ToDateTime(new TimeOnly(12, 0)), DateTimeKind.Utc);
+			DateTime utcStart = DateTime.SpecifyKind(request.StartDate.ToDateTime(new TimeOnly(10, 0)), DateTimeKind.Utc);
 			DateTime utcEnd = DateTime.SpecifyKind(request.EndDate.ToDateTime(new TimeOnly(23, 59)), DateTimeKind.Utc);
 
 			if (utcStart <= DateTime.UtcNow)
@@ -141,8 +151,8 @@ namespace ADO.Controllers
 				return BadRequest("Дата початку має бути раніше дати завершення");
 
 			var distinctClubIds = request.ClubIds.Distinct().ToList();
-			if (distinctClubIds.Count < 2)
-				return BadRequest("Для створення ліги потрібно мінімум 2 різні активні клуби");
+			if (distinctClubIds.Count < 10)
+				return BadRequest("Для створення ліги потрібно мінімум 10 різних активних клубів");
 
 			if (await _leaguesRepository.ExistsByNameAndYear(leagueName, request.StartDate.Year))
 				return BadRequest("Ліга з такою назвою у цьому році вже існує");
@@ -151,8 +161,17 @@ namespace ADO.Controllers
 			if (clubsDict.Count != distinctClubIds.Count)
 				return BadRequest("Деякі з обраних клубів не знайдено або деактивовано");
 
+			var activeReferees = await _refereesRepository.GetAll(activeOnly: true);
+			if (activeReferees.Count == 0)
+				return BadRequest("У системі немає активних суддів для формування розкладу");
+
 			var clubs = distinctClubIds.Select(id => clubsDict[id]).ToList();
-			var existingMatches = await _matchesRepository.GetMatchesForClubsInRange(distinctClubIds, utcStart, utcEnd);
+			string scheme = Request.Scheme;
+			string host = Request.Host.Value;
+			var clubLogos = clubs.ToDictionary(
+				c => c.ClubId,
+				c => ImageUrlHelper.ResolveImageUrl(scheme, host, "clubs", c.LogoPhoto, "default_club.png"));
+			var existingMatches = await _matchesRepository.GetMatchesInDateRange(utcStart.AddDays(-5), utcEnd.AddDays(5));
 
 			var proposedMatches = new List<ProposedMatchDTO>();
 
@@ -162,15 +181,19 @@ namespace ADO.Controllers
 
 			int[] clubIndices = Enumerable.Range(0, numClubs).ToArray();
 			int totalRounds = numClubs - 1;
-			DateTime roundSearchStart = utcStart;
+			int totalLeagueRounds = totalRounds * 2;
+			DateTime roundSearchStart = utcStart.Date;
 
 			for (int cycle = 0; cycle < 2; cycle++)
 			{
 				for (int round = 0; round < totalRounds; round++)
 				{
 					short currentRoundNumber = (short)((cycle * totalRounds) + round + 1);
-					DateTime maxDateInThisRound = roundSearchStart;
+					int remainingRounds = totalLeagueRounds - ((cycle * totalRounds) + round);
+					int availableDays = Math.Max(1, (utcEnd.Date - roundSearchStart.Date).Days + 1);
+					int spareDays = availableDays - ((remainingRounds - 1) * 3);
 
+					var roundPairings = new List<(Club Home, Club Away)>();
 					for (int i = 0; i < numClubs / 2; i++)
 					{
 						int homeIdx = clubIndices[i];
@@ -180,19 +203,42 @@ namespace ADO.Controllers
 
 						var homeClub = clubs[cycle == 0 ? homeIdx : awayIdx];
 						var awayClub = clubs[cycle == 0 ? awayIdx : homeIdx];
+						roundPairings.Add((homeClub, awayClub));
+					}
 
-						DateTime matchDate = FindValidDate(
+					int spreadDays = spareDays >= 3 ? Math.Min(3, Math.Max(2, roundPairings.Count / 2)) : 1;
+					int preferredMaxPerDay = spreadDays > 1
+						? Math.Max(2, (int)Math.Ceiling((double)roundPairings.Count / spreadDays))
+						: 6;
+
+					DateTime maxDateInThisRound = roundSearchStart;
+
+					for (int mIdx = 0; mIdx < roundPairings.Count; mIdx++)
+					{
+						var (homeClub, awayClub) = roundPairings[mIdx];
+						DateTime preferredStart = spreadDays > 1
+							? roundSearchStart.AddDays(mIdx % spreadDays)
+							: roundSearchStart;
+						if (preferredStart > utcEnd.Date)
+						{
+							preferredStart = roundSearchStart;
+						}
+
+						var (matchDate, refereeId) = FindValidDateAndReferee(
 							roundSearchStart,
+							preferredStart,
 							utcEnd,
 							homeClub.ClubId,
 							awayClub.ClubId,
 							homeClub.StadiumId,
+							activeReferees,
 							existingMatches,
-							proposedMatches);
+							proposedMatches,
+							preferredMaxPerDay);
 
-						if (matchDate == DateTime.MinValue)
+						if (matchDate == DateTime.MinValue || refereeId == 0)
 						{
-							return BadRequest($"Не вистачає вільних дат для матчу {homeClub.Name} - {awayClub.Name} у {currentRoundNumber} турі");
+							return BadRequest($"Не вистачає вільних дат або суддів (мін. 5 вихідних днів) для матчу {homeClub.Name} - {awayClub.Name} у {currentRoundNumber} турі");
 						}
 
 						proposedMatches.Add(new ProposedMatchDTO
@@ -200,17 +246,20 @@ namespace ADO.Controllers
 							Round = currentRoundNumber,
 							HomeClubId = homeClub.ClubId,
 							HomeClubName = homeClub.Name,
+							HomeClubLogo = clubLogos[homeClub.ClubId],
 							AwayClubId = awayClub.ClubId,
 							AwayClubName = awayClub.Name,
+							AwayClubLogo = clubLogos[awayClub.ClubId],
 							StadiumId = homeClub.StadiumId,
+							RefereeId = refereeId,
 							PlannedDate = matchDate
 						});
 
 						if (matchDate > maxDateInThisRound) maxDateInThisRound = matchDate;
 					}
 
-					roundSearchStart = maxDateInThisRound.AddDays(3);
-					if (roundSearchStart > utcEnd) roundSearchStart = utcStart;
+					roundSearchStart = maxDateInThisRound.Date.AddDays(3);
+					if (roundSearchStart > utcEnd.Date) roundSearchStart = utcStart.Date;
 
 					int last = clubIndices[numClubs - 1];
 					for (int j = numClubs - 1; j > 1; j--) clubIndices[j] = clubIndices[j - 1];
@@ -228,13 +277,29 @@ namespace ADO.Controllers
 
 		[HttpPost("finalize-create-league")]
 		[Authorize(Roles = "Admin")]
-		public async Task<IActionResult> FinalizeCreate([FromBody] LeagueCreateRequest request)
+		public async Task<IActionResult> FinalizeCreate([FromForm] LeagueFinalizeFormRequest formRequest)
 		{
+			if (formRequest == null || string.IsNullOrWhiteSpace(formRequest.PayloadJson))
+				return BadRequest("Дані ліги не можуть бути порожніми.");
+
+			LeagueCreateRequest? request;
+			try
+			{
+				request = System.Text.Json.JsonSerializer.Deserialize<LeagueCreateRequest>(
+					formRequest.PayloadJson,
+					new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+			}
+			catch (System.Text.Json.JsonException)
+			{
+				return BadRequest("Некоректний формат даних ліги.");
+			}
+
 			if (request == null || request.ApprovedMatches == null || request.ApprovedMatches.Count == 0)
 				return BadRequest("Розклад не може бути порожнім.");
 
-			if (string.IsNullOrWhiteSpace(request.LeagueName))
-				return BadRequest("Назва ліги не може бути порожньою.");
+			string? nameError = InputValidationHelper.ValidateLeagueName(request.LeagueName);
+			if (nameError != null)
+				return BadRequest(nameError);
 
 			DateOnly startDate = DateOnly.FromDateTime(request.StartDate);
 			DateOnly endDate = DateOnly.FromDateTime(request.EndDate);
@@ -242,8 +307,8 @@ namespace ADO.Controllers
 				return BadRequest("Дата завершення ліги має бути пізнішою за дату початку.");
 
 			var distinctClubIds = request.ClubIds.Distinct().ToList();
-			if (distinctClubIds.Count < 2)
-				return BadRequest("У лізі має бути щонайменше 2 клуби.");
+			if (distinctClubIds.Count < 10)
+				return BadRequest("У лізі має бути щонайменше 10 клубів.");
 
 			var clubsDict = await _clubsRepository.GetByIds(distinctClubIds, activeOnly: true);
 			if (clubsDict.Count != distinctClubIds.Count)
@@ -253,6 +318,10 @@ namespace ADO.Controllers
 			var stadiumsDict = await _stadiumsRepository.GetByIds(stadiumIds, activeOnly: true);
 			if (stadiumsDict.Count != stadiumIds.Count)
 				return BadRequest("Деякі стадіони з розкладу не знайдено або деактивовано.");
+
+			var activeReferees = await _refereesRepository.GetAll(activeOnly: true);
+			if (activeReferees.Count == 0)
+				return BadRequest("У системі немає активних суддів для проведення ліги");
 
 			var clubIdSet = distinctClubIds.ToHashSet();
 			var normalizedMatches = new List<ProposedMatchDTO>(request.ApprovedMatches.Count);
@@ -286,15 +355,16 @@ namespace ADO.Controllers
 					AwayClubId = m.AwayClubId,
 					AwayClubName = m.AwayClubName,
 					StadiumId = m.StadiumId,
+					RefereeId = m.RefereeId,
 					Round = m.Round,
 					PlannedDate = plannedUtc
 				});
 			}
 
-			if (normalizedMatches.GroupBy(m => m.PlannedDate.Date).Any(g => g.Count() > 5))
-				return BadRequest("Затверджений розклад містить дні, в які заплановано більше 5 матчів.");
+			if (normalizedMatches.GroupBy(m => m.PlannedDate.Date).Any(g => g.Count() > 6))
+				return BadRequest("Затверджений розклад містить дні, в які заплановано більше 6 матчів.");
 
-			var existingMatches = await _matchesRepository.GetMatchesForClubsInRange(distinctClubIds, rangeStart, rangeEnd);
+			var existingMatches = await _matchesRepository.GetMatchesInDateRange(rangeStart.AddDays(-5), rangeEnd.AddDays(5));
 
 			for (int i = 0; i < normalizedMatches.Count; i++)
 			{
@@ -330,18 +400,79 @@ namespace ADO.Controllers
 				}
 			}
 
+			var activeRefereeIds = activeReferees.Select(r => r.RefereeId).ToHashSet();
+			var assignedRefereeIds = new int[normalizedMatches.Count];
+
+			bool CanRefereeWorkMatch(int refId, DateTime matchDate)
+			{
+				if (existingMatches.Any(em => em.RefereeId == refId && Math.Abs((em.PlannedDate.Date - matchDate.Date).Days) <= 5))
+					return false;
+
+				for (int j = 0; j < normalizedMatches.Count; j++)
+				{
+					if (assignedRefereeIds[j] == refId && Math.Abs((normalizedMatches[j].PlannedDate.Date - matchDate.Date).Days) <= 5)
+						return false;
+				}
+
+				return true;
+			}
+
+			for (int i = 0; i < normalizedMatches.Count; i++)
+			{
+				int candidateId = normalizedMatches[i].RefereeId;
+				if (candidateId > 0 && activeRefereeIds.Contains(candidateId) && CanRefereeWorkMatch(candidateId, normalizedMatches[i].PlannedDate))
+				{
+					assignedRefereeIds[i] = candidateId;
+				}
+			}
+
+			for (int i = 0; i < normalizedMatches.Count; i++)
+			{
+				if (assignedRefereeIds[i] != 0) continue;
+
+				DateTime matchDate = normalizedMatches[i].PlannedDate;
+				var eligibleReferees = activeReferees
+					.Where(r => CanRefereeWorkMatch(r.RefereeId, matchDate))
+					.ToList();
+
+				if (eligibleReferees.Count == 0)
+					return BadRequest($"Немає вільного судді з щонайменше 5 вихідними днями для матчу {normalizedMatches[i].HomeClubName} - {normalizedMatches[i].AwayClubName} ({matchDate:dd.MM.yyyy})");
+
+				assignedRefereeIds[i] = eligibleReferees[Random.Shared.Next(eligibleReferees.Count)].RefereeId;
+			}
+
+			if (formRequest.LogoFile != null)
+			{
+				string? pngError = InputValidationHelper.ValidatePngFile(formRequest.LogoFile);
+				if (pngError != null) return BadRequest(pngError);
+			}
+
+			bool hasLogoFile = formRequest.LogoFile != null && formRequest.LogoFile.Length > 0;
+			string? providedLogoPhoto = string.IsNullOrWhiteSpace(request.LogoPhoto) ? null : request.LogoPhoto.Trim();
+			if (!hasLogoFile && providedLogoPhoto == null)
+				return BadRequest("Логотип ліги є обов'язковим.");
+
 			await using var transaction = await _context.Database.BeginTransactionAsync();
 			try
 			{
+				string logoFileName = hasLogoFile
+					? await ImageManager.SaveImageAsync(formRequest.LogoFile!, "leagues")
+					: providedLogoPhoto!;
+
 				var newLeague = new League
 				{
 					Name = request.LeagueName.Trim(),
-					LogoPhoto = string.IsNullOrWhiteSpace(request.LogoPhoto) ? null : request.LogoPhoto.Trim(),
+					LogoPhoto = logoFileName,
 					DateStart = startDate,
 					DateEnd = endDate
 				};
 
-				await _leaguesRepository.CreateLeague(newLeague);
+				var createResult = await _leaguesRepository.CreateLeague(newLeague);
+				if (createResult.ErrorMessage != null)
+				{
+					await transaction.RollbackAsync();
+					return BadRequest(createResult.ErrorMessage);
+				}
 
 				var leagueClubs = distinctClubIds.Select(clubId => new LeagueClub
 				{
@@ -352,7 +483,7 @@ namespace ADO.Controllers
 				await _leagueClubsRepository.AddRange(leagueClubs);
 
 				DateTime now = DateTime.UtcNow;
-				var matches = normalizedMatches.Select(m => new Match
+				var matches = normalizedMatches.Select((m, idx) => new Match
 				{
 					LeagueId = newLeague.LeagueId,
 					Round = m.Round,
@@ -361,7 +492,7 @@ namespace ADO.Controllers
 					AwayClubId = m.AwayClubId,
 					AwayCoachId = clubsDict[m.AwayClubId].CoachId,
 					StadiumId = m.StadiumId,
-					RefereeFullName = "Пеллегріні",
+					RefereeId = assignedRefereeIds[idx],
 					PlannedDate = m.PlannedDate,
 					MatchStatus = MatchStatus.Scheduled
 				}).ToList();
@@ -389,24 +520,38 @@ namespace ADO.Controllers
 
 		[HttpPut("update")]
 		[Authorize(Roles = "Admin")]
-		public async Task<IActionResult> UpdateName([FromBody] LeagueUpdateRequest request)
+		public async Task<IActionResult> UpdateName([FromForm] LeagueUpdateRequest request)
 		{
-			if (string.IsNullOrWhiteSpace(request.Name))
-				return BadRequest("Назва ліги не може бути порожньою");
+			string? nameError = InputValidationHelper.ValidateLeagueName(request.Name);
+			if (nameError != null)
+				return BadRequest(nameError);
+
+			if (request.LogoFile != null)
+			{
+				string? pngError = InputValidationHelper.ValidatePngFile(request.LogoFile);
+				if (pngError != null) return BadRequest(pngError);
+			}
 
 			try
 			{
 				var league = await _leaguesRepository.GetById(request.LeagueId);
 				if (league == null) return BadRequest("Лігу не знайдено");
 
+				string? fileName = null;
+				if (request.LogoFile != null && request.LogoFile.Length > 0)
+				{
+					fileName = await ImageManager.SaveImageAsync(request.LogoFile, "leagues");
+				}
+
 				var result = await _leaguesRepository.UpdateLeague(league, new LeagueUpdateDTO
 				{
 					LeagueId = request.LeagueId,
 					Name = request.Name.Trim(),
-					Logo = string.IsNullOrWhiteSpace(request.Logo) ? null : request.Logo.Trim()
+					Logo = fileName
 				});
 
-				return result.ErrorMessage == null ? Ok(result.Entity) : BadRequest(result.ErrorMessage);
+				if (result.ErrorMessage != null) return BadRequest(result.ErrorMessage);
+				return Ok(new { message = "Дані ліги успішно оновлено", leagueId = result.Entity!.LeagueId });
 			}
 			catch (Exception ex)
 			{
@@ -423,9 +568,13 @@ namespace ADO.Controllers
 				var league = await _leaguesRepository.GetById(id);
 				if (league == null) return BadRequest("Лігу не знайдено");
 
-				// Тригер БД trg_league_before_delete перевіряє відсутність активних або завершених матчів
+				if (await _matchesRepository.HasActiveOrFinishedMatchesForLeague(id))
+				{
+					return BadRequest("Неможливо видалити лігу, в якій є активні або завершені матчі");
+				}
+
 				await _leaguesRepository.DeleteLeague(league);
-				return Ok();
+				return Ok(new { deleted = true, message = "Лігу успішно видалено" });
 			}
 			catch (Exception ex)
 			{
@@ -434,53 +583,99 @@ namespace ADO.Controllers
 		}
 
 		[HttpGet("full-info")]
+		[Authorize(Roles = "Admin")]
 		public async Task<IActionResult> GetFullLeagueById([FromQuery] int leagueId)
 		{
 			var result = await _leaguesRepository.GetFullLeagueById(leagueId);
-			return result.ErrorMessage != null ? NotFound(result.ErrorMessage) : Ok(result.Entity);
+			if (result.ErrorMessage != null) return NotFound(result.ErrorMessage);
+
+			var dto = result.Entity!;
+			dto.LogoPhoto = ImageUrlHelper.ResolveImageUrl(
+				Request.Scheme,
+				Request.Host.Value,
+				"leagues",
+				dto.LogoPhoto,
+				"default_league.png");
+
+			return Ok(dto);
 		}
 
-		private static DateTime FindValidDate(
-			DateTime startSearchDate,
+		private static (DateTime MatchDate, int RefereeId) FindValidDateAndReferee(
+			DateTime roundSearchStart,
+			DateTime preferredSearchStart,
 			DateTime maxEndDate,
 			int homeId,
 			int awayId,
 			int stadiumId,
+			List<Referee> activeReferees,
 			List<Match> existingMatches,
-			List<ProposedMatchDTO> proposed)
+			List<ProposedMatchDTO> proposed,
+			int preferredMaxPerDay)
 		{
-			DateTime testDate = startSearchDate.Date;
+			const int HardMaxMatchesPerDay = 6;
 
-			while (testDate <= maxEndDate.Date)
+			(DateTime MatchDate, int RefereeId) SearchSlot(DateTime fromDate, DateTime toDate, int dailyCap)
 			{
-				int matchesOnThisDay = proposed.Count(p => p.PlannedDate.Date == testDate);
-				if (matchesOnThisDay >= 5)
+				DateTime testDate = fromDate.Date;
+
+				while (testDate <= toDate.Date)
 				{
+					int matchesOnThisDay = proposed.Count(p => p.PlannedDate.Date == testDate);
+					if (matchesOnThisDay >= dailyCap)
+					{
+						testDate = testDate.AddDays(1);
+						continue;
+					}
+
+					bool HasConflict(DateTime otherMatchDate, int hId, int aId, int sId)
+					{
+						int daysDiff = Math.Abs((otherMatchDate.Date - testDate).Days);
+						bool teamConflict = (hId == homeId || aId == homeId || hId == awayId || aId == awayId) && daysDiff <= 2;
+						bool stadiumConflict = sId == stadiumId && daysDiff <= 1;
+						return teamConflict || stadiumConflict;
+					}
+
+					bool isValidSlot = !existingMatches.Any(em => HasConflict(em.PlannedDate, em.HomeClubId, em.AwayClubId, em.StadiumId))
+									&& !proposed.Any(pm => HasConflict(pm.PlannedDate, pm.HomeClubId, pm.AwayClubId, pm.StadiumId));
+
+					if (isValidSlot)
+					{
+						var eligibleReferees = activeReferees
+							.Where(r =>
+								!existingMatches.Any(em => em.RefereeId == r.RefereeId && Math.Abs((em.PlannedDate.Date - testDate).Days) <= 5) &&
+								!proposed.Any(pm => pm.RefereeId == r.RefereeId && Math.Abs((pm.PlannedDate.Date - testDate).Days) <= 5))
+							.ToList();
+
+						if (eligibleReferees.Count > 0)
+						{
+							int chosenRefereeId = eligibleReferees[Random.Shared.Next(eligibleReferees.Count)].RefereeId;
+							int hour = 10 + (matchesOnThisDay * 2);
+							var dt = DateTime.SpecifyKind(new DateTime(testDate.Year, testDate.Month, testDate.Day, hour, 0, 0), DateTimeKind.Utc);
+							return (dt, chosenRefereeId);
+						}
+					}
+
 					testDate = testDate.AddDays(1);
-					continue;
 				}
 
-				bool HasConflict(DateTime otherMatchDate, int hId, int aId, int sId)
-				{
-					int daysDiff = Math.Abs((otherMatchDate.Date - testDate).Days);
-					bool teamConflict = (hId == homeId || aId == homeId || hId == awayId || aId == awayId) && daysDiff <= 2;
-					bool stadiumConflict = sId == stadiumId && daysDiff <= 1;
-					return teamConflict || stadiumConflict;
-				}
-
-				bool isValid = !existingMatches.Any(em => HasConflict(em.PlannedDate, em.HomeClubId, em.AwayClubId, em.StadiumId))
-							&& !proposed.Any(pm => HasConflict(pm.PlannedDate, pm.HomeClubId, pm.AwayClubId, pm.StadiumId));
-
-				if (isValid)
-				{
-					int hour = 12 + (matchesOnThisDay * 2);
-					return DateTime.SpecifyKind(new DateTime(testDate.Year, testDate.Month, testDate.Day, hour, 0, 0), DateTimeKind.Utc);
-				}
-
-				testDate = testDate.AddDays(1);
+				return (DateTime.MinValue, 0);
 			}
 
-			return DateTime.MinValue;
+			// 1. Намагаємося рівномірніше розкидати матчі туру по сусідніх днях (до preferredMaxPerDay)
+			if (preferredMaxPerDay < HardMaxMatchesPerDay)
+			{
+				DateTime spreadHorizon = preferredSearchStart.Date.AddDays(3);
+				if (spreadHorizon > maxEndDate.Date) spreadHorizon = maxEndDate.Date;
+
+				var spreadResult = SearchSlot(preferredSearchStart, spreadHorizon, preferredMaxPerDay);
+				if (spreadResult.MatchDate != DateTime.MinValue)
+				{
+					return spreadResult;
+				}
+			}
+
+			// 2. Заповнюємо день до 6 матчів, лише якщо розкидати по днях не вдалося
+			return SearchSlot(roundSearchStart, maxEndDate, HardMaxMatchesPerDay);
 		}
 	}
 }

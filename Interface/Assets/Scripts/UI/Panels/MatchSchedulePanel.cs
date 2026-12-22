@@ -23,6 +23,8 @@ namespace UIElements
 		private Button confirmButton;
 
 		private List<ProposedMatchDTO> _scheduledMatches = new List<ProposedMatchDTO>();
+		private readonly Dictionary<string, Task<Texture2D>> _logoTasks = new Dictionary<string, Task<Texture2D>>();
+		private int _renderVersion;
 		private LeagueCreateRequest _league;
 
 		protected override void InitializeOnce()
@@ -38,8 +40,10 @@ namespace UIElements
 			InitializeEvents();
 		}
 
-		public override void ClearState()
+		protected override void ClearStateChildren()
 		{
+			_renderVersion++;
+			_logoTasks.Clear();
 			_scheduledMatches.Clear();
 			matchesList.Clear();
 		}
@@ -55,6 +59,8 @@ namespace UIElements
 
 		private void RefreshUI()
 		{
+			int renderVersion = ++_renderVersion;
+			_logoTasks.Clear();
 			matchesList.Clear();
 
 			if (_scheduledMatches.Count == 0) return;
@@ -67,6 +73,8 @@ namespace UIElements
 				var roundLabel = matchElement.Q<Label>("RoundLabel");
 				var homeLabel = matchElement.Q<Label>("HomeClubLabel");
 				var awayLabel = matchElement.Q<Label>("AwayClubLabel");
+				var homeLogoImage = matchElement.Q<Image>("HomeLogoImage");
+				var awayLogoImage = matchElement.Q<Image>("AwayLogoImage");
 				var dateButton = matchElement.Q<Button>("StartDateButton");
 				var dateLabel = dateButton.Q<Label>();
 				var datePicker = matchElement.Q<DatePicker>("StartDateCalendar");
@@ -76,14 +84,19 @@ namespace UIElements
 				roundLabel.text = $"Тур {match.Round}";
 				homeLabel.text = match.HomeClubName;
 				awayLabel.text = match.AwayClubName;
+				ApplyClubLogo(homeLogoImage, match.HomeClubLogo, renderVersion);
+				ApplyClubLogo(awayLogoImage, match.AwayClubLogo, renderVersion);
 
 				DateTime localDate = match.PlannedDate.ToLocalTime();
 
 				dateLabel.text = localDate.ToString("dd.MM.yyyy");
 				datePicker.ClickAgainToDeselect = false;
 				datePicker.value = localDate.Date;
-				hourField.value = localDate.Hour;
-				minuteField.value = localDate.Minute;
+
+				Utils.ConfigureDigitsOnly(hourField, maxLength: 2, formatString: "00");
+				Utils.ConfigureDigitsOnly(minuteField, maxLength: 2, formatString: "00");
+				hourField.SetValueWithoutNotify(localDate.Hour);
+				minuteField.SetValueWithoutNotify(localDate.Minute);
 
 				dateButton.clicked += () =>
 				{
@@ -134,6 +147,39 @@ namespace UIElements
 			}
 		}
 
+		private async void ApplyClubLogo(Image targetImage, string url, int renderVersion)
+		{
+			if (targetImage == null || string.IsNullOrWhiteSpace(url)) return;
+
+			Texture2D fallbackLogo = targetImage.image as Texture2D;
+			if (!_logoTasks.TryGetValue(url, out Task<Texture2D> loadTask))
+			{
+				loadTask = LoadTextureAsync(url);
+				_logoTasks[url] = loadTask;
+			}
+
+			Texture2D texture = await loadTask;
+			if (renderVersion != _renderVersion) return;
+
+			targetImage.image = texture != null ? texture : fallbackLogo;
+		}
+
+		private static async Task<Texture2D> LoadTextureAsync(string url)
+		{
+			using (UnityWebRequest request = UnityWebRequestTexture.GetTexture(url))
+			{
+				var operation = request.SendWebRequest();
+				while (!operation.isDone) await Task.Yield();
+
+				if (request.result == UnityWebRequest.Result.Success)
+				{
+					return DownloadHandlerTexture.GetContent(request);
+				}
+
+				return null;
+			}
+		}
+
 		private async Task ConfirmSchedule()
 		{
 			if (_league == null || _league.ApprovedMatches == null || _league.ApprovedMatches.Count == 0)
@@ -142,23 +188,31 @@ namespace UIElements
 				return;
 			}
 
+			if (_league.LogoFileBytes == null || _league.LogoFileBytes.Length == 0)
+			{
+				pagesContainer.ShowError("Будь ласка, завантажте логотип ліги");
+				return;
+			}
+
 			confirmButton.SetEnabled(false);
 
 			string url = "https://localhost:7185/goalasso-football/leagues/finalize-create-league";
 			string jsonData = JsonConvert.SerializeObject(_league);
 
-			using (UnityWebRequest request = new UnityWebRequest(url, "POST"))
+			List<IMultipartFormSection> formData = new List<IMultipartFormSection>
 			{
-				byte[] bodyRaw = System.Text.Encoding.UTF8.GetBytes(jsonData);
-				request.uploadHandler = new UploadHandlerRaw(bodyRaw);
-				request.downloadHandler = new DownloadHandlerBuffer();
-				request.SetRequestHeader("Content-Type", "application/json");
+				new MultipartFormDataSection("PayloadJson", jsonData)
+			};
 
-				string token = PlayerPrefs.GetString("accessToken");
-				if (!string.IsNullOrEmpty(token))
-				{
-					request.SetRequestHeader("Authorization", "Bearer " + token);
-				}
+			if (_league.LogoFileBytes != null && _league.LogoFileBytes.Length > 0)
+			{
+				string fileName = string.IsNullOrEmpty(_league.LogoFileName) ? "league_logo.png" : _league.LogoFileName;
+				formData.Add(new MultipartFormFileSection("LogoFile", _league.LogoFileBytes, fileName, "image/png"));
+			}
+
+			using (UnityWebRequest request = UnityWebRequest.Post(url, formData))
+			{
+				Utils.AttachBearerToken(request);
 
 				var operation = request.SendWebRequest();
 				while (!operation.isDone) await Task.Yield();
@@ -170,9 +224,7 @@ namespace UIElements
 				}
 				else
 				{
-					pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text)
-						? request.error
-						: request.downloadHandler.text);
+					pagesContainer.ShowError(Utils.ExtractErrorMessage(request));
 				}
 			}
 

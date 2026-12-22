@@ -29,23 +29,6 @@ namespace ADO.Repositories
 				.ToDictionaryAsync(l => l.LeagueId);
 		}
 
-		public async Task<Result<List<LeaguePreviewDTO>>> GetAllLeagues(bool isActive)
-		{
-			DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow);
-
-			List<LeaguePreviewDTO> leagues = await _context.Leagues
-				.AsNoTracking()
-				.Where(l => !isActive || l.DateEnd >= today)
-				.Select(l => new LeaguePreviewDTO
-				{
-					LeagueId = l.LeagueId,
-					LeagueName = $"{l.Name} {l.DateStart.ToString("yy")}/{l.DateEnd.ToString("yy")}"
-				})
-				.ToListAsync();
-
-			return Result<List<LeaguePreviewDTO>>.Ok(leagues);
-		}
-
 		public async Task<bool> ExistsByNameAndYear(string name, int year)
 		{
 			return await _context.Leagues.AnyAsync(l =>
@@ -60,6 +43,12 @@ namespace ADO.Repositories
 
 		public async Task<Result<League>> CreateLeague(League league)
 		{
+			if (string.IsNullOrWhiteSpace(league.LogoPhoto))
+				return Result<League>.Error("Логотип ліги не може бути порожнім");
+
+			if (await _context.Leagues.AnyAsync(l => l.LogoPhoto == league.LogoPhoto))
+				return Result<League>.Error("Такий логотип ліги вже використовується");
+
 			await _context.Leagues.AddAsync(league);
 			await _context.SaveChangesAsync();
 			return Result<League>.Ok(league);
@@ -83,8 +72,11 @@ namespace ADO.Repositories
 				league.Name = dto.Name;
 			}
 
-			if (!string.IsNullOrEmpty(dto.Logo))
+			if (!string.IsNullOrWhiteSpace(dto.Logo))
 			{
+				if (await _context.Leagues.AnyAsync(l => l.LeagueId != league.LeagueId && l.LogoPhoto == dto.Logo))
+					return Result<League>.Error("Такий логотип ліги вже використовується");
+
 				league.LogoPhoto = dto.Logo;
 			}
 
@@ -116,7 +108,8 @@ namespace ADO.Repositories
 			return Result<LeagueGetDTO>.Ok(new LeagueGetDTO
 			{
 				LeagueId = league.LeagueId,
-				Name = league.Name
+				Name = league.Name,
+				LogoPhoto = league.LogoPhoto
 			});
 		}
 	}

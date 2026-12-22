@@ -111,14 +111,16 @@ namespace ADO.Repositories
 			return Result<Player>.Ok(player);
 		}
 
-		public async Task ReleasePlayersFromClub(int clubId)
+		public async Task<List<int>> ReleasePlayersFromClub(int clubId)
 		{
 			var clubPlayers = await _context.Players
 				.Where(p => p.ClubId == clubId)
 				.ToListAsync();
 
+			var releasedPlayerIds = new List<int>(clubPlayers.Count);
 			foreach (var player in clubPlayers)
 			{
+				releasedPlayerIds.Add(player.PlayerId);
 				player.ClubId = null;
 				player.Cost = null;
 				player.ContractEndDate = null;
@@ -128,6 +130,8 @@ namespace ADO.Repositories
 			{
 				await _context.SaveChangesAsync();
 			}
+
+			return releasedPlayerIds;
 		}
 
 		public async Task<Result<bool>> RemovePlayer(Player player)

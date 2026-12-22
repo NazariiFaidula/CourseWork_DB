@@ -1,8 +1,10 @@
 using DTO;
 using Newtonsoft.Json;
 using OMG.UI.DatePickerUITK;
+using SimpleFileBrowser;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -18,7 +20,11 @@ namespace UIElements
 		private PanelsContainer panelsContainer;
 
 		private TextField leagueNameField;
-		private TextField leagueLogoInput;
+
+		private Image logoPreview;
+		private Button uploadLogoButton;
+		private byte[] selectedImageBytes;
+		private string selectedImagePath;
 
 		private Button startDateButton;
 		private DatePicker startDateCalendar;
@@ -48,7 +54,8 @@ namespace UIElements
 			panelsContainer = this.panel.visualTree.Q<PanelsContainer>();
 
 			leagueNameField = this.Q<TextField>("LeagueNameField");
-			leagueLogoInput = this.Q<TextField>("LeagueLogoInput");
+			logoPreview = this.Q<Image>("LogoPreview");
+			uploadLogoButton = this.Q<Button>("UploadLogoButton");
 
 			clubSearchInput = this.Q<TextField>("ClubSearchInput");
 			clubResultList = this.Q<ListView>("ClubResultList");
@@ -109,6 +116,12 @@ namespace UIElements
 					};
 
 					leagueClubPreviewContainerInstance.Q<Label>("ClubNameLabel").text = selectedClub.ClubName;
+					var clubImage = leagueClubPreviewContainerInstance.Q<Image>("HomeClubImage");
+					if (clubImage != null)
+					{
+						Texture2D fallbackLogo = clubImage.image as Texture2D;
+						Utils.LoadImageAsync(clubImage, selectedClub.LogoPhoto, fallbackLogo);
+					}
 
 					clubSearchInput.SetValueWithoutNotify(string.Empty);
 					clubResultList.style.display = DisplayStyle.None;
@@ -153,7 +166,7 @@ namespace UIElements
 			clubResultList.ClearSelection();
 		}
 
-		public override void ClearState()
+		protected override void ClearStateChildren()
 		{
 			_allClubData?.Clear();
 			_filteredClubData?.Clear();
@@ -166,14 +179,16 @@ namespace UIElements
 
 		private void ClearFields()
 		{
+			selectedImageBytes = null;
+			selectedImagePath = null;
+			if (logoPreview != null)
+			{
+				logoPreview.image = null;
+			}
+
 			if (leagueNameField != null)
 			{
 				leagueNameField.value = string.Empty;
-			}
-
-			if (leagueLogoInput != null)
-			{
-				leagueLogoInput.value = string.Empty;
 			}
 
 			DateTime defaultDate = DateTime.Today.AddDays(1);
@@ -190,7 +205,7 @@ namespace UIElements
 
 			if (endDateButton != null && endDateCalendar != null)
 			{
-				DateTime defaultEndDate = defaultDate.AddMonths(1);
+				DateTime defaultEndDate = defaultDate.AddMonths(9);
 				endDateCalendar.CurrentDate = defaultEndDate;
 				endDateCalendar.value = defaultEndDate;
 				endDateCalendar.style.display = DisplayStyle.None;
@@ -200,8 +215,36 @@ namespace UIElements
 			}
 		}
 
+		private void OpenFileBrowser()
+		{
+			FileBrowser.SetFilters(true, new FileBrowser.Filter("PNG Images", ".png"));
+			FileBrowser.SetDefaultFilter(".png");
+
+			FileBrowser.ShowLoadDialog((paths) =>
+			{
+				if (paths == null || paths.Length == 0) return;
+
+				if (Utils.TryLoadPngImage(paths[0], pagesContainer, out byte[] bytes, out Texture2D tex))
+				{
+					selectedImagePath = paths[0];
+					selectedImageBytes = bytes;
+					if (logoPreview != null)
+					{
+						logoPreview.image = tex;
+					}
+				}
+			},
+			null,
+			FileBrowser.PickMode.Files, false, null, null, "Виберіть логотип ліги", "Завантажити");
+		}
+
 		protected override void InitializeEvents()
 		{
+			if (uploadLogoButton != null)
+			{
+				uploadLogoButton.clicked += OpenFileBrowser;
+			}
+
 			startDateButton.clicked += () =>
 			{
 				isStartDateCalendarOpened = !isStartDateCalendarOpened;
@@ -232,7 +275,6 @@ namespace UIElements
 
 				await CreateLeague(
 					leagueNameField.value.Trim(),
-					string.IsNullOrWhiteSpace(leagueLogoInput?.value) ? null : leagueLogoInput.value.Trim(),
 					startDateCalendar.value.Value,
 					endDateCalendar.value.Value,
 					_selectedClubData.Select(c => c.ClubId).ToList()
@@ -249,17 +291,8 @@ namespace UIElements
 
 		private bool AreFieldsValid()
 		{
-			string trimmedName = leagueNameField.value?.Trim() ?? string.Empty;
-
-			if (trimmedName.Length < 3 || trimmedName.Length > 50)
+			if (!Utils.ValidateLeagueName(leagueNameField.value, pagesContainer))
 			{
-				pagesContainer.ShowError("Довжина назви ліги має бути від 3 до 50 символів");
-				return false;
-			}
-
-			if (!Regex.IsMatch(trimmedName, @"^[А-Яа-яІіЇїЄє0-9 '/-]+$"))
-			{
-				pagesContainer.ShowError("Назву ліги введено некоректно");
 				return false;
 			}
 
@@ -287,10 +320,22 @@ namespace UIElements
 				return false;
 			}
 
+			if (selectedImageBytes == null || selectedImageBytes.Length == 0)
+			{
+				pagesContainer.ShowError("Будь ласка, завантажте логотип ліги");
+				return false;
+			}
+
+			if (selectedImageBytes.Length > Utils.MAX_IMAGE_SIZE)
+			{
+				pagesContainer.ShowError("Файл занадто великий! Максимальний розмір – 2 МБ");
+				return false;
+			}
+
 			return true;
 		}
 
-		private async Task CreateLeague(string leagueName, string logoPhoto, DateTime startDate, DateTime endDate, List<int> leagueClubs)
+		private async Task CreateLeague(string leagueName, DateTime startDate, DateTime endDate, List<int> leagueClubs)
 		{
 			string url = "https://localhost:7185/goalasso-football/leagues/generate-draft-schedule";
 
@@ -334,7 +379,9 @@ namespace UIElements
 					var leagueCreateRequest = new LeagueCreateRequest
 					{
 						LeagueName = leagueName,
-						LogoPhoto = logoPhoto,
+						LogoPhoto = null,
+						LogoFileBytes = selectedImageBytes,
+						LogoFileName = string.IsNullOrEmpty(selectedImagePath) ? null : Path.GetFileName(selectedImagePath),
 						StartDate = startDate.Date,
 						EndDate = endDate.Date,
 						ClubIds = leagueClubs,
@@ -347,10 +394,7 @@ namespace UIElements
 				}
 				else
 				{
-					Debug.Log(request.downloadHandler.text);
-					pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text)
-						? request.error
-						: request.downloadHandler.text);
+					pagesContainer.ShowError(Utils.ExtractErrorMessage(request));
 				}
 			}
 
@@ -370,6 +414,8 @@ namespace UIElements
 	{
 		public string LeagueName { get; set; }
 		public string LogoPhoto { get; set; }
+		[JsonIgnore] public byte[] LogoFileBytes { get; set; }
+		[JsonIgnore] public string LogoFileName { get; set; }
 		public DateTime StartDate { get; set; }
 		public DateTime EndDate { get; set; }
 		public List<int> ClubIds { get; set; }

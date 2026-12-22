@@ -45,6 +45,7 @@ namespace ASP.Controllers
 		}
 
 		[HttpGet("windows")]
+		[Authorize(Roles = "Admin,Coach")]
 		public async Task<IActionResult> GetWindows()
 		{
 			var windows = await _windowsRepository.GetAll();
@@ -63,32 +64,6 @@ namespace ASP.Controllers
 			return Ok(result);
 		}
 
-		[HttpGet("windows/open")]
-		public async Task<IActionResult> GetOpenWindow()
-		{
-			var window = await _windowsRepository.GetOpenWindow();
-			if (window == null)
-			{
-				return NotFound("Наразі немає відкритого трансферного вікна");
-			}
-
-			var dto = await BuildTransferWindowDtoAsync(window);
-			return Ok(dto);
-		}
-
-		[HttpGet("windows/{windowId}")]
-		public async Task<IActionResult> GetWindowById(int windowId)
-		{
-			var window = await _windowsRepository.GetById(windowId);
-			if (window == null)
-			{
-				return NotFound("Трансферне вікно не знайдено");
-			}
-
-			var dto = await BuildTransferWindowDtoAsync(window);
-			return Ok(dto);
-		}
-
 		[HttpPost("windows/open")]
 		[Authorize(Roles = "Admin")]
 		public async Task<IActionResult> OpenWindow([FromBody] TransferWindowCreateDTO dto)
@@ -100,7 +75,6 @@ namespace ASP.Controllers
 
 			try
 			{
-				// Унікальний частковий індекс idx_one_open_transfer_window в БД гарантує лише одне відкрите вікно
 				var window = await _windowsRepository.Create(new TransferWindow
 				{
 					Name = dto.Name.Trim(),
@@ -137,8 +111,6 @@ namespace ASP.Controllers
 				if (window.Status == TransferWindowStatus.Closed)
 					return BadRequest("Трансферне вікно вже закрите");
 
-				// Тригер БД trg_transfer_windows_after_close автоматично переводить активні аукціони
-				// зі ставками в 'Очікує затвердження', без ставок - в 'Скасований', і додає історію статусів
 				await _windowsRepository.Close(window, DateTime.UtcNow);
 
 				return Ok(new { message = "Трансферне вікно закрито" });
@@ -150,17 +122,51 @@ namespace ASP.Controllers
 		}
 
 		[HttpGet("auctions/window/{windowId}")]
-		public async Task<IActionResult> GetAuctionsByWindow(int windowId, [FromQuery] TransferAuctionStatus? status = null)
+		[Authorize(Roles = "Admin,Coach")]
+		public async Task<IActionResult> GetAuctionsByWindow(
+			int windowId,
+			[FromQuery] TransferAuctionStatus? status = null,
+			[FromQuery] string? scope = null)
 		{
 			var window = await _windowsRepository.GetById(windowId);
 			if (window == null) return NotFound("Трансферне вікно не знайдено");
 
-			var auctions = await _auctionsRepository.GetByWindowId(windowId, status);
+			string normalizedScope = string.IsNullOrWhiteSpace(scope) ? "all" : scope.Trim().ToLowerInvariant();
+			int? sellerClubId = null;
+			int? bidderClubId = null;
+
+			if (normalizedScope != "all")
+			{
+				if (normalizedScope != "myauctions" && normalizedScope != "mybids")
+				{
+					return BadRequest("Некоректний параметр фільтрації аукціонів");
+				}
+
+				if (User.Identity?.IsAuthenticated != true || !User.IsInRole("Coach"))
+				{
+					return StatusCode(403, "Цей фільтр доступний лише тренерам");
+				}
+
+				var (_, coachClub, authError) = await _domainHelper.GetAuthenticatedCoachAndClubAsync(User);
+				if (authError != null) return StatusCode(403, authError);
+
+				if (normalizedScope == "myauctions")
+				{
+					sellerClubId = coachClub!.ClubId;
+				}
+				else
+				{
+					bidderClubId = coachClub!.ClubId;
+				}
+			}
+
+			var auctions = await _auctionsRepository.GetByWindowId(windowId, status, sellerClubId, bidderClubId);
 			var previews = await BuildAuctionPreviewsAsync(auctions);
 			return Ok(previews);
 		}
 
 		[HttpGet("auctions/{auctionId}")]
+		[Authorize(Roles = "Admin,Coach")]
 		public async Task<IActionResult> GetAuctionById(int auctionId)
 		{
 			var auction = await _auctionsRepository.GetById(auctionId);
@@ -192,6 +198,35 @@ namespace ASP.Controllers
 				};
 			}).ToList();
 
+			bool isAdmin = User.Identity?.IsAuthenticated == true && User.IsInRole("Admin");
+			bool canViewStatusHistory = isAdmin;
+
+			if (!canViewStatusHistory && User.Identity?.IsAuthenticated == true && User.IsInRole("Coach"))
+			{
+				var (_, coachClub, authError) = await _domainHelper.GetAuthenticatedCoachAndClubAsync(User);
+				if (authError == null && coachClub != null)
+				{
+					bool isSellerClub = coachClub.ClubId == auction.SellerClubId;
+					bool isWinningClub = bidDtos.Count > 0
+						&& (auction.Status == TransferAuctionStatus.Approved || auction.Status == TransferAuctionStatus.Completed)
+						&& coachClub.ClubId == bidDtos[0].BidderClubId;
+
+					canViewStatusHistory = isSellerClub || isWinningClub;
+				}
+			}
+
+			var statusHistoryDtos = new List<TransferAuctionStatusHistoryDTO>();
+
+			if (canViewStatusHistory)
+			{
+				var statusHistories = await _auctionHistoriesRepository.GetByAuctionId(auctionId);
+				statusHistoryDtos = statusHistories.Select(h => new TransferAuctionStatusHistoryDTO
+				{
+					Status = h.Status,
+					ChangedAt = h.ChangedAt
+				}).ToList();
+			}
+
 			return Ok(new TransferAuctionDTO
 			{
 				TransferAuctionId = auction.TransferAuctionId,
@@ -208,6 +243,7 @@ namespace ASP.Controllers
 				CurrentHighestBid = bidDtos.Count > 0 ? bidDtos[0].Amount : null,
 				Status = auction.Status,
 				CreatedAt = auction.CreatedAt,
+				StatusHistory = statusHistoryDtos,
 				Bids = bidDtos
 			});
 		}
@@ -243,8 +279,6 @@ namespace ASP.Controllers
 			{
 				DateTime now = DateTime.UtcNow;
 
-				// Тригер БД trg_transfer_auctions_before_insert перевіряє статус, відкрите вікно,
-				// наявність гравця в клубі-продавці та чи гравець не видалений
 				var auction = await _auctionsRepository.Create(new TransferAuction
 				{
 					TransferWindowId = openWindow.TransferWindowId,
@@ -304,7 +338,6 @@ namespace ASP.Controllers
 			await using var transaction = await _context.Database.BeginTransactionAsync();
 			try
 			{
-				// Тригер БД trg_transfer_auctions_check_status_transition перевіряє дозволені переходи статусів
 				await _auctionsRepository.UpdateStatus(auction, dto.Status);
 				await _auctionHistoriesRepository.Add(auction.TransferAuctionId, dto.Status, DateTime.UtcNow);
 
@@ -368,7 +401,6 @@ namespace ASP.Controllers
 			{
 				DateTime now = DateTime.UtcNow;
 
-				// Тригер БД trg_transfer_auctions_check_status_transition перевіряє перехід із 'Затверджений' у 'Завершений'
 				await _auctionsRepository.UpdateStatus(auction, TransferAuctionStatus.Completed);
 				await _auctionHistoriesRepository.Add(auction.TransferAuctionId, TransferAuctionStatus.Completed, now);
 
@@ -425,8 +457,6 @@ namespace ASP.Controllers
 
 			try
 			{
-				// Тригер БД trg_transfer_bids_check перевіряє активність аукціону,
-				// що покупець != продавець і що ставка більша за стартову / поточну максимальну
 				var bid = await _bidsRepository.Create(new TransferBid
 				{
 					TransferAuctionId = dto.TransferAuctionId,
@@ -444,6 +474,7 @@ namespace ASP.Controllers
 		}
 
 		[HttpGet("history/player/{playerId}")]
+		[Authorize]
 		public async Task<IActionResult> GetPlayerTransferHistory(int playerId)
 		{
 			var player = await _playersRepository.GetById(playerId, activeOnly: false);
@@ -451,7 +482,9 @@ namespace ASP.Controllers
 
 			var history = await _transferHistoriesRepository.GetByPlayerId(playerId);
 			var clubIds = history
-				.SelectMany(h => h.FromClubId.HasValue ? new[] { h.FromClubId.Value, h.ToClubId } : new[] { h.ToClubId })
+				.SelectMany(h => new[] { h.FromClubId, h.ToClubId })
+				.Where(id => id.HasValue)
+				.Select(id => id!.Value)
 				.Distinct();
 
 			var clubs = await _clubsRepository.GetByIds(clubIds);
@@ -462,9 +495,9 @@ namespace ASP.Controllers
 					? fromClub.Name
 					: null;
 
-				string toClubName = clubs.TryGetValue(h.ToClubId, out var toClub)
+				string? toClubName = h.ToClubId.HasValue && clubs.TryGetValue(h.ToClubId.Value, out var toClub)
 					? toClub.Name
-					: string.Empty;
+					: null;
 
 				return new TransferHistoryDTO
 				{
@@ -482,22 +515,6 @@ namespace ASP.Controllers
 			}).ToList();
 
 			return Ok(result);
-		}
-
-		private async Task<TransferWindowDTO> BuildTransferWindowDtoAsync(TransferWindow window)
-		{
-			var auctions = await _auctionsRepository.GetByWindowId(window.TransferWindowId);
-			var auctionPreviews = await BuildAuctionPreviewsAsync(auctions);
-
-			return new TransferWindowDTO
-			{
-				TransferWindowId = window.TransferWindowId,
-				Name = window.Name,
-				Status = window.Status,
-				OpenedAt = window.OpenedAt,
-				ClosedAt = window.ClosedAt,
-				Auctions = auctionPreviews
-			};
 		}
 
 		private async Task<List<TransferAuctionPreviewDTO>> BuildAuctionPreviewsAsync(List<TransferAuction> auctions)

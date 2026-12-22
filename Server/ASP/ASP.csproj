@@ -31,4 +31,9 @@
     </None>
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="wwwroot\images\clubs\" />
+    <Folder Include="wwwroot\images\players\" />
+  </ItemGroup>
+
 </Project>

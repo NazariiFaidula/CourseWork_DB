@@ -1,5 +1,6 @@
 using DTO;
 using Newtonsoft.Json;
+using System.Linq;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -15,9 +16,13 @@ namespace UIElements
 		private Label leagueNameLabel;
 		private Label startDateLabel;
 		private Label endDateLabel;
+		private Button winnerButton;
 		private Label winnerLabel;
 
 		private Image leagueLogoImage;
+
+		[UxmlAttribute]
+		public Texture2D defaultLogo;
 
 		private VisualElement winnerContainer;
 
@@ -28,6 +33,9 @@ namespace UIElements
 		private Button standingsTabButton;
 		private Button updateLeagueButton;
 
+		private LeagueStandingsSubPanel standingsSubPanel;
+		private LeagueMatchesSubPanel matchesSubPanel;
+
 		protected override void InitializeOnce()
 		{
 			base.InitializeOnce();
@@ -37,15 +45,23 @@ namespace UIElements
 			leagueNameLabel = this.Q<Label>("LeagueNameLabel");
 			startDateLabel = this.Q<Label>("StartDateLabel");
 			endDateLabel = this.Q<Label>("EndDateLabel");
+			winnerButton = this.Q<Button>("WinnerButton");
 			winnerLabel = this.Q<Label>("WinnerLabel");
 
 			leagueLogoImage = this.Q<Image>("LeagueLogoImage");
+			if (defaultLogo == null && leagueLogoImage != null)
+			{
+				defaultLogo = leagueLogoImage.image as Texture2D;
+			}
 
 			winnerContainer = this.Q<VisualElement>("WinnerContainer");
 			backButton = this.Q<Button>("BackButton");
 
 			matchesTabButton = this.Q<Button>("MatchesTabButton");
 			standingsTabButton = this.Q<Button>("TableTabButton");
+
+			standingsSubPanel = this.Q<LeagueStandingsSubPanel>();
+			matchesSubPanel = this.Q<LeagueMatchesSubPanel>();
 
 			updateLeagueButton = this.Q<Button>("EditLeagueButton");
 
@@ -54,7 +70,7 @@ namespace UIElements
 
 		public override async void InitializeEntity(int entityId)
 		{
-			ClearState();
+			ClearStateChildren();
 			await LoadLeagueDetails(entityId);
 		}
 
@@ -73,12 +89,17 @@ namespace UIElements
 
 					UpdateHeaderUI();
 
-					if (_leagueData != null && !string.IsNullOrEmpty(_leagueData.LogoPhoto))
-					{
-						await LoadLeagueLogo(_leagueData.LogoPhoto);
-					}
+					await LoadLeagueLogo(_leagueData?.LogoPhoto);
 
-					GoToPanel<LeagueStandingsSubPanel, LeagueDTO>(_leagueData);
+					bool hasStandings = _leagueData?.Standings != null && _leagueData.Standings.Count > 0;
+					bool hasMatches = _leagueData?.MatchPreviews != null &&
+						_leagueData.MatchPreviews.Any(r => r.Matches != null && r.Matches.Count > 0);
+
+					SelectDefaultSubPanel(
+						allowEmptyVisibleFallback: true,
+						(standingsTabButton, hasStandings, () => GoToPanel<LeagueStandingsSubPanel, LeagueDTO>(_leagueData)),
+						(matchesTabButton, hasMatches, () => GoToPanel<LeagueMatchesSubPanel, LeagueDTO>(_leagueData))
+					);
 				}
 				else
 				{
@@ -89,6 +110,12 @@ namespace UIElements
 
 		private async Task LoadLeagueLogo(string logoUrl)
 		{
+			if (string.IsNullOrEmpty(logoUrl))
+			{
+				SetDefaultLogo();
+				return;
+			}
+
 			using (UnityWebRequest request = UnityWebRequestTexture.GetTexture(logoUrl))
 			{
 				var operation = request.SendWebRequest();
@@ -99,14 +126,43 @@ namespace UIElements
 					Texture2D texture = DownloadHandlerTexture.GetContent(request);
 					if (leagueLogoImage != null)
 					{
-						leagueLogoImage.image = texture;
+						leagueLogoImage.image = texture != null ? texture : defaultLogo;
 					}
 				}
 				else
 				{
-					Debug.LogWarning($"Failed to load league logo: {request.error}");
+					SetDefaultLogo();
 				}
 			}
+		}
+
+		private void SetDefaultLogo()
+		{
+			if (leagueLogoImage != null)
+			{
+				leagueLogoImage.image = defaultLogo;
+			}
+		}
+
+		private int? ResolveWinnerClubId()
+		{
+			if (_leagueData == null) return null;
+
+			if (_leagueData.WinnerClubId.HasValue && _leagueData.WinnerClubId.Value > 0)
+			{
+				return _leagueData.WinnerClubId.Value;
+			}
+
+			if (!string.IsNullOrEmpty(_leagueData.Winner) && _leagueData.Standings != null)
+			{
+				StandingDTO matched = _leagueData.Standings.FirstOrDefault(s => s.Name == _leagueData.Winner);
+				if (matched != null && matched.ClubId > 0)
+				{
+					return matched.ClubId;
+				}
+			}
+
+			return null;
 		}
 
 		private void UpdateHeaderUI()
@@ -117,10 +173,13 @@ namespace UIElements
 			{
 				winnerContainer.style.display = DisplayStyle.Flex;
 				winnerLabel.text = _leagueData.Winner;
+				int? winnerClubId = ResolveWinnerClubId();
+				winnerButton?.SetEnabled(winnerClubId.HasValue);
 			}
 			else
 			{
 				winnerContainer.style.display = DisplayStyle.None;
+				winnerButton?.SetEnabled(false);
 			}
 
 			leagueNameLabel.text = _leagueData.LeagueName;
@@ -128,19 +187,36 @@ namespace UIElements
 			endDateLabel.text = _leagueData.EndDate.ToString("dd.MM.yyyy");
 		}
 
-		public override void ClearState()
+		protected override void ClearStateChildren()
 		{
 			_leagueData = null;
-			if (leagueLogoImage != null) leagueLogoImage.image = null;
+			SetDefaultLogo();
 			if (winnerContainer != null) winnerContainer.style.display = DisplayStyle.None;
 			if (leagueNameLabel != null) leagueNameLabel.text = string.Empty;
 			if (startDateLabel != null) startDateLabel.text = string.Empty;
 			if (endDateLabel != null) endDateLabel.text = string.Empty;
 			if (winnerLabel != null) winnerLabel.text = string.Empty;
+			winnerButton?.SetEnabled(false);
+
+			HideAllSubPanels();
+			standingsSubPanel?.ClearState();
+			matchesSubPanel?.ClearState();
 		}
 
 		protected override void InitializeEvents()
 		{
+			if (winnerButton != null)
+			{
+				winnerButton.clicked += () =>
+				{
+					int? winnerClubId = ResolveWinnerClubId();
+					if (winnerClubId.HasValue)
+					{
+						panelsContainer?.GoToPanel<ClubPanel>(winnerClubId.Value);
+					}
+				};
+			}
+
 			updateLeagueButton.clicked += () =>
 			{
 				if (_leagueData != null)

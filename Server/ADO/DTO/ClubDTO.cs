@@ -14,6 +14,8 @@ namespace ADO.DTO
 
 		public string? LogoPhoto { get; set; }
 
+		public bool IsDeactivated { get; set; }
+
 		public StadiumInfo StadiumInfo { get; set; }
 
 		public List<MatchPreview>? MatchPreviewsFuture { get; set; }

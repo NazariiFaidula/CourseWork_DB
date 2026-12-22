@@ -78,6 +78,11 @@ namespace ADO.Repositories
 			return await _context.SquadPlayers.AnyAsync(sp => sp.PlayerId == playerId);
 		}
 
+		public async Task<bool> HasAnyForClub(int clubId)
+		{
+			return await _context.SquadPlayers.AnyAsync(sp => sp.ClubId == clubId);
+		}
+
 		public async Task AddRange(IEnumerable<SquadPlayer> entities)
 		{
 			await _context.SquadPlayers.AddRangeAsync(entities);

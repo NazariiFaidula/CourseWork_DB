@@ -14,12 +14,14 @@ namespace UIElements
 		private Button transfersTabButton;
 
 		private Button analyticsTabButton;
+		private Button coachClubTabButton;
 		private Button squadTabButton;
 		private Button clubTabButton;
 		private Button playerTabButton;
 		private Button leagueTabButton;
 		private Button coachTabButton;
 		private Button stadiumTabButton;
+		private Button refereeTabButton;
 
 		private Button exitButton;
 
@@ -28,6 +30,7 @@ namespace UIElements
 
 		private VisualElement coachAdminPanel;
 		private VisualElement coachPanel;
+		private VisualElement coachClubContainer;
 		private VisualElement adminPanel;
 		private Label accountTypeLabel;
 
@@ -36,12 +39,14 @@ namespace UIElements
 			homeTabButton = this.Q<Button>("HomeTabButton");
 			transfersTabButton = this.Q<Button>("TransfersTabButton");
 			analyticsTabButton = this.Q<Button>("AnalyticsTabButton");
+			coachClubTabButton = this.Q<Button>("CoachClubTabButton");
 			squadTabButton = this.Q<Button>("SquadTabButton");
 			clubTabButton = this.Q<Button>("ClubTabButton");
 			playerTabButton = this.Q<Button>("PlayerTabButton");
 			leagueTabButton = this.Q<Button>("LeagueTabButton");
 			coachTabButton = this.Q<Button>("CoachTabButton");
 			stadiumTabButton = this.Q<Button>("StadiumTabButton");
+			refereeTabButton = this.Q<Button>("RefereeTabButton");
 
 			exitButton = this.Q<Button>("ExitButton");
 
@@ -50,6 +55,7 @@ namespace UIElements
 
 			coachAdminPanel = this.Q<VisualElement>("CoachAdminPanel");
 			coachPanel = this.Q<VisualElement>("CoachPanel");
+			coachClubContainer = this.Q<VisualElement>("CoachClubContainer");
 			adminPanel = this.Q<VisualElement>("AdminPanel");
 			accountTypeLabel = this.Q<Label>("AccountTypeLabel");
 
@@ -66,7 +72,7 @@ namespace UIElements
 
 		public void InitializeStateChildrenPublic()
 		{
-			ClearState();
+			ClearStateChildren();
 
 			AccountType accountType = Utils.GetAccountType(PlayerPrefs.GetString("accessToken", string.Empty));
 
@@ -82,90 +88,105 @@ namespace UIElements
 			else if (accountType == AccountType.Coach)
 			{
 				coachPanel.Display(true);
+				bool hasClub = Utils.CoachStaticDTO?.ClubId.HasValue == true && Utils.CoachStaticDTO.ClubId.Value > 0;
+				coachClubContainer?.Display(hasClub);
 			}
 
 			accountTypeLabel.text = Enums.GetEnumDescription(accountType);
 		}
 
-		public override void ClearState()
+		protected override void ClearStateChildren()
 		{
-			if (coachAdminPanel != null)
-			{
-				coachAdminPanel.Display(false);
-			}
+			coachAdminPanel?.Display(false);
+			coachPanel?.Display(false);
+			coachClubContainer?.Display(false);
+			coachClubTabButton?.SetActive(false);
+			adminPanel?.Display(false);
+		}
 
-			if (coachPanel != null)
-			{
-				coachPanel.Display(false);
-			}
-
-			if (adminPanel != null)
-			{
-				adminPanel.Display(false);
-			}
+		private void ExecuteSearch()
+		{
+			if (searchField == null || string.IsNullOrWhiteSpace(searchField.value)) return;
+			panelsContainer.GoToPanel<SearchPanel>(isSearchPanel: true, resetBreadcrumbs: true);
 		}
 
 		protected void InitializeEvents()
 		{
 			homeTabButton.clicked += () =>
 			{
-				panelsContainer.ClearBreadcrumbs();
-				panelsContainer.GoToPanel<MainPanel>();
+				panelsContainer.GoToPanel<MainPanel>(resetBreadcrumbs: true);
 			};
 			transfersTabButton.clicked += () =>
 			{
-				panelsContainer.ClearBreadcrumbs();
-				panelsContainer.GoToPanel<TransferWindowsPanel>();
+				panelsContainer.GoToPanel<TransferWindowsPanel>(resetBreadcrumbs: true);
 			};
 			analyticsTabButton.clicked += () =>
 			{
-				panelsContainer.ClearBreadcrumbs();
-				panelsContainer.GoToPanel<PlayerStatisticsPanel>();
+				panelsContainer.GoToPanel<PlayerStatisticsPanel>(resetBreadcrumbs: true);
 			};
+			if (coachClubTabButton != null)
+			{
+				coachClubTabButton.clicked += () =>
+				{
+					int? clubId = Utils.CoachStaticDTO?.ClubId;
+					if (!clubId.HasValue || clubId.Value <= 0) return;
+
+					panelsContainer.GoToPanel<ClubPanel>(clubId.Value, fromNavTab: true);
+				};
+			}
 			squadTabButton.clicked += () =>
 			{
-				panelsContainer.ClearBreadcrumbs();
-				panelsContainer.GoToPanel<AcceptSquadPanel>();
+				panelsContainer.GoToPanel<AcceptSquadPanel>(resetBreadcrumbs: true);
 			};
 			clubTabButton.clicked += () =>
 			{
-				panelsContainer.ClearBreadcrumbs();
-				panelsContainer.GoToPanel<CreateClubPanel>();
+				panelsContainer.GoToPanel<CreateClubPanel>(resetBreadcrumbs: true);
 			};
 			playerTabButton.clicked += () =>
 			{
-				panelsContainer.ClearBreadcrumbs();
-				panelsContainer.GoToPanel<CreatePlayerPanel>();
+				panelsContainer.GoToPanel<CreatePlayerPanel>(resetBreadcrumbs: true);
 			};
 			leagueTabButton.clicked += () =>
 			{
-				panelsContainer.ClearBreadcrumbs();
-				panelsContainer.GoToPanel<CreateLeaguePanel>();
+				panelsContainer.GoToPanel<CreateLeaguePanel>(resetBreadcrumbs: true);
 			};
 			coachTabButton.clicked += () =>
 			{
-				panelsContainer.ClearBreadcrumbs();
-				panelsContainer.GoToPanel<CreateCoachPanel>();
+				panelsContainer.GoToPanel<CreateCoachPanel>(resetBreadcrumbs: true);
 			};
 			stadiumTabButton.clicked += () =>
 			{
-				panelsContainer.ClearBreadcrumbs();
-				panelsContainer.GoToPanel<CreateStadiumPanel>();
+				panelsContainer.GoToPanel<CreateStadiumPanel>(resetBreadcrumbs: true);
 			};
-
-			searchButton.clicked += () =>
+			if (refereeTabButton != null)
 			{
-				if (!string.IsNullOrEmpty(searchField.value))
+				refereeTabButton.clicked += () =>
 				{
-					panelsContainer.ClearBreadcrumbs();
-					panelsContainer.GoToPanel<SearchPanel>(isSearchPanel: true);
-				}
-			};
+					panelsContainer.GoToPanel<CreateRefereePanel>(resetBreadcrumbs: true);
+				};
+			}
+
+			searchButton.clicked += ExecuteSearch;
+			if (searchField != null)
+			{
+				searchField.RegisterCallback<KeyDownEvent>(evt =>
+				{
+					if (evt.keyCode == KeyCode.Return || evt.keyCode == KeyCode.KeypadEnter)
+					{
+						if (evt.target == searchButton) return;
+						evt.StopImmediatePropagation();
+						ExecuteSearch();
+					}
+				}, TrickleDown.TrickleDown);
+			}
 
 			exitButton.clicked += () =>
 			{
 				panelsContainer.ClearBreadcrumbs();
 				PlayerPrefs.DeleteKey("accessToken");
+				Utils.CoachStaticDTO = null;
+				if (searchField != null) searchField.value = string.Empty;
+				ClearStateChildren();
 				pagesContainer.GoToPage<AuthPage>();
 			};
 		}

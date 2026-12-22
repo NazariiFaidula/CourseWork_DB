@@ -1,16 +1,14 @@
 using DTO;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
+using SimpleFileBrowser;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Networking;
 using UnityEngine.UIElements;
-using SimpleFileBrowser;
-using System.IO;
 
 namespace UIElements
 {
@@ -56,7 +54,8 @@ namespace UIElements
 			logoPreview = this.Q<Image>("LogoPreview");
 			uploadLogoButton = this.Q<Button>("UploadLogoButton");
 
-			coachResultList.makeItem = () => {
+			coachResultList.makeItem = () =>
+			{
 				var label = new Label();
 				label.style.paddingLeft = 15;
 				label.style.paddingRight = 15;
@@ -67,7 +66,8 @@ namespace UIElements
 				return label;
 			};
 
-			coachResultList.bindItem = (element, i) => {
+			coachResultList.bindItem = (element, i) =>
+			{
 				if (i < _filteredCoachData.Count)
 				{
 					(element as Label).text = _filteredCoachData[i].CoachName;
@@ -78,7 +78,8 @@ namespace UIElements
 
 			coachSearchInput.RegisterValueChangedCallback(evt => FilterCoachData(evt.newValue));
 
-			coachResultList.selectionChanged += (objects) => {
+			coachResultList.selectionChanged += (objects) =>
+			{
 				var selectedCoach = objects.FirstOrDefault() as CoachPreviewDTO;
 				if (selectedCoach != null)
 				{
@@ -88,14 +89,16 @@ namespace UIElements
 				}
 			};
 
-			coachSearchInput.RegisterCallback<FocusOutEvent>(evt => {
+			coachSearchInput.RegisterCallback<FocusOutEvent>(evt =>
+			{
 				coachSearchInput.schedule.Execute(() => coachResultList.style.display = DisplayStyle.None).StartingIn(150);
 			});
 
 			stadiumSearchInput = this.Q<TextField>("StadiumSearchInput");
 			stadiumResultList = this.Q<ListView>("StadiumResultList");
 
-			stadiumResultList.makeItem = () => {
+			stadiumResultList.makeItem = () =>
+			{
 				var label = new Label();
 				label.style.paddingLeft = 15;
 				label.style.paddingRight = 15;
@@ -106,7 +109,8 @@ namespace UIElements
 				return label;
 			};
 
-			stadiumResultList.bindItem = (element, i) => {
+			stadiumResultList.bindItem = (element, i) =>
+			{
 				if (i < _filteredStadiumData.Count)
 				{
 					(element as Label).text = _filteredStadiumData[i].StadiumName;
@@ -117,7 +121,8 @@ namespace UIElements
 
 			stadiumSearchInput.RegisterValueChangedCallback(evt => FilterStadiumData(evt.newValue));
 
-			stadiumResultList.selectionChanged += (objects) => {
+			stadiumResultList.selectionChanged += (objects) =>
+			{
 				var selectedStadium = objects.FirstOrDefault() as StadiumPreviewDTO;
 				if (selectedStadium != null)
 				{
@@ -127,7 +132,8 @@ namespace UIElements
 				}
 			};
 
-			stadiumSearchInput.RegisterCallback<FocusOutEvent>(evt => {
+			stadiumSearchInput.RegisterCallback<FocusOutEvent>(evt =>
+			{
 				stadiumSearchInput.schedule.Execute(() => stadiumResultList.style.display = DisplayStyle.None).StartingIn(150);
 			});
 
@@ -137,7 +143,7 @@ namespace UIElements
 
 		protected override async void InitializeStateChildren()
 		{
-			ClearFields();
+			ResetForm();
 
 			List<CoachPreviewDTO> coachData = await Utils.LoadPreviewData<CoachPreviewDTO>("coaches");
 			if (coachData != null) _allCoachData = coachData;
@@ -154,7 +160,6 @@ namespace UIElements
 				coachResultList.style.display = DisplayStyle.None;
 				return;
 			}
-
 
 			_filteredCoachData.Clear();
 			var matches = _allCoachData
@@ -178,7 +183,6 @@ namespace UIElements
 				return;
 			}
 
-
 			_filteredStadiumData.Clear();
 			var matches = _allStadiumData
 				.Where(x => x.StadiumName.Contains(searchTerm, StringComparison.OrdinalIgnoreCase))
@@ -192,7 +196,14 @@ namespace UIElements
 			stadiumResultList.ClearSelection();
 		}
 
-		public override void ClearState()
+		protected override void ClearStateChildren()
+		{
+			_allCoachData?.Clear();
+			_allStadiumData?.Clear();
+			ResetForm();
+		}
+
+		private void ResetForm()
 		{
 			selectedImageBytes = null;
 			selectedImagePath = null;
@@ -200,12 +211,20 @@ namespace UIElements
 
 			selectedCoachId = null;
 			selectedStadiumId = null;
-			_allCoachData?.Clear();
-			_allStadiumData?.Clear();
 			_filteredCoachData?.Clear();
 			_filteredStadiumData?.Clear();
-			coachResultList?.ClearSelection();
-			stadiumResultList?.ClearSelection();
+
+			if (coachResultList != null)
+			{
+				coachResultList.ClearSelection();
+				coachResultList.style.display = DisplayStyle.None;
+			}
+			if (stadiumResultList != null)
+			{
+				stadiumResultList.ClearSelection();
+				stadiumResultList.style.display = DisplayStyle.None;
+			}
+
 			ClearFields();
 		}
 
@@ -217,35 +236,40 @@ namespace UIElements
 			}
 			if (coachSearchInput != null)
 			{
-				coachSearchInput.value = string.Empty;
+				coachSearchInput.SetValueWithoutNotify(string.Empty);
 			}
 			if (stadiumSearchInput != null)
 			{
-				stadiumSearchInput.value = string.Empty;
+				stadiumSearchInput.SetValueWithoutNotify(string.Empty);
+			}
+			if (createButton != null)
+			{
+				createButton.SetEnabled(true);
 			}
 		}
 
 		private void OpenFileBrowser()
-        {
-            // Налаштування фільтрів
-            FileBrowser.SetFilters(true, new FileBrowser.Filter("Images", ".png", ".jpg", ".jpeg"));
-            FileBrowser.SetDefaultFilter(".png");
+		{
+			FileBrowser.SetFilters(true, new FileBrowser.Filter("PNG Images", ".png"));
+			FileBrowser.SetDefaultFilter(".png");
 
-            FileBrowser.ShowLoadDialog((paths) =>
-            {
-                selectedImagePath = paths[0];
-                selectedImageBytes = File.ReadAllBytes(selectedImagePath);
+			FileBrowser.ShowLoadDialog((paths) =>
+			{
+				if (paths == null || paths.Length == 0) return;
 
-                // Відображаємо прев'ю в UI
-                Texture2D tex = new Texture2D(2, 2);
-                if (tex.LoadImage(selectedImageBytes))
-                {
-                    logoPreview.image = tex;
-                }
-            }, 
-            null, 
-            FileBrowser.PickMode.Files, false, null, null, "Виберіть логотип", "Завантажити");
-        }
+				if (Utils.TryLoadPngImage(paths[0], pagesContainer, out byte[] bytes, out Texture2D tex))
+				{
+					selectedImagePath = paths[0];
+					selectedImageBytes = bytes;
+					if (logoPreview != null)
+					{
+						logoPreview.image = tex;
+					}
+				}
+			},
+			null,
+			FileBrowser.PickMode.Files, false, null, null, "Р’РёР±РµСЂС–С‚СЊ Р»РѕРіРѕС‚РёРї", "Р—Р°РІР°РЅС‚Р°Р¶РёС‚Рё");
+		}
 
 		protected override void InitializeEvents()
 		{
@@ -257,45 +281,38 @@ namespace UIElements
 				{
 					return;
 				}
-				await CreateClub(clubNameInput.value, selectedCoachId.Value, selectedStadiumId.Value);
+				await CreateClub(clubNameInput.value.Trim(), selectedCoachId.Value, selectedStadiumId.Value);
 			};
 		}
 
 		private bool AreFieldsValid()
 		{
-			if (clubNameInput.text.Length < 3 || clubNameInput.text.Length > 30)
+			if (!Utils.ValidateClubName(clubNameInput.value, pagesContainer))
 			{
-				pagesContainer.ShowError("Довжина назви клубу має бути від 3 до 30 символів");
-				return false;
-			}
-
-			if (!Regex.IsMatch(clubNameInput.text, @"^[A-Za-zА-Яа-яІіЇїЄє0-9- ]+$"))
-			{
-				pagesContainer.ShowError("Назва клубу введена некоректно");
 				return false;
 			}
 
 			if (selectedCoachId == null)
 			{
-				pagesContainer.ShowError("Виберіть тренера");
+				pagesContainer.ShowError("РћР±РµСЂС–С‚СЊ С‚СЂРµРЅРµСЂР°");
 				return false;
 			}
 
 			if (selectedStadiumId == null)
 			{
-				pagesContainer.ShowError("Виберіть стадіон");
+				pagesContainer.ShowError("РћР±РµСЂС–С‚СЊ СЃС‚Р°РґС–РѕРЅ");
 				return false;
 			}
 
-			if (selectedImageBytes == null)
+			if (selectedImageBytes == null || selectedImageBytes.Length == 0)
 			{
-				pagesContainer.ShowError("Будь ласка, завантажте логотип клубу");
+				pagesContainer.ShowError("Р‘СѓРґСЊ Р»Р°СЃРєР°, Р·Р°РІР°РЅС‚Р°Р¶С‚Рµ Р»РѕРіРѕС‚РёРї РєР»СѓР±Сѓ");
 				return false;
 			}
 
 			if (selectedImageBytes.Length > Utils.MAX_IMAGE_SIZE)
 			{
-				pagesContainer.ShowError("Файл занадто великий! Максимальний розмір — 2 МБ");
+				pagesContainer.ShowError("Р¤Р°Р№Р» Р·Р°РЅР°РґС‚Рѕ РІРµР»РёРєРёР№! РњР°РєСЃРёРјР°Р»СЊРЅРёР№ СЂРѕР·РјС–СЂ вЂ“ 2 РњР‘");
 				return false;
 			}
 
@@ -306,11 +323,12 @@ namespace UIElements
 		{
 			string url = "https://localhost:7185/goalasso-football/clubs/create-club";
 
-			List<IMultipartFormSection> formData = new List<IMultipartFormSection>();
-
-			formData.Add(new MultipartFormDataSection("Name", name));
-			formData.Add(new MultipartFormDataSection("CoachId", coachId.ToString()));
-			formData.Add(new MultipartFormDataSection("StadiumId", stadiumId.ToString()));
+			List<IMultipartFormSection> formData = new List<IMultipartFormSection>
+			{
+				new MultipartFormDataSection("Name", name),
+				new MultipartFormDataSection("CoachId", coachId.ToString()),
+				new MultipartFormDataSection("StadiumId", stadiumId.ToString())
+			};
 
 			if (selectedImageBytes != null)
 			{
@@ -318,34 +336,32 @@ namespace UIElements
 				formData.Add(new MultipartFormFileSection("LogoFile", selectedImageBytes, fileName, "image/png"));
 			}
 
+			createButton.SetEnabled(false);
+
 			using (UnityWebRequest request = UnityWebRequest.Post(url, formData))
 			{
-				// --- ДОДАВАННЯ ТОКЕНА ---
 				string token = PlayerPrefs.GetString("accessToken");
 				if (!string.IsNullOrEmpty(token))
 				{
 					request.SetRequestHeader("Authorization", "Bearer " + token);
 				}
-				// ------------------------
 
 				await request.SendWebRequest();
 
 				if (request.result != UnityWebRequest.Result.Success)
 				{
-					pagesContainer.ShowError(request.downloadHandler == null || string.IsNullOrEmpty(request.downloadHandler.text) ? request.error : request.downloadHandler.text);
+					pagesContainer.ShowError(Utils.ExtractErrorMessage(request));
 				}
 				else
 				{
-					pagesContainer.ShowSuccess("Клуб створено успішно");
+					string successMsg = Utils.ExtractMessage(request.downloadHandler?.text, "РљР»СѓР± СЃС‚РІРѕСЂРµРЅРѕ СѓСЃРїС–С€РЅРѕ");
+					pagesContainer.ShowSuccess(successMsg);
+					ResetForm();
 				}
 			}
+
+			createButton.SetEnabled(true);
 		}
 
-		struct Temp
-		{
-			public string name;
-			public int coachId;
-			public int stadiumId;
-		}
 	}
 }

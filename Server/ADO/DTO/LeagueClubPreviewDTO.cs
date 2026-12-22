@@ -4,6 +4,8 @@
 	{
 		public int ClubId { get; set; }
 
-		public string ClubName { get; set; }
+		public string ClubName { get; set; } = null!;
+
+		public string? LogoPhoto { get; set; }
 	}
 }

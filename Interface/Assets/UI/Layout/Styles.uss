@@ -131,8 +131,6 @@ Button {
     border-width: 0px;
 }
 
-/* --- Єдина типографічна шкала --- */
-
 .panel-title {
     font-size: 38px;
     color: var(--palette-white);
@@ -185,8 +183,6 @@ Button {
     flex-shrink: 0;
 }
 
-/* --- Пошук і навігація --- */
-
 .search > #unity-text-input {
     background-color: rgba(0, 0, 0, 0);
     border-width: 0;
@@ -225,8 +221,6 @@ Button {
     margin: 0;
     padding: 0;
 }
-
-/* --- Вкладки / фільтри --- */
 
 VisualElement.tab {
     margin: 0;
@@ -283,8 +277,6 @@ Button.tab {
     margin: 0;
     padding: 0;
 }
-
-/* --- Скролери та таблиці --- */
 
 Scroller > RepeatButton {
     display: none;
@@ -385,6 +377,11 @@ MultiColumnListView Label.left {
     padding: 0;
 }
 
+.standingRow:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+    border-radius: 10px;
+}
+
 .standingRow Label {
     font-size: 21px;
 }
@@ -393,8 +390,6 @@ MultiColumnListView Label.left {
 #GoalkeepersTable Label {
     font-size: 21px;
 }
-
-/* --- Поля вводу та випадаючі списки --- */
 
 .my-input-field {
     background-color: var(--palette-light-black);
@@ -471,7 +466,6 @@ MultiColumnListView Label.left {
     border-width: 1px;
     border-color: rgb(70, 70, 70);
     border-radius: 15px;
-    z-index: 100;
     overflow: hidden;
     min-height: auto;
     -unity-text-align: middle-left;
@@ -483,8 +477,6 @@ MultiColumnListView Label.left {
     padding-left: 15px;
     -unity-text-align: middle-left;
 }
-
-/* --- Кнопки --- */
 
 .my-button {
     border-width: 0;
@@ -578,7 +570,8 @@ MultiColumnListView Label.left {
     margin: 0;
 }
 
-.unity-text-field__input {
+.unity-text-field__input,
+.unity-integer-field__input {
     --unity-cursor-color: var(--palette-white);
 }
 
@@ -616,8 +609,6 @@ MultiColumnListView Label.left {
 .password-container > .my-input-field > .unity-text-field__input {
     padding-right: 40px;
 }
-
-/* --- Статуси матчів та аукціонів --- */
 
 .match-status {
     color: var(--palette-white);

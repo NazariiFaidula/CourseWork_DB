@@ -12,17 +12,6 @@ namespace ADO.Repositories
 			_context = context;
 		}
 
-		public async Task Add(int squadPlayerId, SquadPlayerStatus status, DateTime changedAt)
-		{
-			await _context.SquadPlayerStatusHistories.AddAsync(new SquadPlayerStatusHistory
-			{
-				SquadPlayerId = squadPlayerId,
-				SquadPlayerStatus = status,
-				ChangedAt = changedAt
-			});
-			await _context.SaveChangesAsync();
-		}
-
 		public async Task AddRange(IEnumerable<SquadPlayerStatusHistory> entries)
 		{
 			var list = entries.ToList();
@@ -30,15 +19,6 @@ namespace ADO.Repositories
 
 			await _context.SquadPlayerStatusHistories.AddRangeAsync(list);
 			await _context.SaveChangesAsync();
-		}
-
-		public async Task<List<SquadPlayerStatusHistory>> GetBySquadPlayerId(int squadPlayerId)
-		{
-			return await _context.SquadPlayerStatusHistories
-				.AsNoTracking()
-				.Where(h => h.SquadPlayerId == squadPlayerId)
-				.OrderBy(h => h.ChangedAt)
-				.ToListAsync();
 		}
 	}
 }

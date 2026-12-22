@@ -1,4 +1,4 @@
-﻿using ADO.Models;
+using ADO.Models;
 
 namespace ADO.DTO
 {
@@ -8,6 +8,11 @@ namespace ADO.DTO
 		public string HomeClubName { get; set; } = null!;
 		public int AwayClubId { get; set; }
 		public string AwayClubName { get; set; } = null!;
+		public MatchStatus MatchStatus { get; set; }
+		public DateTime? FirstHalfStartedAt { get; set; }
+		public DateTime? HalfTimeStartedAt { get; set; }
+		public DateTime? SecondHalfStartedAt { get; set; }
+		public DateTime? FinishedAt { get; set; }
 	}
 
 	public class SquadPlayerMatchDTO
@@ -34,7 +39,7 @@ namespace ADO.DTO
 	{
 		public int MatchId { get; set; }
 		public int ReceiverSquadPlayerId { get; set; }
-		public CardType CardType { get; set; } // Red, Yellow, SecondYellow
+		public CardType CardType { get; set; }
 		public string Reason { get; set; } = null!;
 		public short Minute { get; set; }
 		public short? AddedMinute { get; set; }

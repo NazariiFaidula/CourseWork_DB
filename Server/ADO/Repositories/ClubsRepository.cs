@@ -36,7 +36,8 @@ namespace ADO.Repositories
 				.Select(c => new LeagueClubPreviewDTO
 				{
 					ClubId = c.ClubId,
-					ClubName = c.Name
+					ClubName = c.Name,
+					LogoPhoto = c.LogoPhoto
 				})
 				.ToListAsync();
 
@@ -66,14 +67,19 @@ namespace ADO.Repositories
 				.FirstOrDefaultAsync(c => c.CoachId == coachId && (!activeOnly || c.DeletedAt == null));
 		}
 
-		public async Task<bool> HasActiveClubByCoachId(int coachId)
-		{
-			return await _context.Clubs.AnyAsync(c => c.CoachId == coachId && c.DeletedAt == null);
-		}
-
 		public async Task<bool> IsStadiumUsedByActiveClub(int stadiumId)
 		{
 			return await _context.Clubs.AnyAsync(c => c.StadiumId == stadiumId && c.DeletedAt == null);
+		}
+
+		public async Task<bool> HasAnyForCoach(int coachId)
+		{
+			return await _context.Clubs.AnyAsync(c => c.CoachId == coachId);
+		}
+
+		public async Task<bool> HasAnyForStadium(int stadiumId)
+		{
+			return await _context.Clubs.AnyAsync(c => c.StadiumId == stadiumId);
 		}
 
 		public async Task<Result<Club>> CreateClub(ClubCreateDTO dto)
@@ -83,6 +89,12 @@ namespace ADO.Repositories
 
 			if (await _context.Clubs.AnyAsync(c => c.CoachId == dto.CoachId && c.DeletedAt == null))
 				return Result<Club>.Error("Цей тренер вже очолює інший клуб");
+
+			if (string.IsNullOrWhiteSpace(dto.LogoPhoto))
+				return Result<Club>.Error("Логотип клубу не може бути порожнім");
+
+			if (await _context.Clubs.AnyAsync(c => c.LogoPhoto == dto.LogoPhoto))
+				return Result<Club>.Error("Такий логотип клубу вже використовується");
 
 			Club newClub = new Club
 			{
@@ -123,8 +135,11 @@ namespace ADO.Repositories
 			club.CoachId = dto.CoachId;
 			club.StadiumId = dto.StadiumId;
 
-			if (!string.IsNullOrEmpty(dto.LogoPhoto))
+			if (!string.IsNullOrWhiteSpace(dto.LogoPhoto))
 			{
+				if (await _context.Clubs.AnyAsync(c => c.LogoPhoto == dto.LogoPhoto && c.ClubId != club.ClubId))
+					return Result<Club>.Error("Такий логотип клубу вже використовується");
+
 				club.LogoPhoto = dto.LogoPhoto;
 			}
 

@@ -7,5 +7,10 @@
         <ui:Button text="Гравець 1" class="white" name="PlayerButton" style="margin: 0; padding: 0; font-size: 25px; background-color: rgba(188, 188, 188, 0); border-width: 0;"/>
         <ui:VisualElement name="Gap" style="flex-grow: 0; flex-shrink: 0; width: 8px; height: 100%;"/>
         <ui:Label text="(Гравець 2)" name="TooltipLabel" class="grey" style="margin: 0; padding: 0; font-size: 22px; -unity-text-align: middle-left;"/>
+        <ui:Label text="Скасовано" name="CancelledLabel" class="red" style="display: none; margin: 0 8px; padding: 2px 8px; font-size: 16px; border-radius: 8px; background-color: rgba(255, 70, 70, 0.18); flex-shrink: 0;"/>
+        <ui:VisualElement name="AdminActionsContainer" style="display: none; flex-direction: row; align-items: center; margin-left: 10px; margin-right: 10px; flex-shrink: 0;">
+            <ui:DropdownField name="GoalActionDropdown" choices="Скасувати,Видалити" value="Скасувати" class="my-input-field compact-input-field" style="height: 36px; min-height: 36px; font-size: 17px; margin: 0; padding-left: 8px; padding-right: 8px; margin-right: 6px;"/>
+            <ui:Button text="Видалити" name="EventActionButton" class="my-button danger-btn" style="height: 36px; min-height: 36px; padding: 0 12px; font-size: 17px; margin: 0; border-radius: 10px;"/>
+        </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

@@ -86,6 +86,22 @@ namespace ADO.Repositories
 				.ToListAsync();
 		}
 
+		public async Task<Match?> GetPreviousMatchForClubInLeague(Match targetMatch, int clubId)
+		{
+			return await _context.Matches
+				.AsNoTracking()
+				.Where(m => m.LeagueId == targetMatch.LeagueId
+							&& m.MatchId != targetMatch.MatchId
+							&& (m.HomeClubId == clubId || m.AwayClubId == clubId)
+							&& (m.PlannedDate < targetMatch.PlannedDate
+								|| (m.PlannedDate == targetMatch.PlannedDate && m.Round < targetMatch.Round)
+								|| (m.PlannedDate == targetMatch.PlannedDate && m.Round == targetMatch.Round && m.MatchId < targetMatch.MatchId)))
+				.OrderByDescending(m => m.PlannedDate)
+				.ThenByDescending(m => m.Round)
+				.ThenByDescending(m => m.MatchId)
+				.FirstOrDefaultAsync();
+		}
+
 		public async Task<List<Match>> GetMatchesForClubsInRange(
 			IEnumerable<int> clubIds,
 			DateTime rangeStartUtc,
@@ -104,16 +120,14 @@ namespace ADO.Repositories
 				.ToListAsync();
 		}
 
-		public async Task<List<Match>> GetMatchesForStadiumInRange(
-			int stadiumId,
+		public async Task<List<Match>> GetMatchesInDateRange(
 			DateTime rangeStartUtc,
 			DateTime rangeEndUtc,
 			int? excludeMatchId = null)
 		{
 			return await _context.Matches
 				.AsNoTracking()
-				.Where(m => m.StadiumId == stadiumId &&
-							m.PlannedDate >= rangeStartUtc &&
+				.Where(m => m.PlannedDate >= rangeStartUtc &&
 							m.PlannedDate <= rangeEndUtc &&
 							(excludeMatchId == null || m.MatchId != excludeMatchId))
 				.ToListAsync();
@@ -138,6 +152,21 @@ namespace ADO.Repositories
 			return await _context.Matches.AnyAsync(m => m.StadiumId == stadiumId);
 		}
 
+		public async Task<bool> HasMatchesForReferee(int refereeId)
+		{
+			return await _context.Matches.AnyAsync(m => m.RefereeId == refereeId);
+		}
+
+		public async Task<bool> HasAnyMatchesForCoach(int coachId)
+		{
+			return await _context.Matches.AnyAsync(m => m.HomeCoachId == coachId || m.AwayCoachId == coachId);
+		}
+
+		public async Task<bool> HasActiveOrFinishedMatchesForLeague(int leagueId)
+		{
+			return await _context.Matches.AnyAsync(m => m.LeagueId == leagueId && m.MatchStatus != MatchStatus.Scheduled);
+		}
+
 		public async Task<bool> AreAllLeagueMatchesFinished(int leagueId)
 		{
 			bool hasAny = await _context.Matches.AnyAsync(m => m.LeagueId == leagueId);
@@ -147,13 +176,6 @@ namespace ADO.Repositories
 				m.LeagueId == leagueId && m.MatchStatus != MatchStatus.Finished);
 
 			return !hasUnfinished;
-		}
-
-		public async Task<Match> CreateMatch(Match match)
-		{
-			await _context.Matches.AddAsync(match);
-			await _context.SaveChangesAsync();
-			return match;
 		}
 
 		public async Task CreateMatchesRange(IEnumerable<Match> matches)

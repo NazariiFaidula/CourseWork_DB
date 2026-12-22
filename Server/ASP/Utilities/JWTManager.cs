@@ -47,22 +47,53 @@ namespace ASP.Utilities
 
 		public static bool CheckToken(string token)
 		{
-			JwtSecurityTokenHandler handler = new JwtSecurityTokenHandler();
-			
-			JwtSecurityToken jwtToken = handler.ReadJwtToken(token);
+			if (string.IsNullOrWhiteSpace(token))
+			{
+				return false;
+			}
 
-			return jwtToken.ValidTo > DateTime.UtcNow;
+			try
+			{
+				JwtSecurityTokenHandler handler = new JwtSecurityTokenHandler();
+				if (!handler.CanReadToken(token))
+				{
+					return false;
+				}
+
+				JwtSecurityToken jwtToken = handler.ReadJwtToken(token);
+				return jwtToken.ValidTo > DateTime.UtcNow;
+			}
+			catch
+			{
+				return false;
+			}
 		}
 
 		public static string? GetEmailFromToken(string token)
 		{
-			var handler = new JwtSecurityTokenHandler();
-			var jwtToken = handler.ReadJwtToken(token);
+			if (string.IsNullOrWhiteSpace(token))
+			{
+				return null;
+			}
 
-			var emailClaim = jwtToken.Claims.FirstOrDefault(c =>
-				c.Type == "email" || c.Type == ClaimTypes.Email)?.Value;
+			try
+			{
+				var handler = new JwtSecurityTokenHandler();
+				if (!handler.CanReadToken(token))
+				{
+					return null;
+				}
 
-			return emailClaim;
+				var jwtToken = handler.ReadJwtToken(token);
+				var emailClaim = jwtToken.Claims.FirstOrDefault(c =>
+					c.Type == "email" || c.Type == ClaimTypes.Email)?.Value;
+
+				return emailClaim;
+			}
+			catch
+			{
+				return null;
+			}
 		}
 	}
 }

@@ -276,7 +276,8 @@
 			"BirthDate": "2000-07-12",
 			"ClubId": 1,
 			"Position": 3,
-			"Cost": 150000000
+			"Cost": 150000000,
+			"Photo": "vinicius_photo.png"
 		},
 		{
 			"PlayerId": 2,
@@ -286,7 +287,8 @@
 			"BirthDate": "1992-06-15",
 			"ClubId": 2,
 			"Position": 3,
-			"Cost": 65000000
+			"Cost": 65000000,
+			"Photo": "salah_photo.png"
 		},
 		{
 			"PlayerId": 3,
@@ -296,7 +298,8 @@
 			"BirthDate": "1993-07-28",
 			"ClubId": 3,
 			"Position": 3,
-			"Cost": 110000000
+			"Cost": 110000000,
+			"Photo": "kane_photo.png"
 		},
 		{
 			"PlayerId": 4,
@@ -306,7 +309,8 @@
 			"BirthDate": "1994-09-08",
 			"ClubId": 4,
 			"Position": 2,
-			"Cost": 75000000
+			"Cost": 75000000,
+			"Photo": "bruno_photo.png"
 		},
 		{
 			"PlayerId": 5,
@@ -316,7 +320,8 @@
 			"BirthDate": "1988-08-21",
 			"ClubId": 5,
 			"Position": 3,
-			"Cost": 30000000
+			"Cost": 30000000,
+			"Photo": "lewandowski_photo.png"
 		},
 		{
 			"PlayerId": 6,
@@ -326,7 +331,8 @@
 			"BirthDate": "1995-07-03",
 			"ClubId": 6,
 			"Position": 0,
-			"Cost": 45000000
+			"Cost": 45000000,
+			"Photo": "maignan_photo.png"
 		},
 		{
 			"PlayerId": 7,
@@ -336,7 +342,8 @@
 			"BirthDate": "1998-12-20",
 			"ClubId": 7,
 			"Position": 3,
-			"Cost": 180000000
+			"Cost": 180000000,
+			"Photo": "mbappe_photo.png"
 		},
 		{
 			"PlayerId": 8,
@@ -346,7 +353,8 @@
 			"BirthDate": "1991-06-28",
 			"ClubId": 8,
 			"Position": 2,
-			"Cost": 70000000
+			"Cost": 70000000,
+			"Photo": "debruyne_photo.png"
 		},
 		{
 			"PlayerId": 9,
@@ -356,7 +364,8 @@
 			"BirthDate": "1989-05-31",
 			"ClubId": 9,
 			"Position": 2,
-			"Cost": 7000000
+			"Cost": 7000000,
+			"Photo": "reus_photo.png"
 		},
 		{
 			"PlayerId": 10,
@@ -366,7 +375,8 @@
 			"BirthDate": "2001-01-17",
 			"ClubId": 10,
 			"Position": 2,
-			"Cost": 80000000
+			"Cost": 80000000,
+			"Photo": "enzo_photo.png"
 		}
 	]
 }

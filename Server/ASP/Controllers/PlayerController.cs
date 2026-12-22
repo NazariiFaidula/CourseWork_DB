@@ -41,13 +41,14 @@ namespace ASP.Controllers
 		[HttpGet]
 		public async Task<IActionResult> GetPlayerById([FromQuery] int playerId)
 		{
-			var player = await _playersRepository.GetById(playerId, activeOnly: true);
+			var player = await _playersRepository.GetById(playerId, activeOnly: false);
 			if (player == null)
 			{
 				return NotFound("Гравця не знайдено");
 			}
 
-			Club? club = player.ClubId.HasValue
+			bool isDeactivated = player.DeletedAt.HasValue;
+			Club? club = !isDeactivated && player.ClubId.HasValue
 				? await _clubsRepository.GetById(player.ClubId.Value, activeOnly: false)
 				: null;
 
@@ -70,9 +71,10 @@ namespace ASP.Controllers
 				},
 				Country = player.Country,
 				BirthDate = player.BirthDate,
-				Cost = player.Cost,
+				Cost = isDeactivated ? null : player.Cost,
 				Position = player.Position,
-				ContractEndDate = player.ContractEndDate
+				ContractEndDate = isDeactivated ? null : player.ContractEndDate,
+				IsDeactivated = isDeactivated
 			});
 		}
 
@@ -117,6 +119,44 @@ namespace ASP.Controllers
 				string.IsNullOrWhiteSpace(request.Country))
 			{
 				return Conflict("ПІБ, ім'я на футболці та країна гравця не можуть бути порожніми");
+			}
+
+			string? fullNameError = InputValidationHelper.ValidatePersonName(
+				request.FullName,
+				"ПІБ гравця не може бути порожнім",
+				"Довжина ПІБ гравця має бути від 3 до 50 символів",
+				"ПІБ гравця введено некоректно (латиниця та цифри заборонені)");
+			if (fullNameError != null) return Conflict(fullNameError);
+
+			string? shirtNameError = InputValidationHelper.ValidatePersonName(
+				request.ShirtName,
+				"Ім'я гравця на футболці не може бути порожнім",
+				"Довжина імені гравця на футболці має бути від 2 до 30 символів",
+				"Ім'я на футболці гравця введено некоректно (латиниця та цифри заборонені)",
+				minLen: 2,
+				maxLen: 30);
+			if (shirtNameError != null) return Conflict(shirtNameError);
+
+			DateOnly today = DateOnly.FromDateTime(DateTime.Today);
+			DateOnly birthDate = DateOnly.FromDateTime(request.BirthDate);
+			int age = today.Year - birthDate.Year;
+			if (birthDate > today.AddYears(-age)) age--;
+			if (age < 16 || age > 100)
+				return Conflict("Вік гравця має бути від 16 до 100 років");
+
+			if (request.ClubId.HasValue)
+			{
+				if (!request.MarketValue.HasValue || request.MarketValue.Value <= 0)
+					return Conflict("Вартість гравця має бути більше 0");
+
+				if (!request.ContractEndDate.HasValue || DateOnly.FromDateTime(request.ContractEndDate.Value) <= today)
+					return Conflict("Дата завершення контракту має бути у майбутньому");
+			}
+
+			if (request.PhotoFile != null)
+			{
+				string? pngError = InputValidationHelper.ValidatePngFile(request.PhotoFile);
+				if (pngError != null) return Conflict(pngError);
 			}
 
 			await using var transaction = await _context.Database.BeginTransactionAsync();
@@ -171,7 +211,7 @@ namespace ASP.Controllers
 				}
 
 				await transaction.CommitAsync();
-				return Ok(createdPlayer);
+				return Ok(new { message = "Гравця успішно створено", playerId = createdPlayer.PlayerId });
 			}
 			catch (Exception ex)
 			{
@@ -189,6 +229,38 @@ namespace ASP.Controllers
 				string.IsNullOrWhiteSpace(request.Country))
 			{
 				return Conflict("ПІБ, ім'я на футболці та країна гравця не можуть бути порожніми");
+			}
+
+			string? fullNameError = InputValidationHelper.ValidatePersonName(
+				request.FullName,
+				"ПІБ гравця не може бути порожнім",
+				"Довжина ПІБ гравця має бути від 3 до 50 символів",
+				"ПІБ гравця введено некоректно (латиниця та цифри заборонені)");
+			if (fullNameError != null) return Conflict(fullNameError);
+
+			string? shirtNameError = InputValidationHelper.ValidatePersonName(
+				request.ShirtName,
+				"Ім'я гравця на футболці не може бути порожнім",
+				"Довжина імені гравця на футболці має бути від 2 до 30 символів",
+				"Ім'я на футболці гравця введено некоректно (латиниця та цифри заборонені)",
+				minLen: 2,
+				maxLen: 30);
+			if (shirtNameError != null) return Conflict(shirtNameError);
+
+			if (request.ClubId.HasValue)
+			{
+				if (!request.MarketValue.HasValue || request.MarketValue.Value <= 0)
+					return Conflict("Вартість гравця має бути більше 0");
+
+				DateOnly today = DateOnly.FromDateTime(DateTime.Today);
+				if (!request.ContractEndDate.HasValue || request.ContractEndDate.Value <= today)
+					return Conflict("Дата завершення контракту має бути у майбутньому");
+			}
+
+			if (request.PhotoFile != null)
+			{
+				string? pngError = InputValidationHelper.ValidatePngFile(request.PhotoFile);
+				if (pngError != null) return Conflict(pngError);
 			}
 
 			await using var transaction = await _context.Database.BeginTransactionAsync();
@@ -242,13 +314,13 @@ namespace ASP.Controllers
 					return Conflict(result.ErrorMessage);
 				}
 
-				if (clubChanged && request.ClubId.HasValue)
+				if (clubChanged && (request.ClubId.HasValue || oldClubId.HasValue))
 				{
 					await _transferHistoriesRepository.Create(new TransferHistory
 					{
 						PlayerId = player.PlayerId,
 						FromClubId = oldClubId,
-						ToClubId = request.ClubId.Value,
+						ToClubId = request.ClubId,
 						TransferAuctionId = null,
 						TransferFee = 0,
 						ContractSignedAt = DateTime.UtcNow
@@ -256,7 +328,7 @@ namespace ASP.Controllers
 				}
 
 				await transaction.CommitAsync();
-				return Ok(result.Entity);
+				return Ok(new { message = "Гравця успішно оновлено", playerId = result.Entity!.PlayerId });
 			}
 			catch (Exception ex)
 			{
@@ -287,21 +359,22 @@ namespace ASP.Controllers
 					return Conflict("Неможливо видалити гравця, поки триває або не завершено трансферний аукціон");
 				}
 
-				bool hasAnyHistory =
-					await _squadsRepository.HasAnyForPlayer(id) ||
-					await _transferAuctionsRepository.HasAnyForPlayer(id) ||
-					await _transferHistoriesRepository.HasAnyForPlayer(id);
+				var reasons = new List<string>();
+				if (await _squadsRepository.HasAnyForPlayer(id))
+					reasons.Add("гравець фігурує у заявках на матчі");
+				if (await _transferAuctionsRepository.HasAnyForPlayer(id))
+					reasons.Add("є записи у трансферних аукціонах");
+				if (await _transferHistoriesRepository.HasAnyForPlayer(id))
+					reasons.Add("є записи в історії трансферів");
 
-				if (!hasAnyHistory)
+				if (reasons.Count == 0)
 				{
 					await _playersRepository.RemovePlayer(player);
-				}
-				else
-				{
-					await _playersRepository.SoftDeletePlayer(player);
+					return Ok(new { deleted = true, message = "Гравця успішно видалено" });
 				}
 
-				return Ok(new { message = "Гравця успішно видалено/деактивовано" });
+				await _playersRepository.SoftDeletePlayer(player);
+				return Ok(new { deleted = false, message = $"Гравця деактивовано. Причина: {string.Join("; ", reasons)}" });
 			}
 			catch (Exception ex)
 			{
